@@ -1,0 +1,257 @@
+import { useState } from "react"
+import { Link, useNavigate, useSearchParams } from "react-router"
+
+import {
+  AuthRequestError,
+  createCompetition,
+  deleteCompetition,
+  updateCompetition,
+  updateCompetitionOrganizers,
+} from "@/api/client"
+import type { CompetitionDetails, Profile } from "@/api/generated"
+import { paths } from "@/app/paths"
+import { JudgeAssignments } from "@/features/judging/JudgeAssignments"
+import { OrganizerJudging } from "@/features/judging/OrganizerJudging"
+import { CompetitionResults } from "@/features/results/CompetitionResults"
+import { t } from "@/i18n/messages"
+import { formatDate } from "@/shared/formatDate"
+import { EditDialog, secondaryButton } from "@/shared/forms/EditDialog"
+
+import { BeerEntries } from "./BeerEntries"
+import { CompetitionEditor } from "./CompetitionEditor"
+import { CompetitionOrganizersEditor } from "./CompetitionOrganizersEditor"
+import { useCompetitionsQuery } from "./competitionsApi"
+import { competitionLink, CompetitionTable } from "./CompetitionTable"
+
+type Editor = { kind: "create" } | { kind: "edit" | "delete" | "organizers"; competition: CompetitionDetails }
+
+export const Competitions = ({
+  profile,
+  refreshSession,
+}: {
+  profile: Profile
+  refreshSession: () => Promise<void>
+}) => {
+  const [editor, setEditor] = useState<Editor>()
+  const [notice, setNotice] = useState("")
+  const [search] = useSearchParams()
+  const navigate = useNavigate()
+  const query = useCompetitionsQuery()
+  const selectedId = search.get("konkurranse")
+  const selected = query.data?.find((competition) => competition.id === selectedId)
+  const isAdmin = profile.roles.includes("ADMIN")
+  const isOrganizer = profile.roles.includes("ORGANIZER")
+  const canCreate = isAdmin || isOrganizer
+  const canManage = (competition: CompetitionDetails) =>
+    isAdmin ||
+    (isOrganizer && (competition.organizerId === profile.id || competition.coOrganizerIds.includes(profile.id)))
+  const canManageOrganizers = (competition: CompetitionDetails) =>
+    isAdmin || (isOrganizer && competition.organizerId === profile.id)
+  const activeEditor =
+    editor &&
+    (editor.kind === "create"
+      ? canCreate
+      : editor.kind === "organizers"
+        ? canManageOrganizers(editor.competition)
+        : canManage(editor.competition))
+      ? editor
+      : undefined
+  const closeEditor = () => setEditor(undefined)
+
+  const save = async (action: () => Promise<void>) => {
+    try {
+      await action()
+    } catch (failure) {
+      if (failure instanceof AuthRequestError) {
+        if (failure.status === 401 || failure.status === 403) await refreshSession().catch(() => {})
+        if (failure.status === 404) void query.refetch()
+      }
+      throw failure
+    }
+  }
+
+  return (
+    <>
+      <h1>{t("competitions")}</h1>
+      {canCreate && (
+        <button type="button" className="primary mb-4 block w-auto!" onClick={() => setEditor({ kind: "create" })}>
+          {t("createCompetition")}
+        </button>
+      )}
+      {notice && <output className="notice mb-3 block">{notice}</output>}
+      {query.isLoading && <output>{t("loadingCompetitions")}</output>}
+      {query.isError && (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="error" role="alert">
+            {t("couldNotLoadCompetitions")}
+          </p>
+          <button type="button" className={secondaryButton} onClick={query.refetch}>
+            {t("tryAgain")}
+          </button>
+        </div>
+      )}
+      {selected && (
+        <section
+          className="mb-6 grid gap-4 rounded-2xl border border-harbor-200 bg-harbor-50 p-4 sm:p-6"
+          aria-label={selected.name}
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-serif text-2xl">{selected.name}</h2>
+              {selected.eventDate && (
+                <time className="text-sm" dateTime={selected.eventDate}>
+                  {formatDate(selected.eventDate)}
+                </time>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {canManage(selected) && (
+                <>
+                  <button
+                    type="button"
+                    className={secondaryButton}
+                    onClick={() => setEditor({ kind: "edit", competition: selected })}
+                  >
+                    {t("editCompetition")}
+                  </button>
+                  <button
+                    type="button"
+                    className="error px-2 underline"
+                    onClick={() => setEditor({ kind: "delete", competition: selected })}
+                  >
+                    {t("deleteCompetition")}
+                  </button>
+                </>
+              )}
+              {canManageOrganizers(selected) && (
+                <button
+                  type="button"
+                  className={secondaryButton}
+                  onClick={() => setEditor({ kind: "organizers", competition: selected })}
+                >
+                  {t("manageOrganizers")}
+                </button>
+              )}
+              <Link className={secondaryButton} to={paths.competitions} preventScrollReset>
+                {t("closeDetails")}
+              </Link>
+            </div>
+          </div>
+          {selected.description && <p className="whitespace-pre-wrap">{selected.description}</p>}
+          <div>
+            <h3 className="font-semibold">{t("styleGuidelines")}</h3>
+            {selected.styleVersions.length > 0 ? (
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {selected.styleVersions.map((version) => (
+                  <li key={version.versionId}>
+                    <Link
+                      className={secondaryButton}
+                      to={`${paths.styleGuidelines}?samling=${version.guidelineId}&versjon=${version.versionId}`}
+                    >
+                      {version.guidelineName} · {version.versionLabel}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>{t("noVersionsSelected")}</p>
+            )}
+          </div>
+          <CompetitionResults
+            key={`results-${selected.id}`}
+            competitionId={selected.id}
+            canPublish={canManage(selected)}
+            refreshSession={refreshSession}
+          />
+          {canManage(selected) && (
+            <OrganizerJudging
+              key={`organizer-${selected.id}`}
+              competitionId={selected.id}
+              versions={selected.styleVersions}
+              competition={selected}
+              refreshSession={refreshSession}
+            />
+          )}
+          {profile.roles.includes("JUDGE") && (
+            <JudgeAssignments
+              key={`judge-${selected.id}`}
+              competitionId={selected.id}
+              competitionName={selected.name}
+              refreshSession={refreshSession}
+            />
+          )}
+          {profile.roles.includes("BREWER") && (
+            <BeerEntries key={selected.id} competition={selected} refreshSession={refreshSession} />
+          )}
+        </section>
+      )}
+      {selectedId && query.data && !selected && <p className="notice mb-3">{t("competitionNotFound")}</p>}
+      {query.data &&
+        (query.data.length ? <CompetitionTable competitions={query.data} /> : <p>{t("thereAreNoCompetitionsYet")}</p>)}
+      {activeEditor?.kind === "create" && (
+        <CompetitionEditor
+          onClose={closeEditor}
+          onSave={(body) =>
+            save(async () => {
+              const { data } = await createCompetition({ body, throwOnError: true })
+              await query.refetch()
+              void navigate(competitionLink(data.id), { preventScrollReset: true })
+              setNotice(t("competitionCreated"))
+            })
+          }
+        />
+      )}
+      {activeEditor?.kind === "edit" && (
+        <CompetitionEditor
+          competition={activeEditor.competition}
+          onClose={closeEditor}
+          onSave={(body) =>
+            save(async () => {
+              await updateCompetition({ path: { id: activeEditor.competition.id }, body, throwOnError: true })
+              await query.refetch()
+              setNotice(t("competitionUpdated"))
+            })
+          }
+        />
+      )}
+      {activeEditor?.kind === "organizers" && (
+        <CompetitionOrganizersEditor
+          competitionId={activeEditor.competition.id}
+          onClose={closeEditor}
+          onSave={(organizerIds) =>
+            save(async () => {
+              await updateCompetitionOrganizers({
+                path: { id: activeEditor.competition.id },
+                body: { organizerIds },
+                throwOnError: true,
+              })
+              await query.refetch()
+              setNotice(t("organizersUpdated"))
+            })
+          }
+        />
+      )}
+      {activeEditor?.kind === "delete" && (
+        <EditDialog
+          title={t("deleteCompetition")}
+          submitLabel={t("deleteCompetition")}
+          conflictMessage={t("theCompetitionCannotBeDeletedBecauseItHasEntries")}
+          destructive
+          onClose={closeEditor}
+          onSubmit={() =>
+            save(async () => {
+              await deleteCompetition({ path: { id: activeEditor.competition.id }, throwOnError: true })
+              await query.refetch()
+              void navigate(paths.competitions, { preventScrollReset: true })
+              setNotice(t("competitionDeleted"))
+            })
+          }
+        >
+          <p>
+            {t("delete")} <strong>{activeEditor.competition.name}</strong>?
+          </p>
+        </EditDialog>
+      )}
+    </>
+  )
+}

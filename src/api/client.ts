@@ -1,0 +1,73 @@
+import { csrf } from "@/api/generated"
+import { client } from "@/api/generated/client.gen"
+
+export {
+  getCompetitionResults,
+  previewCompetitionResults,
+  publishCompetitionResults,
+  assignJudge,
+  closeJudgingRound,
+  createJudgingRound,
+  deleteJudgingRound,
+  disqualifyAssignedEntry,
+  disqualifyEntry,
+  reinstateEntry,
+  updateJudgingSite,
+  getJudgingWorkspace,
+  getCompetitionOrganizers,
+  updateCompetitionOrganizers,
+  listJudgeAssignments,
+  removeJudgeAssignment,
+  saveJudgeReview,
+  createBeerEntry,
+  deleteBeerEntry,
+  listBeerEntries,
+  listEntryStyles,
+  getEntryStyleFields,
+  updateBeerEntry,
+  createCompetition,
+  deleteCompetition,
+  listCompetitions,
+  updateCompetition,
+  createStyleGuideline,
+  createStyleGuidelineVersion,
+  deleteStyleGuideline,
+  deleteStyleGuidelineVersion,
+  getStyleGuideline,
+  getStyleGuidelineVersion,
+  listStyleGuidelines,
+  setDefaultStyleGuideline,
+  setDefaultStyleVersion,
+  updateStyleGuideline,
+  updateStyleGuidelineVersion,
+  createUser,
+  deleteUser,
+  listUsers,
+  updateUser,
+  choosePicture,
+  logout,
+  profile,
+  login,
+  register,
+  updateProfile,
+  uploadPicture,
+} from "@/api/generated"
+
+export const AuthRequestError = class AuthRequestError extends Error {
+  constructor(readonly status: number) {
+    super(`Authentication API returned ${status}`)
+  }
+}
+
+client.setConfig({ baseUrl: window.location.origin, credentials: "same-origin" })
+client.interceptors.request.use(async (request) => {
+  if (["GET", "HEAD", "OPTIONS", "TRACE"].includes(request.method)) return request
+
+  const { data } = await csrf({ cache: "no-store", signal: request.signal, throwOnError: true })
+  request.headers.set(data.headerName, data.token)
+  return request
+})
+client.interceptors.response.use((response) => {
+  if (!response.ok) throw new AuthRequestError(response.status)
+  return response
+})

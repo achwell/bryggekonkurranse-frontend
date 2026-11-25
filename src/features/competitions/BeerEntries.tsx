@@ -1,0 +1,157 @@
+import { useState } from "react"
+import { useDispatch } from "react-redux"
+
+import { AuthRequestError, createBeerEntry, deleteBeerEntry, updateBeerEntry } from "@/api/client"
+import type { BeerEntryDetails, CompetitionDetails } from "@/api/generated"
+import { invalidateJudgingWorkspace } from "@/features/judging/judgingApi"
+import { t } from "@/i18n/messages"
+import { formatStyleCode } from "@/shared/formatStyleCode"
+import { EditDialog, InputError, secondaryButton } from "@/shared/forms/EditDialog"
+
+import { useBeerEntriesQuery } from "./beerEntriesApi"
+import { BeerEntryEditor } from "./BeerEntryEditor"
+import { EntryMeasurementsDetails, EntryStyleFieldsDetails } from "./EntrySubmittedDetails"
+
+type Editor = { kind: "create" } | { kind: "edit" | "delete"; entry: BeerEntryDetails }
+
+export const BeerEntries = ({
+  competition,
+  refreshSession,
+}: {
+  competition: CompetitionDetails
+  refreshSession: () => Promise<void>
+}) => {
+  const dispatch = useDispatch()
+  const competitionId = competition.id
+  const query = useBeerEntriesQuery(competitionId)
+  const [editor, setEditor] = useState<Editor>()
+  const [notice, setNotice] = useState("")
+  const closeEditor = () => setEditor(undefined)
+
+  const save = async (action: () => Promise<unknown>, message: string) => {
+    try {
+      await action()
+    } catch (failure) {
+      if (failure instanceof AuthRequestError) {
+        if (failure.status === 401 || failure.status === 403) await refreshSession().catch(() => {})
+        if (failure.status === 404) void query.refetch()
+        if (failure.status === 422) {
+          throw new InputError(t("thisStyleIsNoLongerAvailableReopenTheForm"))
+        }
+      }
+      throw failure
+    }
+    dispatch(invalidateJudgingWorkspace(competitionId))
+    await query.refetch()
+    setNotice(message)
+  }
+
+  return (
+    <section className="grid gap-3 border-t border-harbor-200 pt-4" aria-label={t("myEntries")}>
+      <div className="flex flex-wrap items-center gap-3">
+        <h3 className="font-serif text-xl">{t("myEntries")}</h3>
+        {competition.styleVersions.length > 0 && (
+          <button type="button" className="primary w-auto!" onClick={() => setEditor({ kind: "create" })}>
+            {t("enterAnItem")}
+          </button>
+        )}
+      </div>
+      {notice && <output className="notice">{notice}</output>}
+      {query.isLoading && <output>{t("loadingEntries")}</output>}
+      {query.isError && (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="error" role="alert">
+            {t("couldNotLoadTheEntries")}
+          </p>
+          <button className={secondaryButton} type="button" onClick={query.refetch}>
+            {t("tryAgain")}
+          </button>
+        </div>
+      )}
+      {competition.styleVersions.length === 0 && <p>{t("noStyleGuidelinesHaveBeenSelectedForThisCompetition")}</p>}
+      {query.data?.length === 0 && <p>{t("youHaveNoEntriesInThisCompetition")}</p>}
+      {!!query.data?.length && (
+        <ul className="divide-y divide-harbor-200 rounded-xl border border-harbor-200 bg-white">
+          {query.data.map((entry) => (
+            <li className="flex flex-wrap items-start justify-between gap-3 p-3" key={entry.id}>
+              <div className="max-w-full break-words">
+                <h4 className="font-semibold">{entry.name}</h4>
+                <p className="text-sm text-harbor-800">
+                  {formatStyleCode(entry.style.categoryNumber, entry.style.code)} · {entry.style.name} ·{" "}
+                  {entry.style.guidelineName} {entry.style.versionLabel}
+                </p>
+                {entry.description && <p className="mt-1 whitespace-pre-wrap text-sm">{entry.description}</p>}
+                {entry.disqualificationComment && (
+                  <p className="error whitespace-pre-wrap">
+                    {t("disqualified")}: {entry.disqualificationComment}
+                  </p>
+                )}
+                <EntryStyleFieldsDetails fields={entry.customFields} />
+                <EntryMeasurementsDetails measurements={entry} />
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className={secondaryButton} onClick={() => setEditor({ kind: "edit", entry })}>
+                  {t("editEntry")}
+                </button>
+                <button
+                  type="button"
+                  className="error px-2 underline"
+                  onClick={() => setEditor({ kind: "delete", entry })}
+                >
+                  {t("deleteEntry")}
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {editor?.kind === "create" && (
+        <BeerEntryEditor
+          competitionId={competitionId}
+          conflictMessage={t("entriesAreClosedBecauseTheFinalsHaveStartedOr")}
+          onClose={closeEditor}
+          onSave={(body) =>
+            save(() => createBeerEntry({ path: { competitionId }, body, throwOnError: true }), t("entrySubmitted"))
+          }
+        />
+      )}
+      {editor?.kind === "edit" && (
+        <BeerEntryEditor
+          competitionId={competitionId}
+          entry={editor.entry}
+          conflictMessage={t("theStyleCannotBeChangedIfTheEntryIs")}
+          onClose={closeEditor}
+          onSave={(body) =>
+            save(
+              () =>
+                updateBeerEntry({
+                  path: { competitionId, entryId: editor.entry.id },
+                  body,
+                  throwOnError: true,
+                }),
+              t("entryUpdated"),
+            )
+          }
+        />
+      )}
+      {editor?.kind === "delete" && (
+        <EditDialog
+          title={t("deleteEntry")}
+          submitLabel={t("deleteEntry")}
+          destructive
+          onClose={closeEditor}
+          onSubmit={() =>
+            save(
+              () => deleteBeerEntry({ path: { competitionId, entryId: editor.entry.id }, throwOnError: true }),
+              t("entryDeleted"),
+            )
+          }
+        >
+          <p>
+            {t("withdrawTheEntry")} <strong>{editor.entry.name}</strong>?
+          </p>
+        </EditDialog>
+      )}
+    </section>
+  )
+}

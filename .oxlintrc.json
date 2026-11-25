@@ -1,0 +1,27 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "oxc", "unicorn", "react", "jsx-a11y", "import"],
+  "ignorePatterns": ["src/api/generated/**", "dist/**"],
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    "import/no-default-export": "error",
+    "frontend-style/arrow-functions": "error"
+  },
+  "overrides": [
+    {
+      "files": ["src/**/*"],
+      "rules": {
+        "frontend-style/cross-directory-imports": "error"
+      }
+    },
+    {
+      "files": ["vite.config.ts", "openapi-ts.config.ts", "oxlint-style.config.mjs"],
+      "rules": {
+        "frontend-style/arrow-functions": "off",
+        "import/no-default-export": "off"
+      }
+    }
+  ],
+  "jsPlugins": ["./oxlint-style.config.mjs"]
+}

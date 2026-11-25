@@ -1,0 +1,12 @@
+@import "tailwindcss";
+
+@theme static {
+  --color-harbor-50: #eff7f4;
+  --color-harbor-100: #d9ebe4;
+  --color-harbor-200: #c2ddd3;
+  --color-harbor-300: #a3bfb5;
+  --color-harbor-600: #226557;
+  --color-harbor-700: #155649;
+  --color-harbor-800: #154137;
+  --color-harbor-950: #172e2a;
+}
