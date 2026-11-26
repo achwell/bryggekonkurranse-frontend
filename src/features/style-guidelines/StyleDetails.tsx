@@ -4,9 +4,9 @@ import { t } from "@/i18n/messages"
 import { formatDate } from "@/shared/formatDate"
 import { formatStyleCode } from "@/shared/formatStyleCode"
 import { secondaryButton } from "@/shared/forms/EditDialog"
+import type { StyleRow } from "@/types"
 
 import { formatRange, profileFields, vitalFields } from "./styleFields"
-import type { StyleRow } from "./StyleTable"
 
 export const StyleDetails = ({
   row,

@@ -1,8 +1,8 @@
 import type { FC } from "react"
 
-import type { Profile } from "@/api/generated"
 import { ProfileForm } from "@/features/profile/ProfileForm"
 import { t } from "@/i18n/messages"
+import type { Profile } from "@/types"
 
 import { ProfilePictureSettings } from "./ProfilePictureSettings"
 

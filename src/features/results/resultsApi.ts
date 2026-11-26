@@ -1,8 +1,8 @@
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query"
 
 import { getCompetitionResults, previewCompetitionResults } from "@/api/client"
-import type { CompetitionResultsPreview, PublishedCompetitionResults } from "@/api/generated"
 import { authApi, queryError } from "@/features/auth/sessionApi"
+import type { CompetitionResultsPreview, PublishedCompetitionResults } from "@/types"
 
 const read = async <T>(request: () => Promise<{ data: T }>): Promise<{ data: T } | { error: FetchBaseQueryError }> => {
   try {

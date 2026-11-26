@@ -2,22 +2,24 @@ import { useState } from "react"
 import { Link } from "react-router"
 
 import { AuthRequestError, disqualifyAssignedEntry, saveJudgeReview } from "@/api/client"
-import type { JudgeAssignment } from "@/api/generated"
 import { zJudgeQualification } from "@/api/generated/zod.gen"
 import { paths } from "@/app/paths"
 import { EntryMeasurementsDetails, EntryStyleFieldsDetails } from "@/features/competitions/EntrySubmittedDetails"
 import { t } from "@/i18n/messages"
+import { DisqualificationNotice } from "@/shared/DisqualificationNotice"
 import { osloDateInputValue } from "@/shared/formatDate"
 import { formatStyleCode } from "@/shared/formatStyleCode"
 import { DateInput } from "@/shared/forms/DateInput"
 import { EditDialog, InputError, inputBox, secondaryButton, textValue } from "@/shared/forms/EditDialog"
 import { FieldLabel } from "@/shared/forms/FieldLabel"
 import { stageLabels } from "@/shared/judgingStage"
+import { LoadError } from "@/shared/LoadError";
+import type { JudgeAssignment } from "@/types"
 
 import { qualificationLabels } from "./judgeQualifications"
 import { JudgeSheetFields, JudgeSheetGuide, readJudgeSheet } from "./JudgeSheet"
 import { useJudgeAssignmentsQuery } from "./judgingApi"
-import { JudgingLoadError, JudgingStyle, ReviewSummary, sampleCode } from "./JudgingDetails"
+import { JudgingStyle, ReviewSummary, sampleCode } from "./JudgingDetails"
 
 type JudgeAssignmentsProps = {
   competitionId: string
@@ -95,7 +97,7 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
       </div>
       {notice && <output className="notice">{notice}</output>}
       {query.isLoading && <output>{t("loadingJudgingAssignments")}</output>}
-      {query.isError && <JudgingLoadError message={t("couldNotLoadJudgingAssignments")} retry={query.refetch} />}
+      {query.isError && <LoadError retry={query.refetch}>{t("couldNotLoadJudgingAssignments")}</LoadError>}
       {query.data?.length === 0 && <p>{t("youHaveNoAssignedEntriesInThisCompetition")}</p>}
       {!!query.data?.length && (
         <ul className="grid gap-3">
@@ -129,9 +131,7 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
                 )}
               </div>
               {assignment.disqualificationComment && (
-                <p className="error whitespace-pre-wrap">
-                  {t("disqualified")}: {assignment.disqualificationComment}
-                </p>
+                <DisqualificationNotice comment={assignment.disqualificationComment} />
               )}
               {!assignment.disqualificationComment && assignment.round && !assignment.round.closed && (
                 <button type="button" className={secondaryButton} onClick={() => setDisqualifying(assignment)}>

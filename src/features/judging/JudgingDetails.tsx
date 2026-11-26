@@ -1,8 +1,7 @@
-import type { BeerEntryStyle, CompetitionStyleVersion, JudgeReview, JudgingSite } from "@/api/generated"
 import { t } from "@/i18n/messages"
 import { formatDate } from "@/shared/formatDate"
 import { formatStyleCode } from "@/shared/formatStyleCode"
-import { secondaryButton } from "@/shared/forms/EditDialog"
+import type { BeerEntryStyle, CompetitionStyleVersion, JudgeReview, JudgingSite } from "@/types"
 
 import { JudgeSheetSummary } from "./JudgeSheet"
 
@@ -29,17 +28,6 @@ export const ReviewSummary = ({ review }: { review?: JudgeReview | null }) =>
   ) : (
     <p className="text-sm text-harbor-800">{t("awaitingReview")}</p>
   )
-
-export const JudgingLoadError = ({ message, retry }: { message: string; retry: () => void }) => (
-  <div className="flex flex-wrap items-center gap-3">
-    <p className="error" role="alert">
-      {message}
-    </p>
-    <button className={secondaryButton} type="button" onClick={retry}>
-      {t("tryAgain")}
-    </button>
-  </div>
-)
 
 export const siteLabel = (site: JudgingSite, versions: CompetitionStyleVersion[]) => {
   const version = versions.find((item) => item.versionId === site.versionId)

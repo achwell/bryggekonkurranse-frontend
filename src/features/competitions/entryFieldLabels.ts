@@ -1,4 +1,4 @@
-import type { EntryFieldValue, StyleEntryField } from "@/api/generated"
+import type { EntryFieldValue, StyleEntryField } from "@/types"
 
 export const isBasicStyleField = (field: StyleEntryField) =>
   field.type === "BASE_STYLE" && field.label.trim().toLowerCase() === "grunnleggende stil"

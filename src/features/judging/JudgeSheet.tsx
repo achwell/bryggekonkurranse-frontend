@@ -1,5 +1,9 @@
 import { useState } from "react"
 
+import { t } from "@/i18n/messages"
+import { formatDate } from "@/shared/formatDate"
+import { inputBox, InputError, textValue } from "@/shared/forms/EditDialog"
+import { FieldLabel } from "@/shared/forms/FieldLabel"
 import type {
   CompletedJudgeSheet,
   JudgeQualification,
@@ -11,11 +15,7 @@ import type {
   SampleContainer,
   SampleFill,
   StyleProfileData,
-} from "@/api/generated"
-import { t } from "@/i18n/messages"
-import { formatDate } from "@/shared/formatDate"
-import { inputBox, InputError, textValue } from "@/shared/forms/EditDialog"
-import { FieldLabel } from "@/shared/forms/FieldLabel"
+} from "@/types"
 
 import { qualificationLabels } from "./judgeQualifications"
 

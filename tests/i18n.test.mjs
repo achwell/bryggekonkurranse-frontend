@@ -51,6 +51,16 @@ test("both catalogs contain the same keys and interpolation parameters", () => {
   }
 })
 
+test("generated TypeScript catalogs match the shared JSON catalogs", async () => {
+  for (const [language, catalog] of [
+    ["en", en],
+    ["nb", nb],
+  ]) {
+    const shared = JSON.parse(await readFile(`src/i18n/catalog/${language}.json`, "utf8"))
+    assert.deepEqual(catalog, shared)
+  }
+})
+
 test("translation keys are sorted alphabetically", () => {
   for (const catalog of [en, nb]) {
     const keys = Object.keys(catalog)

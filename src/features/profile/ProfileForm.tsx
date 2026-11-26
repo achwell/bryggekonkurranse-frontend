@@ -4,16 +4,15 @@ import { Controller, useForm } from "react-hook-form"
 import { z } from "zod"
 
 import { AuthRequestError, updateProfile } from "@/api/client"
-import type { JudgeQualification, ProfileFields } from "@/api/generated"
 import { zJudgeQualification } from "@/api/generated/zod.gen"
 import { localizedValidationError } from "@/features/auth/localCredentials"
 import { qualificationLabels } from "@/features/judging/judgeQualifications"
 import { t } from "@/i18n/messages"
 import { FieldLabel } from "@/shared/forms/FieldLabel"
+import type { JudgeQualification, ProfileFields, ProfileInput } from "@/types"
 
 import { ProfileInputs } from "./ProfileInputs"
 import { profileSchema, profileValues } from "./profileSchema"
-import type { ProfileInput } from "./profileSchema"
 
 type ProfileFormProps = {
   profile: ProfileFields

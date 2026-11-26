@@ -1,12 +1,13 @@
 import { useState } from "react"
 
-import type { CompetitionDetails, CompetitionWrite, StyleGuidelineDetails } from "@/api/generated"
 import { styleGuidelinesApi } from "@/features/style-guidelines/styleGuidelinesApi"
 import { t } from "@/i18n/messages"
 import { DateInput } from "@/shared/forms/DateInput"
-import { EditDialog, inputBox, InputError, nameValue, secondaryButton, textValue } from "@/shared/forms/EditDialog"
+import { EditDialog, inputBox, InputError, nameValue, textValue } from "@/shared/forms/EditDialog"
 import { FieldLabel } from "@/shared/forms/FieldLabel"
-import { stageLabels, type JudgingStage } from "@/shared/judgingStage"
+import { stageLabels } from "@/shared/judgingStage"
+import { LoadError } from "@/shared/LoadError";
+import type { CompetitionDetails, CompetitionWrite, JudgingStage, StyleGuidelineDetails } from "@/types"
 
 const stages: JudgingStage[] = ["PRELIMINARY", "CATEGORY_FINAL", "OVERALL_FINAL"]
 
@@ -151,16 +152,7 @@ export const CompetitionEditor = ({ competition, onSave, onClose }: CompetitionE
       <fieldset className="grid gap-3 rounded-xl border border-harbor-200 p-3">
         <legend className="px-1 font-semibold">{t("styleGuidelines")}</legend>
         {options.isFetching && <output>{t("loadingCollectionsAndVersions")}</output>}
-        {options.isError && (
-          <div className="flex flex-wrap items-center gap-3">
-            <p className="error" role="alert">
-              {t("couldNotLoadTheStyleGuidelines")}
-            </p>
-            <button className={secondaryButton} type="button" onClick={options.refetch}>
-              {t("tryAgain")}
-            </button>
-          </div>
-        )}
+        {options.isError && <LoadError retry={options.refetch}>{t("couldNotLoadTheStyleGuidelines")}</LoadError>}
         {options.data?.length === 0 && <p>{t("thereAreNoCollectionsYet")}</p>}
         {options.data?.map((guideline) => (
           <GuidelineField key={guideline.id} guideline={guideline} competition={competition} />

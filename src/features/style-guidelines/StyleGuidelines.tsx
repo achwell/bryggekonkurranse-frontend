@@ -13,12 +13,13 @@ import {
   setDefaultStyleVersion,
   updateStyleGuideline,
 } from "@/api/client"
-import type { BeverageType, StyleGuidelineDetails, StyleVersionSummary } from "@/api/generated"
 import { t } from "@/i18n/messages"
 import { EditDialog, inputBox, nameValue, secondaryButton, textValue } from "@/shared/forms/EditDialog"
 import { FieldLabel } from "@/shared/forms/FieldLabel"
+import { LoadError } from "@/shared/LoadError";
+import type { BeverageType, StyleGuidelineDetails, StyleVersionSummary, VersionSnapshot } from "@/types"
 
-import { styleGuidelinesApi, type VersionSnapshot } from "./styleGuidelinesApi"
+import { styleGuidelinesApi } from "./styleGuidelinesApi"
 import { needsVersionRefresh, saveVersion, versionInvalidation } from "./versionChanges"
 import { VersionStyles } from "./VersionStyles"
 
@@ -39,17 +40,6 @@ type Editor =
   | { kind: "setDefaultVersion"; guideline: StyleGuidelineDetails; version: StyleVersionSummary }
   | { kind: "createVersion"; guideline: StyleGuidelineDetails; source?: VersionSnapshot }
   | { kind: "editVersion" | "deleteVersion"; guideline: StyleGuidelineDetails; snapshot: VersionSnapshot }
-
-const LoadError = ({ retry, children }: { retry: () => void; children: string }) => (
-  <div className="my-3 flex flex-wrap items-center gap-3">
-    <p className="error" role="alert">
-      {children}
-    </p>
-    <button className={secondaryButton} type="button" onClick={retry}>
-      {t("tryAgain")}
-    </button>
-  </div>
-)
 
 export const StyleGuidelines = ({
   isAdmin,
@@ -331,7 +321,11 @@ export const StyleGuidelines = ({
       )}
       {notice && <output className="notice mb-3 block">{notice}</output>}
       {list.isLoading && <output>{t("loadingCollections")}</output>}
-      {list.isError && <LoadError retry={list.refetch}>{t("couldNotLoadTheCollections")}</LoadError>}
+      {list.isError && (
+        <LoadError className="my-3 flex flex-wrap items-center gap-3" retry={list.refetch}>
+          {t("couldNotLoadTheCollections")}
+        </LoadError>
+      )}
       {list.data?.length === 0 && <p>{t("thereAreNoCollectionsYet")}</p>}
       {list.data && list.data.length > 0 && (
         <div className="grid gap-4 rounded-2xl border border-harbor-200 p-4 sm:grid-cols-2 sm:p-5">
@@ -452,11 +446,19 @@ export const StyleGuidelines = ({
       {guidelineId && !guideline && guidelineQuery.isFetching && (
         <output className="mt-4 block">{t("loadingCollection")}</output>
       )}
-      {guidelineQuery.isError && <LoadError retry={guidelineQuery.refetch}>{t("couldNotLoadTheCollection")}</LoadError>}
+      {guidelineQuery.isError && (
+        <LoadError className="my-3 flex flex-wrap items-center gap-3" retry={guidelineQuery.refetch}>
+          {t("couldNotLoadTheCollection")}
+        </LoadError>
+      )}
       {versionId && !snapshot && versionQuery.isFetching && (
         <output className="mt-4 block">{t("loadingVersion")}</output>
       )}
-      {versionQuery.isError && <LoadError retry={versionQuery.refetch}>{t("couldNotLoadTheVersion")}</LoadError>}
+      {versionQuery.isError && (
+        <LoadError className="my-3 flex flex-wrap items-center gap-3" retry={versionQuery.refetch}>
+          {t("couldNotLoadTheVersion")}
+        </LoadError>
+      )}
       {snapshot && (
         <VersionStyles
           key={snapshot.version.id}

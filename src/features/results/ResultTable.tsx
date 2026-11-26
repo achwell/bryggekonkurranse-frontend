@@ -1,8 +1,8 @@
-import type { RankedBeerResult } from "@/api/generated"
 import { getLocale } from "@/i18n/language"
 import { t } from "@/i18n/messages"
 import { formatStyleCode } from "@/shared/formatStyleCode"
 import { stageLabels } from "@/shared/judgingStage"
+import type { RankedBeerResult } from "@/types"
 
 const scoreFormat = new Intl.NumberFormat(getLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 

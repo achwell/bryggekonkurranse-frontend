@@ -15,8 +15,8 @@ import {
   type ColumnDef,
 } from "@tanstack/react-table"
 
-import type { AdminUser } from "@/api/generated"
 import { t } from "@/i18n/messages"
+import type { AdminUser } from "@/types"
 
 import { roleLabels } from "./roleLabels"
 

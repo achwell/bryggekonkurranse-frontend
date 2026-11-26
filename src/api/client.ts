@@ -1,5 +1,6 @@
 import { csrf } from "@/api/generated"
 import { client } from "@/api/generated/client.gen"
+import { getLocale } from "@/i18n/language"
 
 export {
   getCompetitionResults,
@@ -61,6 +62,7 @@ export const AuthRequestError = class AuthRequestError extends Error {
 
 client.setConfig({ baseUrl: window.location.origin, credentials: "same-origin" })
 client.interceptors.request.use(async (request) => {
+  request.headers.set("Accept-Language", getLocale())
   if (["GET", "HEAD", "OPTIONS", "TRACE"].includes(request.method)) return request
 
   const { data } = await csrf({ cache: "no-store", signal: request.signal, throwOnError: true })

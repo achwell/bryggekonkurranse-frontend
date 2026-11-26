@@ -1,9 +1,9 @@
 import { Outlet, useLocation, useOutletContext } from "react-router"
 
-import type { Profile } from "@/api/generated"
 import { Header } from "@/app/header/Header"
 import { useLogoutMutation, useProfileQuery } from "@/features/auth/sessionApi"
 import { t } from "@/i18n/messages"
+import type { Profile } from "@/types"
 
 import { paths } from "./paths"
 

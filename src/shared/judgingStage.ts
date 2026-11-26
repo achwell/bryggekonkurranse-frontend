@@ -1,7 +1,5 @@
-import type { JudgingRoundWrite } from "@/api/generated"
 import { t } from "@/i18n/messages"
-
-export type JudgingStage = JudgingRoundWrite["stage"]
+import type { JudgingStage } from "@/types"
 
 export const stageLabels: Record<JudgingStage, string> = {
   PRELIMINARY: t("preliminaryRound"),

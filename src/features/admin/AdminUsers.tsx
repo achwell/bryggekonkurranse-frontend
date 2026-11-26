@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react"
 
 import { AuthRequestError, deleteUser, listUsers } from "@/api/client"
-import type { AdminUser } from "@/api/generated"
 import { t } from "@/i18n/messages"
+import type { AdminUser } from "@/types"
 
 import { UserEditor } from "./UserEditor"
 import { UserTable } from "./UserTable"

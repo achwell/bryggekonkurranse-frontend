@@ -2,15 +2,14 @@ import { useState } from "react"
 import { useDispatch } from "react-redux"
 
 import { AuthRequestError } from "@/api/client"
-import type { StyleCategoryData } from "@/api/generated"
 import { t } from "@/i18n/messages"
 import { EditDialog, InputError, nameValue, secondaryButton, textValue } from "@/shared/forms/EditDialog"
 import { FieldLabel } from "@/shared/forms/FieldLabel"
+import type { StyleCategoryData, StyleRow, VersionSnapshot } from "@/types"
 
 import { StyleDetails } from "./StyleDetails"
 import { readStyle, StyleFieldsForm } from "./StyleFieldsForm"
-import type { VersionSnapshot } from "./styleGuidelinesApi"
-import { styleKey, StyleTable, type StyleRow } from "./StyleTable"
+import { styleKey, StyleTable } from "./StyleTable"
 import { needsVersionRefresh, saveVersion, versionInvalidation, withoutStyle } from "./versionChanges"
 
 type Change =

@@ -3,7 +3,6 @@ import { Controller, useForm } from "react-hook-form"
 import { z } from "zod"
 
 import { AuthRequestError, createUser, updateUser } from "@/api/client"
-import type { AdminUser } from "@/api/generated"
 import { zAdminUserUpdate, zRole } from "@/api/generated/zod.gen"
 import { localizedValidationError, passwordSchema } from "@/features/auth/localCredentials"
 import { ProfileInputs } from "@/features/profile/ProfileInputs"
@@ -11,6 +10,7 @@ import { profileSchema, profileValues } from "@/features/profile/profileSchema"
 import { t } from "@/i18n/messages"
 import { secondaryButton } from "@/shared/forms/EditDialog"
 import { FormInput } from "@/shared/forms/FormInput"
+import type { AdminUser } from "@/types"
 
 import { roleLabels } from "./roleLabels"
 

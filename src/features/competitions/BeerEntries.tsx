@@ -2,11 +2,13 @@ import { useState } from "react"
 import { useDispatch } from "react-redux"
 
 import { AuthRequestError, createBeerEntry, deleteBeerEntry, updateBeerEntry } from "@/api/client"
-import type { BeerEntryDetails, CompetitionDetails } from "@/api/generated"
 import { invalidateJudgingWorkspace } from "@/features/judging/judgingApi"
 import { t } from "@/i18n/messages"
+import { DisqualificationNotice } from "@/shared/DisqualificationNotice"
 import { formatStyleCode } from "@/shared/formatStyleCode"
 import { EditDialog, InputError, secondaryButton } from "@/shared/forms/EditDialog"
+import { LoadError } from "@/shared/LoadError";
+import type { BeerEntryDetails, CompetitionDetails } from "@/types"
 
 import { useBeerEntriesQuery } from "./beerEntriesApi"
 import { BeerEntryEditor } from "./BeerEntryEditor"
@@ -58,16 +60,7 @@ export const BeerEntries = ({
       </div>
       {notice && <output className="notice">{notice}</output>}
       {query.isLoading && <output>{t("loadingEntries")}</output>}
-      {query.isError && (
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="error" role="alert">
-            {t("couldNotLoadTheEntries")}
-          </p>
-          <button className={secondaryButton} type="button" onClick={query.refetch}>
-            {t("tryAgain")}
-          </button>
-        </div>
-      )}
+      {query.isError && <LoadError retry={query.refetch}>{t("couldNotLoadTheEntries")}</LoadError>}
       {competition.styleVersions.length === 0 && <p>{t("noStyleGuidelinesHaveBeenSelectedForThisCompetition")}</p>}
       {query.data?.length === 0 && <p>{t("youHaveNoEntriesInThisCompetition")}</p>}
       {!!query.data?.length && (
@@ -81,11 +74,7 @@ export const BeerEntries = ({
                   {entry.style.guidelineName} {entry.style.versionLabel}
                 </p>
                 {entry.description && <p className="mt-1 whitespace-pre-wrap text-sm">{entry.description}</p>}
-                {entry.disqualificationComment && (
-                  <p className="error whitespace-pre-wrap">
-                    {t("disqualified")}: {entry.disqualificationComment}
-                  </p>
-                )}
+                {entry.disqualificationComment && <DisqualificationNotice comment={entry.disqualificationComment} />}
                 <EntryStyleFieldsDetails fields={entry.customFields} />
                 <EntryMeasurementsDetails measurements={entry} />
               </div>

@@ -16,19 +16,12 @@ import {
 } from "@tanstack/react-table"
 import { useMemo } from "react"
 
-import type { BeerStyleData, StyleCategoryData } from "@/api/generated"
 import { t } from "@/i18n/messages"
 import { formatStyleCode } from "@/shared/formatStyleCode"
 import { inputBox, secondaryButton } from "@/shared/forms/EditDialog"
+import type { StyleCategoryData, StyleRow } from "@/types"
 
 import { formatRange } from "./styleFields"
-
-export type StyleRow = {
-  key: string
-  categoryNumber: number
-  categoryName: string
-  style: BeerStyleData
-}
 
 export const styleKey = (number: number, code: string) => `${number}-${code}`
 

@@ -1,6 +1,6 @@
 import { getCompetitionOrganizers, listCompetitions } from "@/api/client"
-import type { CompetitionDetails, CompetitionOrganizers } from "@/api/generated"
 import { authApi, queryError } from "@/features/auth/sessionApi"
+import type { CompetitionDetails, CompetitionOrganizers } from "@/types"
 
 export const { useCompetitionsQuery, useCompetitionOrganizersQuery } = authApi.injectEndpoints({
   endpoints: (build) => ({

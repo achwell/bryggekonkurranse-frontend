@@ -8,7 +8,6 @@ import {
   updateCompetition,
   updateCompetitionOrganizers,
 } from "@/api/client"
-import type { CompetitionDetails, Profile } from "@/api/generated"
 import { paths } from "@/app/paths"
 import { JudgeAssignments } from "@/features/judging/JudgeAssignments"
 import { OrganizerJudging } from "@/features/judging/OrganizerJudging"
@@ -16,6 +15,8 @@ import { CompetitionResults } from "@/features/results/CompetitionResults"
 import { t } from "@/i18n/messages"
 import { formatDate } from "@/shared/formatDate"
 import { EditDialog, secondaryButton } from "@/shared/forms/EditDialog"
+import { LoadError } from "@/shared/LoadError";
+import type { CompetitionDetails, Profile } from "@/types"
 
 import { BeerEntries } from "./BeerEntries"
 import { CompetitionEditor } from "./CompetitionEditor"
@@ -80,16 +81,7 @@ export const Competitions = ({
       )}
       {notice && <output className="notice mb-3 block">{notice}</output>}
       {query.isLoading && <output>{t("loadingCompetitions")}</output>}
-      {query.isError && (
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="error" role="alert">
-            {t("couldNotLoadCompetitions")}
-          </p>
-          <button type="button" className={secondaryButton} onClick={query.refetch}>
-            {t("tryAgain")}
-          </button>
-        </div>
-      )}
+      {query.isError && <LoadError retry={query.refetch}>{t("couldNotLoadCompetitions")}</LoadError>}
       {selected && (
         <section
           className="mb-6 grid gap-4 rounded-2xl border border-harbor-200 bg-harbor-50 p-4 sm:p-6"

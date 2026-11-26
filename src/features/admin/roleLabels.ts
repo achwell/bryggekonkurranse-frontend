@@ -1,5 +1,5 @@
-import type { Role } from "@/api/generated"
 import { t } from "@/i18n/messages"
+import type { Role } from "@/types"
 
 export const roleLabels: Record<Role, string> = {
   ADMIN: t("administrator"),

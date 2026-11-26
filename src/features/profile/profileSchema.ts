@@ -1,8 +1,8 @@
 import { z } from "zod"
 
-import type { ProfileFields } from "@/api/generated"
 import { zProfileFields } from "@/api/generated/zod.gen"
 import { t } from "@/i18n/messages"
+import type { ProfileFields, ProfileInput } from "@/types"
 
 const fields = zProfileFields.shape
 const requiredText = <T extends z.ZodType<string, string>>(schema: T, label: string) =>
@@ -29,8 +29,6 @@ export const profileSchema = zProfileFields.extend({
   email: requiredText(fields.email.unwrap(), t("emailAddress")),
   brewery_name: z.string().trim().max(160).optional(),
 })
-
-export type ProfileInput = z.infer<typeof profileSchema>
 
 export const profileValues = (profile?: ProfileFields): ProfileInput => {
   return {

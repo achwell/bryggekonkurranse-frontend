@@ -4,10 +4,10 @@ import { useForm } from "react-hook-form"
 import { z } from "zod"
 
 import { AuthRequestError, choosePicture, uploadPicture } from "@/api/client"
-import type { Profile } from "@/api/generated"
 import { localizedValidationError } from "@/features/auth/localCredentials"
 import { t } from "@/i18n/messages"
 import { FieldLabel } from "@/shared/forms/FieldLabel"
+import type { Profile } from "@/types"
 
 const maxPictureBytes = 2 * 1024 * 1024
 const pictureSchema = z.object({

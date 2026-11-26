@@ -4,13 +4,17 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "predev": "npm run generate:messages",
     "dev": "vite",
+    "prebuild": "npm run generate:messages",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "generate:api": "openapi-ts",
+    "generate:messages": "node scripts/generate-messages.mjs && oxfmt src/i18n/en.ts src/i18n/nb.ts",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "test:i18n": "node --test tests/i18n.test.mjs tests/date-input.test.mjs",
+    "test:judging": "node --test tests/organizer-judging.test.mjs",
     "lint": "oxlint ."
   },
   "dependencies": {
@@ -33,8 +37,8 @@
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.13",
     "@types/babel__core": "^7.20.5",
-    "@types/node": "^26.6.7",
-    "@types/react": "^19.3.1",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "babel-plugin-react-compiler": "^1.0.0",

@@ -1,9 +1,9 @@
 import { AuthRequestError, updateStyleGuidelineVersion } from "@/api/client"
-import type { StyleCategoryData, StyleVersionWrite } from "@/api/generated"
 import { t } from "@/i18n/messages"
 import { InputError } from "@/shared/forms/EditDialog"
+import type { StyleCategoryData, StyleVersionWrite, VersionSnapshot } from "@/types"
 
-import { styleGuidelinesApi, type VersionSnapshot } from "./styleGuidelinesApi"
+import { styleGuidelinesApi } from "./styleGuidelinesApi"
 
 export const saveVersion = async (guidelineId: string, snapshot: VersionSnapshot, body: StyleVersionWrite) => {
   if (!snapshot.etag) throw new InputError(t("reloadTheVersionBeforeSaving"))

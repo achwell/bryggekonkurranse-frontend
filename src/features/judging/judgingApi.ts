@@ -1,8 +1,8 @@
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query"
 
 import { getJudgingWorkspace, listJudgeAssignments } from "@/api/client"
-import type { JudgeAssignment, JudgingWorkspace } from "@/api/generated"
 import { authApi, queryError } from "@/features/auth/sessionApi"
+import type { JudgeAssignment, JudgingWorkspace } from "@/types"
 
 const read = async <T>(request: () => Promise<{ data: T }>): Promise<{ data: T } | { error: FetchBaseQueryError }> => {
   try {

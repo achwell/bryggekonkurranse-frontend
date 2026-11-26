@@ -16,11 +16,11 @@ import {
 } from "@tanstack/react-table"
 import { Link } from "react-router"
 
-import type { CompetitionDetails } from "@/api/generated"
 import { paths } from "@/app/paths"
 import { t } from "@/i18n/messages"
 import { formatDate } from "@/shared/formatDate"
 import { secondaryButton } from "@/shared/forms/EditDialog"
+import type { CompetitionDetails } from "@/types"
 
 const features = tableFeatures({
   columnFilteringFeature,

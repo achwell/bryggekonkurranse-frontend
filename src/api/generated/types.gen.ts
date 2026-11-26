@@ -1319,7 +1319,12 @@ export type DownloadJudgeSheetsData = {
         competitionId: string;
         entryId: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * PDF language; defaults to Accept-Language
+         */
+        lang?: 'nb' | 'en';
+    };
     url: '/api/v1/competitions/{competitionId}/results/{entryId}/judge-sheets.pdf';
 };
 
@@ -1355,7 +1360,12 @@ export type DownloadCompetitionJudgeSheetsData = {
     path: {
         competitionId: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * PDF language; defaults to Accept-Language
+         */
+        lang?: 'nb' | 'en';
+    };
     url: '/api/v1/competitions/{competitionId}/results/judge-sheets.pdf';
 };
 

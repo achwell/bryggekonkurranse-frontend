@@ -2,8 +2,8 @@ import type { FetchBaseQueryError } from "@reduxjs/toolkit/query"
 import { createApi, fakeBaseQuery } from "@reduxjs/toolkit/query/react"
 
 import { AuthRequestError, logout, profile } from "@/api/client"
-import type { Profile } from "@/api/generated"
 import { t } from "@/i18n/messages"
+import type { Profile } from "@/types"
 
 export const queryError = (failure: unknown): FetchBaseQueryError => {
   if (failure instanceof AuthRequestError) {

@@ -1,29 +1,20 @@
 import { useState } from "react"
 
 import { AuthRequestError, publishCompetitionResults } from "@/api/client"
-import type { OwnBeerResult } from "@/api/generated"
 import { JudgeSheetSummary } from "@/features/judging/JudgeSheet"
+import { getLanguage } from "@/i18n/language"
 import { t } from "@/i18n/messages"
 import { formatDate, formatDateTime } from "@/shared/formatDate"
 import { EditDialog, secondaryButton } from "@/shared/forms/EditDialog"
 import { stageLabels } from "@/shared/judgingStage"
+import { LoadError } from "@/shared/LoadError"
+import type { OwnBeerResult } from "@/types"
 
 import { useCompetitionResultsPreviewQuery, useCompetitionResultsQuery } from "./resultsApi"
 import { formatAverage, ResultTable } from "./ResultTable"
 
 const Unscored = ({ count }: { count: number }) =>
   count > 0 && <p className="text-sm">{t(count === 1 ? "unscoredEntry" : "unscoredEntries", { count })}</p>
-
-const ResultLoadError = ({ message, retry }: { message: string; retry: () => void }) => (
-  <div className="flex flex-wrap items-center gap-3">
-    <p className="error" role="alert">
-      {message}
-    </p>
-    <button className={secondaryButton} type="button" onClick={retry}>
-      {t("tryAgain")}
-    </button>
-  </div>
-)
 
 const MyResults = ({ results, competitionId }: { results: OwnBeerResult[]; competitionId: string }) => (
   <section className="grid gap-3" aria-label={t("myResults")}>
@@ -41,7 +32,7 @@ const MyResults = ({ results, competitionId }: { results: OwnBeerResult[]; compe
           {reviews.some(({ sheet }) => sheet != null) && (
             <a
               className={`${secondaryButton} justify-self-start`}
-              href={`/api/v1/competitions/${competitionId}/results/${result.entryId}/judge-sheets.pdf`}
+              href={`/api/v1/competitions/${competitionId}/results/${result.entryId}/judge-sheets.pdf?lang=${getLanguage()}`}
               download
             >
               {t("downloadJudgingSheetPdf")}
@@ -103,7 +94,7 @@ export const CompetitionResults = ({ competitionId, canPublish, refreshSession }
       <h3 className="font-serif text-xl">{t("results")}</h3>
       {notice && <output className="notice">{notice}</output>}
       {published.isLoading && <output>{t("loadingResults")}</output>}
-      {published.isError && <ResultLoadError message={t("couldNotLoadResults")} retry={published.refetch} />}
+      {published.isError && <LoadError retry={published.refetch}>{t("couldNotLoadResults")}</LoadError>}
       {result &&
         (result.publishedAt ? (
           <>
@@ -113,7 +104,7 @@ export const CompetitionResults = ({ competitionId, canPublish, refreshSession }
             {canPublish && result.hasJudgeSheets && (
               <a
                 className={`${secondaryButton} justify-self-start`}
-                href={`/api/v1/competitions/${competitionId}/results/judge-sheets.pdf`}
+                href={`/api/v1/competitions/${competitionId}/results/judge-sheets.pdf?lang=${getLanguage()}`}
                 download
               >
                 {t("downloadAllJudgingSheetsPdf")}
@@ -137,7 +128,7 @@ export const CompetitionResults = ({ competitionId, canPublish, refreshSession }
             )}
           </div>
           {preview.isLoading && <output>{t("loadingPreview")}</output>}
-          {preview.isError && <ResultLoadError message={t("couldNotLoadThePreview")} retry={preview.refetch} />}
+          {preview.isError && <LoadError retry={preview.refetch}>{t("couldNotLoadThePreview")}</LoadError>}
           {draft && (
             <>
               {draft.results.length ? (

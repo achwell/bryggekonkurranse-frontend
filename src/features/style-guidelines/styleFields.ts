@@ -1,6 +1,6 @@
-import type { StyleProfileData, StyleVitalsData } from "@/api/generated"
 import { getLocale } from "@/i18n/language"
 import { t } from "@/i18n/messages"
+import type { StyleProfileData, StyleVitalsData } from "@/types"
 
 type VitalField = {
   label: string

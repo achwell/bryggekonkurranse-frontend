@@ -1,6 +1,6 @@
 import { getEntryStyleFields, listBeerEntries, listEntryStyles } from "@/api/client"
-import type { BeerEntryDetails, EntryFieldOptions, EntryStyleOption } from "@/api/generated"
 import { authApi, queryError } from "@/features/auth/sessionApi"
+import type { BeerEntryDetails, EntryFieldOptions, EntryStyleOption } from "@/types"
 
 const beerEntriesApi = authApi.enhanceEndpoints({ addTagTypes: ["BeerEntries"] }).injectEndpoints({
   endpoints: (build) => ({

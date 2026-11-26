@@ -976,6 +976,10 @@ export const zDownloadJudgeSheetsPath = z.object({
     entryId: z.uuid()
 });
 
+export const zDownloadJudgeSheetsQuery = z.object({
+    lang: z.enum(['nb', 'en']).optional()
+});
+
 /**
  * Published judge sheets
  */
@@ -992,6 +996,10 @@ export const zPreviewCompetitionResultsResponse = zCompetitionResultsPreview;
 
 export const zDownloadCompetitionJudgeSheetsPath = z.object({
     competitionId: z.uuid()
+});
+
+export const zDownloadCompetitionJudgeSheetsQuery = z.object({
+    lang: z.enum(['nb', 'en']).optional()
 });
 
 /**

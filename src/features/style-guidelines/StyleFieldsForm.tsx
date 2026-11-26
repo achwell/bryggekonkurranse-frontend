@@ -1,5 +1,9 @@
 import { useState } from "react"
 
+import { t } from "@/i18n/messages"
+import { DateInput } from "@/shared/forms/DateInput"
+import { inputBox, InputError, nameValue, secondaryButton, textValue } from "@/shared/forms/EditDialog"
+import { FieldLabel } from "@/shared/forms/FieldLabel"
 import type {
   BeerStyleData,
   StyleCategoryData,
@@ -7,11 +11,7 @@ import type {
   StyleEntryFieldType,
   StyleProfileData,
   StyleVitalsData,
-} from "@/api/generated"
-import { t } from "@/i18n/messages"
-import { DateInput } from "@/shared/forms/DateInput"
-import { inputBox, InputError, nameValue, secondaryButton, textValue } from "@/shared/forms/EditDialog"
-import { FieldLabel } from "@/shared/forms/FieldLabel"
+} from "@/types"
 
 import { profileFields, vitalFields } from "./styleFields"
 

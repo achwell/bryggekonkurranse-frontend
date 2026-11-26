@@ -1,6 +1,14 @@
 import { skipToken } from "@reduxjs/toolkit/query"
 import { useState } from "react"
 
+import { formatRange } from "@/features/style-guidelines/styleFields"
+import { getLocale } from "@/i18n/language"
+import { t } from "@/i18n/messages"
+import { formatStyleCode } from "@/shared/formatStyleCode"
+import { DateInput } from "@/shared/forms/DateInput"
+import { EditDialog, inputBox, InputError, nameValue, textValue } from "@/shared/forms/EditDialog"
+import { FieldLabel } from "@/shared/forms/FieldLabel"
+import { LoadError } from "@/shared/LoadError";
 import type {
   BeerEntryDetails,
   BeerEntryStyle,
@@ -9,14 +17,7 @@ import type {
   EntryFieldOptions,
   EntryFieldValue,
   Sweetness,
-} from "@/api/generated"
-import { formatRange } from "@/features/style-guidelines/styleFields"
-import { getLocale } from "@/i18n/language"
-import { t } from "@/i18n/messages"
-import { formatStyleCode } from "@/shared/formatStyleCode"
-import { DateInput } from "@/shared/forms/DateInput"
-import { EditDialog, inputBox, InputError, nameValue, secondaryButton, textValue } from "@/shared/forms/EditDialog"
-import { FieldLabel } from "@/shared/forms/FieldLabel"
+} from "@/types"
 
 import { useEntryStyleFieldsQuery, useEntryStylesQuery } from "./beerEntriesApi"
 import { displayFieldValue, isBasicStyleField } from "./entryFieldLabels"
@@ -154,16 +155,7 @@ export const BeerEntryEditor = ({ competitionId, entry, conflictMessage, onSave,
       <fieldset className="grid gap-3 rounded-xl border border-harbor-200 p-3">
         <legend className="px-1 font-semibold">{t("styleLabel")}</legend>
         {options.isFetching && <output>{t("loadingStyles")}</output>}
-        {options.isError && (
-          <div className="flex flex-wrap items-center gap-3">
-            <p className="error" role="alert">
-              {t("couldNotLoadTheStyles")}
-            </p>
-            <button className={secondaryButton} type="button" onClick={options.refetch}>
-              {t("tryAgain")}
-            </button>
-          </div>
-        )}
+        {options.isError && <LoadError retry={options.refetch}>{t("couldNotLoadTheStyles")}</LoadError>}
         {options.data?.length === 0 && <p>{t("noStylesAreAvailableForEntryInThisCompetition")}</p>}
         {!!options.data?.length && (
           <label>
@@ -208,14 +200,7 @@ export const BeerEntryEditor = ({ competitionId, entry, conflictMessage, onSave,
       </fieldset>
       {customFields.isFetching && !fieldOptions && <output>{t("loadingStyleSpecificFields")}</output>}
       {customFields.isError && (
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="error" role="alert">
-            {t("couldNotLoadTheStyleSpecificFields")}
-          </p>
-          <button className={secondaryButton} type="button" onClick={customFields.refetch}>
-            {t("tryAgain")}
-          </button>
-        </div>
+        <LoadError retry={customFields.refetch}>{t("couldNotLoadTheStyleSpecificFields")}</LoadError>
       )}
       {!!fieldOptions?.fields.length && (
         <StyleEntryFields key={styleId} options={fieldOptions} saved={sameStyle ? entry?.customFields : undefined} />

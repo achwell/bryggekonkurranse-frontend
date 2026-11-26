@@ -1,5 +1,5 @@
-import type { Carbonation, Sweetness } from "@/api/generated"
 import { t } from "@/i18n/messages"
+import type { Carbonation, Sweetness } from "@/types"
 
 export const sweetnessLabels: Record<Sweetness, string> = {
   DRY: t("dry"),

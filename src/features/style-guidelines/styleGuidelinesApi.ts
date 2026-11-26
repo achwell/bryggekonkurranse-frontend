@@ -1,11 +1,8 @@
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query"
 
 import { getStyleGuideline, getStyleGuidelineVersion, listStyleGuidelines } from "@/api/client"
-import type { StyleGuidelineDetails, StyleGuidelineSummary, StyleVersionDetails } from "@/api/generated"
 import { authApi, queryError } from "@/features/auth/sessionApi"
-
-export type VersionPath = { guidelineId: string; versionId: string }
-export type VersionSnapshot = { version: StyleVersionDetails; etag: string }
+import type { StyleGuidelineDetails, StyleGuidelineSummary, VersionPath, VersionSnapshot } from "@/types"
 
 const runQuery = async <T>(request: () => Promise<T>): Promise<{ data: T } | { error: FetchBaseQueryError }> => {
   try {

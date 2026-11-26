@@ -2,8 +2,7 @@ import type { UseFormRegisterReturn } from "react-hook-form"
 
 import { t } from "@/i18n/messages"
 import { FormInput } from "@/shared/forms/FormInput"
-
-import type { ProfileInput } from "./profileSchema"
+import type { ProfileInput } from "@/types"
 
 type Field = {
   key: keyof ProfileInput

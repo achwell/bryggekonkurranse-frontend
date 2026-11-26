@@ -1,17 +1,18 @@
 import { useState } from "react"
 
+import { getLocale } from "@/i18n/language"
+import { t } from "@/i18n/messages"
+import { EditDialog, inputBox, InputError, nameValue } from "@/shared/forms/EditDialog"
+import { FieldLabel } from "@/shared/forms/FieldLabel"
+import { stageLabels } from "@/shared/judgingStage"
 import type {
   CompetitionDetails,
   CompetitionStyleVersion,
   JudgingEntry,
   JudgingRoundWrite,
+  JudgingStage,
   JudgingWorkspace,
-} from "@/api/generated"
-import { getLocale } from "@/i18n/language"
-import { t } from "@/i18n/messages"
-import { EditDialog, inputBox, InputError, nameValue } from "@/shared/forms/EditDialog"
-import { FieldLabel } from "@/shared/forms/FieldLabel"
-import { stageLabels, type JudgingStage } from "@/shared/judgingStage"
+} from "@/types"
 
 import { sampleCode, siteLabel } from "./JudgingDetails"
 

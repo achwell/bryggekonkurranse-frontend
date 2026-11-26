@@ -1,0 +1,167 @@
+import { getLocale } from "@/i18n/language"
+import { t } from "@/i18n/messages"
+import { DisqualificationNotice } from "@/shared/DisqualificationNotice"
+import { secondaryButton } from "@/shared/forms/EditDialog"
+import { stageLabels } from "@/shared/judgingStage"
+import type { JudgingEntry, JudgingWorkspace, OrganizerAssignment } from "@/types"
+
+import { JudgingStyle, ReviewSummary, sampleCode } from "./JudgingDetails"
+import { availableJudges, findRoundSite } from "./judgingWorkspace"
+import type { OrganizerEditorState } from "./OrganizerJudgingEditor"
+
+export const JudgingRounds = ({
+  workspace,
+  setEditor,
+}: {
+  workspace: JudgingWorkspace
+  setEditor: (editor: OrganizerEditorState) => void
+}) => {
+  const assignments = (entry: JudgingEntry, list: OrganizerAssignment[], editable: boolean) =>
+    list.length ? (
+      <ul className="divide-y divide-harbor-100 border-t border-harbor-100">
+        {list.map((assignment) => (
+          <li key={assignment.id} className="flex flex-wrap items-start justify-between gap-3 py-2">
+            <div className="min-w-0">
+              <p className="font-semibold">{assignment.judge.name}</p>
+              {assignment.ineligible ? (
+                <p className="error">{t("ineligibleThisReviewDoesNotCountTowardTheResults")}</p>
+              ) : (
+                <ReviewSummary review={assignment.review} />
+              )}
+            </div>
+            {editable && (
+              <button
+                type="button"
+                className="error px-2 underline"
+                onClick={() => setEditor({ kind: "remove", entry, assignment })}
+              >
+                {t("removeAssignment")}
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <p className="text-sm">{t("noJudgesAssigned")}</p>
+    )
+
+  return (
+    <>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h4 className="font-semibold">{t("rounds")}</h4>
+        {workspace.entries.some((entry) => !entry.disqualificationComment) &&
+          !!workspace.sites.length &&
+          !workspace.rounds.some((round) => round.stage === "OVERALL_FINAL") && (
+            <button className={secondaryButton} type="button" onClick={() => setEditor({ kind: "round" })}>
+              {t("createRound")}
+            </button>
+          )}
+      </div>
+      {workspace.rounds.length === 0 && <p>{t("noRoundsHaveBeenCreatedYet")}</p>}
+      {workspace.rounds.map((round) => {
+        const site = findRoundSite(workspace, round.siteId)
+        const participants = workspace.entries.filter((entry) => round.entryIds.includes(entry.id))
+        return (
+          <details
+            key={round.id}
+            className="rounded-xl border border-harbor-200 bg-white p-3"
+            open={round.closed ? undefined : true}
+          >
+            <summary className="cursor-pointer font-semibold">
+              {round.name} · {stageLabels[round.stage]} · {round.closed ? t("closed") : t("open")}
+            </summary>
+            <div className="mt-3 grid gap-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <p>{site?.name}</p>
+                {!round.closed && (
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      className={secondaryButton}
+                      type="button"
+                      onClick={() => setEditor({ kind: "close", round })}
+                    >
+                      {t("closeRound")}
+                    </button>
+                    {!participants.some((entry) =>
+                      entry.assignments.some((item) => item.round?.id === round.id && item.review),
+                    ) && (
+                      <button
+                        className="error px-2 underline"
+                        type="button"
+                        onClick={() => setEditor({ kind: "deleteRound", round })}
+                      >
+                        {t("deleteRound")}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+              {participants.map((entry) => {
+                const reviews = entry.assignments.filter((assignment) => assignment.round?.id === round.id)
+                const completed = reviews.flatMap((assignment) =>
+                  assignment.review && !assignment.ineligible ? [assignment.review.score] : [],
+                )
+                return (
+                  <div key={entry.id} className="grid gap-2 border-t border-harbor-100 pt-2">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <p className="font-semibold">
+                          {t("entrySample", { entry: entry.name, code: sampleCode(entry.id) })}
+                        </p>
+                        <JudgingStyle style={entry.style} />
+                        {entry.disqualificationComment && (
+                          <DisqualificationNotice comment={entry.disqualificationComment} />
+                        )}
+                        {completed.length > 0 && (
+                          <p className="text-sm">
+                            {t("roundAverageValue", {
+                              average: new Intl.NumberFormat(getLocale(), {
+                                maximumFractionDigits: 2,
+                              }).format(completed.reduce((a, b) => a + b, 0) / completed.length),
+                            })}
+                          </p>
+                        )}
+                      </div>
+                      {!round.closed && availableJudges(workspace, entry, round).length > 0 && (
+                        <button
+                          className={secondaryButton}
+                          type="button"
+                          onClick={() => setEditor({ kind: "assign", entry, round })}
+                        >
+                          {t("assignJudge")}
+                        </button>
+                      )}
+                    </div>
+                    {!round.closed &&
+                      reviews.length === 0 &&
+                      !!site?.judgeIds.length &&
+                      availableJudges(workspace, entry, round).length === 0 && (
+                        <p className="text-sm">{t("noEligibleJudgesAreAvailableAtThisJudgingSite")}</p>
+                      )}
+                    {assignments(entry, reviews, !round.closed)}
+                  </div>
+                )
+              })}
+            </div>
+          </details>
+        )
+      })}
+      {workspace.entries.some((entry) => entry.assignments.some((assignment) => !assignment.round)) && (
+        <details className="rounded-xl border border-harbor-200 bg-white p-3">
+          <summary className="cursor-pointer font-semibold">{t("previousReviewsWithoutARound")}</summary>
+          {workspace.entries.map((entry) => {
+            const previous = entry.assignments.filter((assignment) => !assignment.round)
+            return (
+              previous.length > 0 && (
+                <div className="mt-3" key={entry.id}>
+                  <p className="font-semibold">{entry.name}</p>
+                  {assignments(entry, previous, true)}
+                </div>
+              )
+            )
+          })}
+        </details>
+      )}
+    </>
+  )
+}

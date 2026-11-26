@@ -1,9 +1,9 @@
 import type { ReactNode } from "react"
 
-import type { EntryFieldValue, EntryMeasurementsData } from "@/api/generated"
 import { getLocale } from "@/i18n/language"
 import { t } from "@/i18n/messages"
 import { formatDate } from "@/shared/formatDate"
+import type { EntryFieldValue, EntryMeasurementsData } from "@/types"
 
 import { displayFieldValue } from "./entryFieldLabels"
 import { carbonationLabels, sweetnessLabels } from "./fermentationProfile"
