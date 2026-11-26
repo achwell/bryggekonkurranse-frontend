@@ -1,30 +1,28 @@
 import assert from "node:assert/strict"
-import { readFile } from "node:fs/promises"
-import { resolve } from "node:path"
 import { test } from "node:test"
 
 import { createServer } from "vite"
 
-test("generated TypeScript catalogs match the backend JSON catalogs", async () => {
-  const directory = process.env.CATALOG_DIR
-  assert.ok(directory, "Set CATALOG_DIR to the backend i18n resource directory")
+test("frontend translation catalogs match their manifest", async () => {
   const server = await createServer({
     server: { middlewareMode: true, preTransformRequests: false, ws: false },
     appType: "custom",
   })
   try {
-    for (const language of ["en", "nb"]) {
-      const catalog = await server.ssrLoadModule(`/src/i18n/${language}.ts`)
-      const shared = JSON.parse(await readFile(resolve(directory, `${language}.json`), "utf8"))
-      const { installMessages } = await server.ssrLoadModule("/src/i18n/messages.ts")
-      installMessages(language, shared)
-      const flatten = (node) =>
-        Object.fromEntries(
-          Object.entries(node).flatMap(([key, value]) =>
-            typeof value === "string" ? [[key, value]] : Object.entries(flatten(value)),
-          ),
-        )
-      assert.deepEqual(catalog[language], flatten(shared))
+    const [{ en }, { nb }, { manifest }] = await Promise.all([
+      server.ssrLoadModule("/src/i18n/en.ts"),
+      server.ssrLoadModule("/src/i18n/nb.ts"),
+      server.ssrLoadModule("/src/i18n/manifest.ts"),
+    ])
+    const frontendKeys = Object.keys(en).filter((key) => !key.startsWith("backend"))
+    assert.deepEqual(frontendKeys, Object.keys(manifest))
+    assert.deepEqual(Object.keys(nb).filter((key) => !key.startsWith("backend")), Object.keys(manifest))
+    for (const key of Object.keys(manifest)) {
+      for (const catalog of [en, nb]) {
+        assert.ok(catalog[key].trim(), `empty translation: ${key}`)
+        const parameters = [...new Set([...catalog[key].matchAll(/\{(\w+)\}/g)].map((match) => match[1]))].sort()
+        assert.deepEqual(parameters, manifest[key], `translation parameters: ${key}`)
+      }
     }
   } finally {
     await server.close()

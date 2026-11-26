@@ -10,7 +10,7 @@ export const router = createBrowserRouter([
     Component: Layout,
     hydrateFallbackElement: <output className="block">{t("loadingPage")}</output>,
     children: [
-      { index: true, lazy: () => import("@/app/routes/HomeRoute") },
+      { index: true, element: <Navigate to={paths.login} replace /> },
       { path: paths.login, lazy: () => import("@/app/routes/LoginRoute") },
       { path: paths.forgotPassword, lazy: () => import("@/app/routes/PasswordResetRoute") },
       { path: paths.resetPassword, lazy: () => import("@/app/routes/PasswordResetRoute") },
