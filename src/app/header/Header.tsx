@@ -1,3 +1,4 @@
+import clsx from "clsx"
 import { FC } from "react"
 
 import { AnonymousHeader } from "@/app/header/AnonymousHeader"
@@ -51,7 +52,7 @@ const Header: FC<Props> = ({ isAdmin, signedIn, logoutDisabled, logoutFailed, on
           ))}
         <fieldset
           aria-label={t("language")}
-          className={`${signedIn ? "" : "ml-auto "}flex shrink-0 items-center gap-2`}
+          className={clsx({ "ml-auto": !signedIn }, "flex shrink-0 items-center gap-2")}
         >
           {(["nb", "en"] as const).map((option) => (
             <button
@@ -60,9 +61,13 @@ const Header: FC<Props> = ({ isAdmin, signedIn, logoutDisabled, logoutFailed, on
               aria-label={t(option === "nb" ? "norwegian" : "english")}
               aria-pressed={language === option}
               title={t(option === "nb" ? "norwegian" : "english")}
-              className={`flex min-h-11 min-w-11 items-center justify-center rounded-lg border-2 hover:bg-harbor-50 ${
-                language === option ? "border-harbor-700 bg-harbor-100" : "border-transparent"
-              }`}
+              className={clsx(
+                "flex min-h-11 min-w-11 items-center justify-center rounded-lg border-2 hover:bg-harbor-50",
+                {
+                  "border-harbor-700 bg-harbor-100": language === option,
+                  "border-transparent": language !== option,
+                },
+              )}
               onClick={() => {
                 if (option === language) return
                 setLanguage(option)

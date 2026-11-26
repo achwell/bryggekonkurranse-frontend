@@ -1,4 +1,5 @@
 import { skipToken } from "@reduxjs/toolkit/query"
+import clsx from "clsx"
 import { useState } from "react"
 
 import { formatRange } from "@/features/style-guidelines/styleFields"
@@ -8,7 +9,7 @@ import { formatStyleCode } from "@/shared/formatStyleCode"
 import { DateInput } from "@/shared/forms/DateInput"
 import { EditDialog, inputBox, InputError, nameValue, textValue } from "@/shared/forms/EditDialog"
 import { FieldLabel } from "@/shared/forms/FieldLabel"
-import { LoadError } from "@/shared/LoadError";
+import { LoadError } from "@/shared/LoadError"
 import type {
   BeerEntryDetails,
   BeerEntryStyle,
@@ -207,11 +208,10 @@ export const BeerEntryEditor = ({ competitionId, entry, conflictMessage, onSave,
       )}
       <fieldset
         disabled={!beverageType}
-        className={
-          beverageType
-            ? "grid items-start gap-3 rounded-xl border border-harbor-200 p-3 sm:grid-cols-2 lg:grid-cols-3"
-            : "hidden"
-        }
+        className={clsx({
+          "grid items-start gap-3 rounded-xl border border-harbor-200 p-3 sm:grid-cols-2 lg:grid-cols-3": beverageType,
+          hidden: !beverageType,
+        })}
       >
         <legend className="px-1 font-semibold">{isBeer ? t("brewingDetails") : t("productionDetails")}</legend>
         {!requireMeasurements && (

@@ -1,3 +1,4 @@
+import clsx from "clsx"
 import { useState } from "react"
 
 import { t } from "@/i18n/messages"
@@ -125,7 +126,7 @@ const EntryFieldDefinitions = ({ style }: { style?: BeerStyleData }) => {
       ))}
       <button
         type="button"
-        className={`${secondaryButton} justify-self-start`}
+        className={clsx(secondaryButton, "justify-self-start")}
         disabled={fields.length >= 30}
         onClick={() => setFields([...fields, { id: crypto.randomUUID(), label: "", type: "TEXT", required: false }])}
       >

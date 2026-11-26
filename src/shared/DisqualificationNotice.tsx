@@ -1,5 +1,6 @@
+import { FC } from "react"
+
 import { t } from "@/i18n/messages"
-import { FC } from "react";
 
 interface Props {
   comment: string

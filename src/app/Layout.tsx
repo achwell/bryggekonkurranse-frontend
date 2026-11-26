@@ -1,3 +1,4 @@
+import clsx from "clsx"
 import { Outlet, useLocation, useOutletContext } from "react-router"
 
 import { Header } from "@/app/header/Header"
@@ -22,7 +23,6 @@ export const Layout = () => {
 
   const { pathname } = useLocation()
   const compactForm = [paths.login, paths.registration, paths.forgotPassword, paths.resetPassword].includes(pathname)
-  const formWidth = pathname === paths.registration ? "max-w-4xl" : "max-w-lg"
   const isAdmin = profile?.roles.includes("ADMIN") ?? false
 
   const [logout, { isLoading: loggingOut, isError: logoutFailed }] = useLogoutMutation()
@@ -40,7 +40,13 @@ export const Layout = () => {
         logoutFailed={logoutFailed}
         onLogout={() => logout()}
       />
-      <main className={compactForm ? `mx-auto w-full ${formWidth}` : undefined}>
+      <main
+        className={clsx({
+          "mx-auto w-full": compactForm,
+          "max-w-4xl": pathname === paths.registration,
+          "max-w-lg": compactForm && pathname !== paths.registration,
+        })}
+      >
         {isLoading && <output className="block">{t("checkingYourSignIn")}</output>}
         {!isLoading && isError && (
           <p className="error" role="alert">

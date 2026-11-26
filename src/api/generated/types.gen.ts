@@ -386,6 +386,8 @@ export type StyleVersionSummary = {
     isDefault: boolean;
 };
 
+export type JsonNode = unknown;
+
 export type CompetitionOrganizer = {
     id: string;
     name: string;
@@ -1294,6 +1296,24 @@ export type CreateUserResponses = {
      */
     201: unknown;
 };
+
+export type CatalogData = {
+    body?: never;
+    path: {
+        language: string;
+    };
+    query?: never;
+    url: '/api/v1/messages/{language}';
+};
+
+export type CatalogResponses = {
+    /**
+     * OK
+     */
+    200: JsonNode;
+};
+
+export type CatalogResponse = CatalogResponses[keyof CatalogResponses];
 
 export type GetCompetitionResultsData = {
     body?: never;

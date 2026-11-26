@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react"
+import clsx from "clsx"
+import { useEffect, useId, useRef, useState, type ReactNode, type SubmitEvent } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 
@@ -62,9 +63,7 @@ const valuesFromForm = (form: HTMLFormElement): NativeFormValues => {
       if (type === "checkbox") {
         return [
           name,
-          inputs.length > 1
-            ? inputs.filter((input) => input.checked).map((input) => input.value)
-            : !!inputs[0]?.checked,
+          inputs.length > 1 ? inputs.filter((input) => input.checked).map((input) => input.value) : inputs[0]?.checked,
         ]
       }
       if (type === "radio") return [name, inputs.find((input) => input.checked)?.value ?? ""]
@@ -264,7 +263,7 @@ export const EditDialog = ({
     onClose()
   }
 
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
+  const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (submitting || !ready) return
     const currentForm = event.currentTarget
@@ -299,7 +298,13 @@ export const EditDialog = ({
     <dialog
       ref={dialog}
       aria-labelledby={titleId}
-      className={`m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-auto rounded-2xl border border-harbor-200 bg-white p-5 text-harbor-950 shadow-xl backdrop:bg-harbor-950/45 sm:p-8 ${wide ? "max-w-6xl" : "max-w-2xl"}`}
+      className={clsx(
+        "m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-auto rounded-2xl border border-harbor-200 bg-white p-5 text-harbor-950 shadow-xl backdrop:bg-harbor-950/45 sm:p-8",
+        {
+          "max-w-6xl": wide,
+          "max-w-2xl": !wide,
+        },
+      )}
       onCancel={(event) => {
         event.preventDefault()
         if (!submitting) dismiss()
@@ -319,11 +324,10 @@ export const EditDialog = ({
           <div className="flex flex-wrap gap-3 pt-2">
             <button
               disabled={!ready}
-              className={
-                destructive
-                  ? "rounded-lg bg-red-800 px-4 py-2 font-semibold text-white hover:bg-red-900"
-                  : "primary w-auto!"
-              }
+              className={clsx({
+                "rounded-lg bg-red-800 px-4 py-2 font-semibold text-white hover:bg-red-900": destructive,
+                "primary w-auto!": !destructive,
+              })}
             >
               {submitLabel}
             </button>

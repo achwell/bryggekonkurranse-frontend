@@ -15,7 +15,7 @@ import { CompetitionResults } from "@/features/results/CompetitionResults"
 import { t } from "@/i18n/messages"
 import { formatDate } from "@/shared/formatDate"
 import { EditDialog, secondaryButton } from "@/shared/forms/EditDialog"
-import { LoadError } from "@/shared/LoadError";
+import { LoadError } from "@/shared/LoadError"
 import type { CompetitionDetails, Profile } from "@/types"
 
 import { BeerEntries } from "./BeerEntries"

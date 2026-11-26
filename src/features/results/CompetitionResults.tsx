@@ -1,3 +1,4 @@
+import clsx from "clsx"
 import { useState } from "react"
 
 import { AuthRequestError, publishCompetitionResults } from "@/api/client"
@@ -31,7 +32,7 @@ const MyResults = ({ results, competitionId }: { results: OwnBeerResult[]; compe
           </div>
           {reviews.some(({ sheet }) => sheet != null) && (
             <a
-              className={`${secondaryButton} justify-self-start`}
+              className={clsx(secondaryButton, "justify-self-start")}
               href={`/api/v1/competitions/${competitionId}/results/${result.entryId}/judge-sheets.pdf?lang=${getLanguage()}`}
               download
             >
@@ -103,7 +104,7 @@ export const CompetitionResults = ({ competitionId, canPublish, refreshSession }
             </p>
             {canPublish && result.hasJudgeSheets && (
               <a
-                className={`${secondaryButton} justify-self-start`}
+                className={clsx(secondaryButton, "justify-self-start")}
                 href={`/api/v1/competitions/${competitionId}/results/judge-sheets.pdf?lang=${getLanguage()}`}
                 download
               >

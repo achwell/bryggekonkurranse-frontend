@@ -7,7 +7,7 @@ import { t } from "@/i18n/messages"
 import { DisqualificationNotice } from "@/shared/DisqualificationNotice"
 import { formatStyleCode } from "@/shared/formatStyleCode"
 import { EditDialog, InputError, secondaryButton } from "@/shared/forms/EditDialog"
-import { LoadError } from "@/shared/LoadError";
+import { LoadError } from "@/shared/LoadError"
 import type { BeerEntryDetails, CompetitionDetails } from "@/types"
 
 import { useBeerEntriesQuery } from "./beerEntriesApi"

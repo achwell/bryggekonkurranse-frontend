@@ -27,6 +27,11 @@ before(async () => {
     server: { middlewareMode: true, preTransformRequests: false, ws: false },
     appType: "custom",
   })
+  const { installMessages } = await server.ssrLoadModule("/src/i18n/messages.ts")
+  for (const language of ["en", "nb"]) {
+    const catalog = await server.ssrLoadModule(`/src/i18n/${language}.ts`)
+    installMessages(language, catalog[language])
+  }
   ;({ DateInput } = await server.ssrLoadModule("/src/shared/forms/DateInput.tsx"))
   ;({ setLanguage } = await server.ssrLoadModule("/src/i18n/language.ts"))
 })

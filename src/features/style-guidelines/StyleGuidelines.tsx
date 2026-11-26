@@ -16,7 +16,7 @@ import {
 import { t } from "@/i18n/messages"
 import { EditDialog, inputBox, nameValue, secondaryButton, textValue } from "@/shared/forms/EditDialog"
 import { FieldLabel } from "@/shared/forms/FieldLabel"
-import { LoadError } from "@/shared/LoadError";
+import { LoadError } from "@/shared/LoadError"
 import type { BeverageType, StyleGuidelineDetails, StyleVersionSummary, VersionSnapshot } from "@/types"
 
 import { styleGuidelinesApi } from "./styleGuidelinesApi"

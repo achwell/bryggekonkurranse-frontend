@@ -108,14 +108,10 @@ const checkForExistence = (
   if (!name) {
     return false;
   }
-  if (
-    options.headers.has(name) ||
-    options.query?.[name] ||
-    options.headers.get('Cookie')?.includes(`${name}=`)
-  ) {
-    return true;
-  }
-  return false;
+  return !!(options.headers.has(name) ||
+      options.query?.[name] ||
+      options.headers.get('Cookie')?.includes(`${name}=`));
+
 };
 
 export async function setAuthParams(

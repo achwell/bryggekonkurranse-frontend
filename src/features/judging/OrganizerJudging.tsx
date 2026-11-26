@@ -1,3 +1,4 @@
+import clsx from "clsx"
 import { useState } from "react"
 import { useDispatch } from "react-redux"
 
@@ -88,7 +89,7 @@ export const OrganizerJudging = ({
                   .join(", ") || t("noJudgesAssignedToThisJudgingSite")}
               </p>
               <button
-                className={`${secondaryButton} justify-self-start`}
+                className={clsx(secondaryButton, "justify-self-start")}
                 type="button"
                 onClick={() => setEditor({ kind: "site", site: selectedSite })}
               >

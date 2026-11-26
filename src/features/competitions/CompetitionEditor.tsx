@@ -6,7 +6,7 @@ import { DateInput } from "@/shared/forms/DateInput"
 import { EditDialog, inputBox, InputError, nameValue, textValue } from "@/shared/forms/EditDialog"
 import { FieldLabel } from "@/shared/forms/FieldLabel"
 import { stageLabels } from "@/shared/judgingStage"
-import { LoadError } from "@/shared/LoadError";
+import { LoadError } from "@/shared/LoadError"
 import type { CompetitionDetails, CompetitionWrite, JudgingStage, StyleGuidelineDetails } from "@/types"
 
 const stages: JudgingStage[] = ["PRELIMINARY", "CATEGORY_FINAL", "OVERALL_FINAL"]

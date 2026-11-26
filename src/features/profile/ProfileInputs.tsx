@@ -1,3 +1,4 @@
+import clsx from "clsx"
 import type { UseFormRegisterReturn } from "react-hook-form"
 
 import { t } from "@/i18n/messages"
@@ -31,41 +32,39 @@ type ProfileInputsProps = {
 
 export const ProfileInputs = ({ registerField, errors, namesInRow = false }: ProfileInputsProps) => {
   return (
-    <div className={namesInRow ? "grid gap-4 sm:grid-cols-6" : "grid gap-4 sm:grid-cols-2"}>
-      {fields.map(({ key, label, autoComplete, type }) => (
-        <div
-          key={key}
-          className={
-            namesInRow
-              ? key === "address" || key === "email"
-                ? "sm:col-span-6"
-                : key === "first_name" || key === "middle_name" || key === "last_name"
-                  ? "sm:col-span-2"
-                  : "sm:col-span-3"
-              : key === "address" || key === "email"
-                ? "sm:col-span-2"
-                : undefined
-          }
-        >
-          <FormInput
-            label={label}
-            error={errors[key]?.message}
-            registration={registerField(key)}
-            autoComplete={autoComplete}
-            type={type}
-            inputMode={key === "phone" ? "numeric" : undefined}
-            maxLength={key === "phone" ? 8 : key === "brewery_name" ? 160 : undefined}
-            pattern={key === "phone" ? "[0-9]{8}" : undefined}
-            required={key !== "middle_name" && key !== "brewery_name"}
-            aria-describedby={key === "brewery_name" ? "brewery-name-help" : undefined}
-          />
-          {key === "brewery_name" && (
-            <p id="brewery-name-help" className="hint profile-hint">
-              {t("breweryNameFallback")}
-            </p>
-          )}
-        </div>
-      ))}
+    <div className={clsx("grid gap-4", { "sm:grid-cols-6": namesInRow, "sm:grid-cols-2": !namesInRow })}>
+      {fields.map(({ key, label, autoComplete, type }) => {
+        const isWideField = key === "address" || key === "email"
+        const isNameField = key === "first_name" || key === "middle_name" || key === "last_name"
+        return (
+          <div
+            key={key}
+            className={clsx({
+              "sm:col-span-6": namesInRow && isWideField,
+              "sm:col-span-2": (namesInRow && isNameField) || (!namesInRow && isWideField),
+              "sm:col-span-3": namesInRow && !isWideField && !isNameField,
+            })}
+          >
+            <FormInput
+              label={label}
+              error={errors[key]?.message}
+              registration={registerField(key)}
+              autoComplete={autoComplete}
+              type={type}
+              inputMode={key === "phone" ? "numeric" : undefined}
+              maxLength={key === "phone" ? 8 : key === "brewery_name" ? 160 : undefined}
+              pattern={key === "phone" ? "[0-9]{8}" : undefined}
+              required={key !== "middle_name" && key !== "brewery_name"}
+              aria-describedby={key === "brewery_name" ? "brewery-name-help" : undefined}
+            />
+            {key === "brewery_name" && (
+              <p id="brewery-name-help" className="hint profile-hint">
+                {t("breweryNameFallback")}
+              </p>
+            )}
+          </div>
+        )
+      })}
     </div>
   )
 }

@@ -441,6 +441,8 @@ export const zStyleGuidelineDetails = z.object({
     isDefault: z.boolean()
 });
 
+export const zJsonNode = z.unknown();
+
 export const zCompetitionOrganizer = z.object({
     id: z.uuid(),
     name: z.string(),
@@ -961,6 +963,15 @@ export const zUploadPictureResponse = z.void();
 export const zListUsersResponse = z.array(zAdminUser);
 
 export const zCreateUserBody = zRegistrationWritable;
+
+export const zCatalogPath = z.object({
+    language: z.string()
+});
+
+/**
+ * OK
+ */
+export const zCatalogResponse = zJsonNode;
 
 export const zGetCompetitionResultsPath = z.object({
     competitionId: z.uuid()

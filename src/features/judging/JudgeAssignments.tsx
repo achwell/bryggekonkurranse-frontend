@@ -1,3 +1,4 @@
+import clsx from "clsx"
 import { useState } from "react"
 import { Link } from "react-router"
 
@@ -13,7 +14,7 @@ import { DateInput } from "@/shared/forms/DateInput"
 import { EditDialog, InputError, inputBox, secondaryButton, textValue } from "@/shared/forms/EditDialog"
 import { FieldLabel } from "@/shared/forms/FieldLabel"
 import { stageLabels } from "@/shared/judgingStage"
-import { LoadError } from "@/shared/LoadError";
+import { LoadError } from "@/shared/LoadError"
 import type { JudgeAssignment } from "@/types"
 
 import { qualificationLabels } from "./judgeQualifications"
@@ -152,7 +153,7 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
           onClose={() => setEditing(undefined)}
           onSubmit={(form) => save(editor, form)}
         >
-          <div className={editor.beverageType === "BEER" ? "grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]" : undefined}>
+          <div className={clsx({ "grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]": editor.beverageType === "BEER" })}>
             {editor.beverageType === "BEER" && <JudgeSheetGuide />}
             <div className="grid min-w-0 gap-4">
               <section

@@ -35,6 +35,9 @@ before(async () => {
   ;({ setLanguage } = await server.ssrLoadModule("/src/i18n/language.ts"))
   ;({ en } = await server.ssrLoadModule("/src/i18n/en.ts"))
   ;({ nb } = await server.ssrLoadModule("/src/i18n/nb.ts"))
+  const { installMessages } = await server.ssrLoadModule("/src/i18n/messages.ts")
+  installMessages("en", en)
+  installMessages("nb", nb)
 })
 
 after(async () => {
@@ -51,13 +54,29 @@ test("both catalogs contain the same keys and interpolation parameters", () => {
   }
 })
 
-test("generated TypeScript catalogs match the shared JSON catalogs", async () => {
-  for (const [language, catalog] of [
-    ["en", en],
-    ["nb", nb],
-  ]) {
-    const shared = JSON.parse(await readFile(`src/i18n/catalog/${language}.json`, "utf8"))
-    assert.deepEqual(catalog, shared)
+test("translations are loaded from the backend and invalid responses fail explicitly", async () => {
+  const { installMessages, loadMessages } = await server.ssrLoadModule("/src/i18n/messages.ts")
+  const originalFetch = globalThis.fetch
+  try {
+    let requested
+    globalThis.fetch = async (url) => {
+      requested = url
+      return new Response(JSON.stringify({ group: { ...en, signIn: "Updated remotely" } }))
+    }
+    await loadMessages("en")
+    setLanguage("en")
+    assert.equal(requested, "/api/v1/messages/en")
+    assert.equal(t("signIn"), "Updated remotely")
+    globalThis.fetch = async () => new Response(null, { status: 503 })
+    await assert.rejects(loadMessages("nb"), /503/)
+    globalThis.fetch = async () => new Response(JSON.stringify({ group: { signIn: "Sign in" } }))
+    await assert.rejects(loadMessages("en"), /Missing translation/)
+    assert.equal(t("signIn"), "Updated remotely")
+    assert.throws(() => installMessages("en", { one: en, two: { signIn: "duplicate" } }), /Duplicate translation/)
+    assert.throws(() => installMessages("en", { ...en, pageOf: "Page {page}" }), /Invalid translation parameters/)
+  } finally {
+    globalThis.fetch = originalFetch
+    installMessages("en", en)
   }
 })
 
@@ -451,7 +470,8 @@ test("frontend JSX does not contain hard-coded interface text", async () => {
       const path = join(directory, entry.name)
       if (entry.isDirectory()) {
         if (entry.name !== "generated" && entry.name !== "i18n") await check(path)
-      } else if (/\.(ts|tsx)$/.test(entry.name)) {
+        // Startup needs a small bilingual error message before translations have loaded.
+      } else if (/\.(ts|tsx)$/.test(entry.name) && path !== "src/main.tsx") {
         const source = ts.createSourceFile(
           path,
           await readFile(path, "utf8"),

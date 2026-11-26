@@ -14,6 +14,7 @@ import {
   useTable,
   type ColumnDef,
 } from "@tanstack/react-table"
+import clsx from "clsx"
 import { useMemo } from "react"
 
 import { t } from "@/i18n/messages"
@@ -155,11 +156,14 @@ export const StyleTable = ({ categories, category, selected, onCategory, onSelec
           </thead>
           <tbody className="divide-y divide-harbor-100">
             {pageRows.map((row) => (
-              <tr key={row.id} className={selected === row.id ? "bg-harbor-50" : undefined}>
+              <tr key={row.id} className={clsx({ "bg-harbor-50": selected === row.id })}>
                 {row.getAllCells().map((cell) => (
                   <td
                     key={cell.id}
-                    className={`px-3 py-3 ${cell.column.id === "name" || cell.column.id === "category" ? "min-w-28" : "whitespace-nowrap"}`}
+                    className={clsx("px-3 py-3", {
+                      "min-w-28": cell.column.id === "name" || cell.column.id === "category",
+                      "whitespace-nowrap": cell.column.id !== "name" && cell.column.id !== "category",
+                    })}
                   >
                     {cell.column.id === "name" ? (
                       <button
