@@ -112,7 +112,7 @@ export const AdminUsers = ({
             {deleteError}
           </p>
         )}
-        <div className="mt-5 flex flex-wrap gap-3">
+        <div className="mt-5 flex flex-wrap gap-3" aria-busy={deleting}>
           <button
             type="button"
             className="primary bg-red-800 hover:not-disabled:bg-red-900 sm:w-auto"

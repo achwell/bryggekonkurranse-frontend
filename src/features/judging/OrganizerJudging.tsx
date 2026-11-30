@@ -57,7 +57,13 @@ export const OrganizerJudging = ({
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="font-serif text-xl">{t("judgingPlan")}</h3>
         {workspace && (
-          <button className={secondaryButton} type="button" onClick={query.refetch} disabled={query.isFetching}>
+          <button
+            className={secondaryButton}
+            type="button"
+            onClick={query.refetch}
+            aria-busy={query.isFetching}
+            disabled={query.isFetching}
+          >
             {t("refreshJudgingPlan")}
           </button>
         )}

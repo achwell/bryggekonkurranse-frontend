@@ -11,8 +11,6 @@ const scoreFormat = new Intl.NumberFormat(getLocale(), { minimumFractionDigits: 
 
 export const formatAverage = (score: number) => scoreFormat.format(score)
 
-export const resultsBulkButton = `${secondaryButton} disabled:cursor-default!`
-
 export const ResultTable = ({
   results,
   caption,
@@ -47,7 +45,7 @@ export const ResultTable = ({
         <div className="flex flex-wrap gap-2 border-b border-harbor-200 p-3">
           <button
             type="button"
-            className={resultsBulkButton}
+            className={secondaryButton}
             disabled={reviewEntryIds.every((id) => expandedEntries?.has(id))}
             onClick={() => onExpandedEntriesChange?.(new Set(reviewEntryIds))}
           >
@@ -55,7 +53,7 @@ export const ResultTable = ({
           </button>
           <button
             type="button"
-            className={resultsBulkButton}
+            className={secondaryButton}
             disabled={!reviewEntryIds.some((id) => expandedEntries?.has(id))}
             onClick={() => onExpandedEntriesChange?.(new Set())}
           >

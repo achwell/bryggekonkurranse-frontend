@@ -33,6 +33,7 @@ const LoggedInHeader: FC<Props> = ({ linkClass, isAdmin, logoutDisabled, onLogou
         <button
           type="button"
           className="primary w-auto! shrink-0 whitespace-nowrap"
+          aria-busy={logoutDisabled}
           disabled={logoutDisabled}
           onClick={onLogout}
         >

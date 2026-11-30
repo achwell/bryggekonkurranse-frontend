@@ -91,7 +91,13 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="font-serif text-xl">{t("myJudgingAssignments")}</h3>
         {query.data && (
-          <button className={secondaryButton} type="button" disabled={query.isFetching} onClick={query.refetch}>
+          <button
+            className={secondaryButton}
+            type="button"
+            aria-busy={query.isFetching}
+            disabled={query.isFetching}
+            onClick={query.refetch}
+          >
             {t("refreshAssignments")}
           </button>
         )}

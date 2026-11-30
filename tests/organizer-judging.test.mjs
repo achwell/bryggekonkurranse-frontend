@@ -308,10 +308,9 @@ test("sends the selected language on generated API requests", async () => {
   }
 })
 
-test("published reviews expand below their entry and PDF links use the selected language", async () => {
-  const { CompetitionResults } = await server.ssrLoadModule("/src/features/results/CompetitionResults.tsx")
+const publishedJudgeSheet = () => {
   const criterion = { score: 4, description: "Comment" }
-  const sheet = {
+  return {
     date: "2026-11-25",
     assessment: {
       qualification: "BJCP",
@@ -327,6 +326,11 @@ test("published reviews expand below their entry and PDF links use the selected 
       carbonation: "HIGH",
     },
   }
+}
+
+test("published reviews expand below their entry and PDF links use the selected language", async () => {
+  const { CompetitionResults } = await server.ssrLoadModule("/src/features/results/CompetitionResults.tsx")
+  const sheet = publishedJudgeSheet()
   const entry = {
     entryId: "entry-1",
     name: "Entry",
@@ -554,7 +558,6 @@ test("shows each flight once with published rankings and closed-flight reviews",
   assert.equal(view.queryByRole("status"), null)
   const showReviews = view.getAllByRole("button", { name: "Vis alle bedømminger" })[0]
   const hideReviews = view.getAllByRole("button", { name: "Skjul alle bedømminger" })[0]
-  assert.match(showReviews.className, /disabled:cursor-default!/)
   await user.click(showReviews)
   assert.equal(firstSummary.parentElement.open, true)
   assert.equal(summary.parentElement.open, true)
@@ -579,6 +582,102 @@ test("shows each flight once with published rankings and closed-flight reviews",
   assert.equal(rows.length, 3)
   assert.equal(within(rows[1]).getAllByRole("cell")[0].textContent, "1")
   assert.equal(within(rows[2]).getAllByRole("cell")[0].textContent, "2")
+})
+
+test("published flights keep the same rankings while sharing controls review rows and PDF links", async () => {
+  const { CompetitionResults } = await server.ssrLoadModule("/src/features/results/CompetitionResults.tsx")
+  const style = fixture().entries[0].style
+  const own = { entryId: "own", name: "Eget øl", style, averageScore: 44, reviewCount: 1, rank: 1 }
+  const peer = { ...own, entryId: "peer", name: "Andres øl", rank: 2 }
+  const review = (result) => ({ result, reviews: [{ score: result.averageScore, sheet: publishedJudgeSheet() }] })
+  const rounds = [
+    { id: "preliminary", name: "Lagerflight", stage: "PRELIMINARY", results: [own, peer] },
+    {
+      id: "final",
+      name: "Samlet finale",
+      stage: "OVERALL_FINAL",
+      results: [
+        { ...peer, rank: 1 },
+        { ...own, rank: 2 },
+      ],
+    },
+  ]
+  for (const sharing of [false, true]) {
+    const publishedRounds = rounds.map((round) => ({
+      ...round,
+      myResults: [review(round.results.find(({ entryId }) => entryId === own.entryId))],
+      categoryReviews: sharing ? [review(round.results.find(({ entryId }) => entryId === peer.entryId))] : [],
+    }))
+    const result = {
+      publishedAt: "2026-11-25T12:00:00Z",
+      results: rounds[1].results,
+      unscoredEntries: 0,
+      myResults: [],
+      publishedRounds,
+      closedRounds: publishedRounds.map(({ id, name, stage, results, myResults, categoryReviews }) => ({
+        roundId: id,
+        roundName: name,
+        stage,
+        results,
+        myResults,
+        categoryReviews,
+      })),
+    }
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify(result), { headers: { "content-type": "application/json" } })
+    const store = configureStore({
+      reducer: { [authApi.reducerPath]: authApi.reducer },
+      middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(authApi.middleware),
+    })
+    const view = render(
+      createElement(
+        Provider,
+        { store },
+        createElement(CompetitionResults, {
+          competitionId: "competition-1",
+          canPublish: false,
+          refreshSession: async () => {},
+        }),
+      ),
+    )
+    try {
+      const user = userEvent.setup()
+      await user.click(await view.findByRole("button", { name: "Vis alle flights" }))
+      const tables = view.getAllByRole("table")
+      assert.equal(tables.length, rounds.length)
+      for (const [index, round] of rounds.entries()) {
+        const table = within(tables[index])
+        assert.match(table.getByRole("caption").textContent, new RegExp(`^${round.name}`))
+        const rows = table.getAllByRole("rowheader").map((heading) => heading.closest("tr"))
+        assert.deepEqual(
+          rows.map((row) => Number(row.cells[0].textContent)),
+          [1, 2],
+        )
+        assert.deepEqual(
+          rows.map((row) => row.cells[1].textContent.replace("Eget bidrag", "")),
+          round.results.map(({ name }) => name),
+        )
+        for (const [position, entry] of round.results.entries()) {
+          const row = rows[position]
+          const button = within(row).queryByRole("button")
+          if (entry.entryId === peer.entryId && !sharing) {
+            assert.equal(button, null)
+            continue
+          }
+          assert.ok(button)
+          await user.click(button)
+          const link = within(row.nextElementSibling).getByRole("link")
+          assert.equal(
+            link.getAttribute("href"),
+            `/api/v1/competitions/competition-1/results/${entry.entryId}/judge-sheets.pdf?lang=nb&roundId=${round.id}`,
+          )
+        }
+        assert.equal(table.getAllByRole("link").length, sharing ? 2 : 1)
+      }
+    } finally {
+      view.unmount()
+    }
+  }
 })
 
 test("hides the brewer's delete action after the registration deadline", async () => {

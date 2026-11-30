@@ -13,7 +13,7 @@ import type { OwnBeerResult } from "@/types"
 
 import { flightResults } from "./flightResults"
 import { useCompetitionResultsPreviewQuery, useCompetitionResultsQuery } from "./resultsApi"
-import { ResultTable, resultsBulkButton } from "./ResultTable"
+import { ResultTable } from "./ResultTable"
 
 const Unscored = ({ count }: { count: number }) =>
   count > 0 && <p className="text-sm">{t(count === 1 ? "unscoredEntry" : "unscoredEntries", { count })}</p>
@@ -144,7 +144,7 @@ export const CompetitionResults = ({
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            className={resultsBulkButton}
+            className={secondaryButton}
             disabled={flights.every(({ expanded }) => expanded)}
             onClick={() => setAllFlightsExpanded(true)}
           >
@@ -152,7 +152,7 @@ export const CompetitionResults = ({
           </button>
           <button
             type="button"
-            className={resultsBulkButton}
+            className={secondaryButton}
             disabled={flights.every(({ expanded }) => !expanded)}
             onClick={() => setAllFlightsExpanded(false)}
           >
@@ -162,12 +162,12 @@ export const CompetitionResults = ({
       )}
       {flightsWithReviews.length > 0 && (
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={resultsBulkButton} disabled={allReviewsVisible} onClick={showAllReviews}>
+          <button type="button" className={secondaryButton} disabled={allReviewsVisible} onClick={showAllReviews}>
             {t("showAllReviews")}
           </button>
           <button
             type="button"
-            className={resultsBulkButton}
+            className={secondaryButton}
             disabled={!anyReviewsExpanded}
             onClick={() => setExpandedReviews({})}
           >
@@ -268,6 +268,7 @@ export const CompetitionResults = ({
               className={clsx(secondaryButton, "justify-self-start")}
               type="button"
               onClick={preview.refetch}
+              aria-busy={preview.isFetching}
               disabled={preview.isFetching}
             >
               {t("refreshResults")}
@@ -291,6 +292,7 @@ export const CompetitionResults = ({
                   type="button"
                   className="primary w-auto! justify-self-start"
                   onClick={() => setConfirm(true)}
+                  aria-busy={preview.isFetching}
                   disabled={preview.isFetching || preview.isError}
                 >
                   {result?.publishedAt ? t("republish") : t("publishResults")}
