@@ -2,3 +2,5 @@
 .env
 node_modules/
 dist/
+src/api/generated
+src/i18n/manifest.ts

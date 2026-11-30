@@ -308,7 +308,7 @@ test("sends the selected language on generated API requests", async () => {
   }
 })
 
-test("both PDF download links use the selected application language", async () => {
+test("published reviews expand below their entry and PDF links use the selected language", async () => {
   const { CompetitionResults } = await server.ssrLoadModule("/src/features/results/CompetitionResults.tsx")
   const criterion = { score: 4, description: "Comment" }
   const sheet = {
@@ -327,17 +327,27 @@ test("both PDF download links use the selected application language", async () =
       carbonation: "HIGH",
     },
   }
+  const entry = {
+    entryId: "entry-1",
+    name: "Entry",
+    rank: 1,
+    averageScore: 16,
+    reviewCount: 1,
+    style: { categoryNumber: 1, code: "A", name: "Lager" },
+  }
+  const peer = { ...entry, entryId: "entry-2", name: "Shared entry", rank: 2 }
+  const privateEntry = { ...entry, entryId: "entry-3", name: "Private entry", rank: 3 }
+  const entries = [entry, peer, privateEntry]
+  const myResults = [{ result: entry, reviews: [{ score: 16, sheet }] }]
+  const categoryReviews = [{ result: peer, reviews: [{ score: 15, feedback: "Shared feedback" }] }]
   const result = {
     publishedAt: "2026-11-25T12:00:00Z",
-    results: [],
+    results: entries,
     unscoredEntries: 0,
     hasJudgeSheets: true,
-    myResults: [
-      {
-        result: { entryId: "entry-1", name: "Entry", rank: 1, averageScore: 16 },
-        reviews: [{ score: 16, sheet }],
-      },
-    ],
+    myResults,
+    categoryReviews,
+    publishedRounds: [{ id: "final-1", name: "Final", results: entries, myResults, categoryReviews }],
   }
   globalThis.fetch = async (request) => {
     const path = new URL(request.url).pathname
@@ -364,14 +374,52 @@ test("both PDF download links use the selected application language", async () =
         }),
       ),
     )
-    const own = await view.findByRole("link", { name: /download judging sheet/i })
+    const flight = (await view.findByText("Final", { selector: "summary" })).closest("details")
+    const user = userEvent.setup()
+    await user.click(flight.querySelector("summary"))
+    const ownRow = view.getByText("Your entry").closest("tr")
+    const peerRow = view.getByRole("rowheader", { name: "Shared entry" }).closest("tr")
+    const privateRow = view.getByRole("rowheader", { name: "Private entry" }).closest("tr")
+    const ownButton = within(ownRow).getByRole("button", { name: "1 · Reviews for Entry" })
+    const peerButton = within(peerRow).getByRole("button", { name: "1 · Reviews for Shared entry" })
+    assert.match(ownButton.textContent, /^1\s*▾$/)
+    assert.equal(within(privateRow).queryByRole("button"), null)
+    assert.equal(within(privateRow).getAllByRole("cell").at(-1).textContent, "1")
+    assert.equal(ownRow.nextElementSibling, peerRow)
+    assert.equal(peerRow.nextElementSibling, privateRow)
+    assert.equal(ownButton.getAttribute("aria-expanded"), "false")
+    await user.click(ownButton)
+    assert.equal(ownButton.getAttribute("aria-expanded"), "true")
+    assert.match(ownButton.textContent, /^1\s*▴$/)
+    assert.equal(peerButton.getAttribute("aria-expanded"), "false")
+    const ownDetails = ownRow.nextElementSibling
+    assert.equal(ownDetails.id, ownButton.getAttribute("aria-controls"))
+    const own = within(ownDetails).getByRole("link", { name: /download judging sheet/i })
+    await user.click(ownButton)
+    assert.equal(ownButton.getAttribute("aria-expanded"), "false")
+    assert.equal(ownRow.nextElementSibling, peerRow)
+    await user.click(peerButton)
+    assert.equal(peerButton.getAttribute("aria-expanded"), "true")
+    const peerDetails = peerRow.nextElementSibling
+    assert.ok(within(peerDetails).getByText("Shared feedback"))
+    assert.equal(within(peerDetails).queryByRole("link"), null)
+    const showAll = within(flight).getByRole("button", { name: "Show all reviews" })
+    const hideAll = within(flight).getByRole("button", { name: "Hide all reviews" })
+    await user.click(showAll)
+    assert.equal(ownButton.getAttribute("aria-expanded"), "true")
+    assert.equal(peerButton.getAttribute("aria-expanded"), "true")
+    assert.equal(showAll.disabled, true)
+    await user.click(hideAll)
+    assert.equal(ownRow.nextElementSibling, peerRow)
+    assert.equal(peerRow.nextElementSibling, privateRow)
+    assert.equal(hideAll.disabled, true)
     const all = view.getByRole("link", { name: /download all judging sheets/i })
     await view.findByRole("button", { name: "Refresh results" })
     assert.equal(view.queryByRole("heading", { name: "Preview" }), null)
-    assert.equal(view.queryByRole("table"), null)
+    assert.equal(view.getAllByRole("table").length, 1)
     assert.equal(
       own.getAttribute("href"),
-      "/api/v1/competitions/competition-1/results/entry-1/judge-sheets.pdf?lang=en",
+      "/api/v1/competitions/competition-1/results/entry-1/judge-sheets.pdf?lang=en&roundId=final-1",
     )
     assert.equal(all.getAttribute("href"), "/api/v1/competitions/competition-1/results/judge-sheets.pdf?lang=en")
   } finally {
@@ -430,7 +478,7 @@ test("limits a collection to selected main categories and supports bulk selectio
   assert.deepEqual(saved[0].styleCategorySelections, [{ versionId: "version-1", categoryNumbers: [1] }])
 })
 
-test("shows one overall final when both published and closed results are available", async () => {
+test("shows each flight once with published rankings and closed-flight reviews", async () => {
   const { CompetitionResults } = await server.ssrLoadModule("/src/features/results/CompetitionResults.tsx")
   const style = fixture().entries[0].style
   const finalists = [
@@ -445,22 +493,36 @@ test("shows one overall final when both published and closed results are availab
     },
   ]
   const stage = "OVERALL_FINAL"
+  const firstFlight = { id: "qualification", name: "Lagerflight", stage: "PRELIMINARY", results: [finalists[0]] }
   const result = {
     publishedAt: "2026-11-25T12:00:00Z",
     results: finalists,
     unscoredEntries: 0,
     myResults: [],
-    publishedRounds: [{ id: "final", name: "Samlet finale", stage, results: finalists }],
-    closedRounds: finalists.map((entry) => ({
-      roundId: "final",
-      roundName: "Samlet finale",
-      stage,
-      results: [entry],
-      myResults: [],
-    })),
+    publishedRounds: [firstFlight, { id: "final", name: "Samlet finale", stage, results: finalists }],
+    closedRounds: [
+      {
+        roundId: firstFlight.id,
+        roundName: firstFlight.name,
+        stage: firstFlight.stage,
+        results: [{ ...finalists[0], name: "Live entry" }],
+        myResults: [{ result: finalists[0], reviews: [{ score: 45, feedback: "God balanse." }] }],
+      },
+      ...finalists.map((entry) => ({
+        roundId: "final",
+        roundName: "Samlet finale",
+        stage,
+        results: [entry],
+        myResults:
+          entry === finalists[0] ? [{ result: entry, reviews: [{ score: 44, feedback: "Finalebedømming." }] }] : [],
+      })),
+    ],
   }
-  globalThis.fetch = async () =>
-    new Response(JSON.stringify(result), { headers: { "content-type": "application/json" } })
+  let requests = 0
+  globalThis.fetch = async () => {
+    requests++
+    return new Response(JSON.stringify(result), { headers: { "content-type": "application/json" } })
+  }
   const store = configureStore({
     reducer: { [authApi.reducerPath]: authApi.reducer },
     middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(authApi.middleware),
@@ -477,11 +539,70 @@ test("shows one overall final when both published and closed results are availab
     ),
   )
   const summary = await view.findByText("Samlet finale", { selector: "summary" })
-  assert.equal(view.container.querySelectorAll("details").length, 1)
+  assert.equal(view.container.querySelectorAll("section > details").length, 2)
   const user = userEvent.setup()
+  const firstSummary = view.getByText(/Lagerflight/, { selector: "summary" })
+  const showAll = view.getByRole("button", { name: "Vis alle flights" })
+  const hideAll = view.getByRole("button", { name: "Skjul alle flights" })
+  await user.click(showAll)
+  assert.equal(firstSummary.parentElement.open, true)
+  assert.equal(summary.parentElement.open, true)
+  await user.click(hideAll)
+  assert.equal(firstSummary.parentElement.open, false)
+  assert.equal(summary.parentElement.open, false)
+  assert.equal(requests, 1)
+  assert.equal(view.queryByRole("status"), null)
+  const showReviews = view.getAllByRole("button", { name: "Vis alle bedømminger" })[0]
+  const hideReviews = view.getAllByRole("button", { name: "Skjul alle bedømminger" })[0]
+  assert.match(showReviews.className, /disabled:cursor-default!/)
+  await user.click(showReviews)
+  assert.equal(firstSummary.parentElement.open, true)
+  assert.equal(summary.parentElement.open, true)
+  assert.ok(view.getByText("God balanse."))
+  assert.ok(view.getByText("Finalebedømming."))
+  await user.click(hideReviews)
+  assert.equal(view.queryByText("God balanse."), null)
+  assert.equal(view.queryByText("Finalebedømming."), null)
+  assert.equal(hideReviews.disabled, true)
+  assert.equal(requests, 1)
+  await user.click(hideAll)
+  await user.click(firstSummary)
+  assert.equal(summary.parentElement.open, false)
+  const qualifyingTable = within(view.getByRole("table", { name: /Lagerflight/ }))
+  assert.match(qualifyingTable.getByText("Eget bidrag").closest("th").textContent, /Vinnerøl/)
+  assert.equal(qualifyingTable.queryByRole("rowheader", { name: "Live entry" }), null)
+  const reviews = qualifyingTable.getByRole("button", { name: "3 · Bedømminger for Vinnerøl" })
+  await user.click(reviews)
+  assert.ok(qualifyingTable.getByText("God balanse."))
   await user.click(summary)
   const rows = within(view.getByRole("table", { name: "Samlet finale" })).getAllByRole("row")
   assert.equal(rows.length, 3)
   assert.equal(within(rows[1]).getAllByRole("cell")[0].textContent, "1")
   assert.equal(within(rows[2]).getAllByRole("cell")[0].textContent, "2")
+})
+
+test("hides the brewer's delete action after the registration deadline", async () => {
+  const { BeerEntries } = await server.ssrLoadModule("/src/features/competitions/BeerEntries.tsx")
+  const entry = { ...fixture().entries[0], customFields: [] }
+  globalThis.fetch = async () =>
+    new Response(JSON.stringify([entry]), { headers: { "content-type": "application/json" } })
+  const store = configureStore({
+    reducer: { [authApi.reducerPath]: authApi.reducer },
+    middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(authApi.middleware),
+  })
+  const entries = (registrationDeadline) =>
+    createElement(
+      Provider,
+      { store },
+      createElement(BeerEntries, {
+        competition: { id: "competition-1", styleVersions: [], registrationDeadline },
+        refreshSession: async () => {},
+      }),
+    )
+  const view = render(entries(null))
+  await view.findByRole("button", { name: "Slett påmelding" })
+  view.rerender(entries("2000-01-01"))
+  assert.ok(view.getByRole("heading", { name: entry.name }))
+  assert.ok(view.getByText("Påmeldingsfristen er utløpt."))
+  assert.equal(view.queryByRole("button", { name: "Slett påmelding" }), null)
 })

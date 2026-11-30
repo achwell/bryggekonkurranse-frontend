@@ -21,6 +21,7 @@ import { LoadError } from "@/shared/LoadError"
 import type { CompetitionDetails, Profile } from "@/types"
 
 import { BeerEntries } from "./BeerEntries"
+import { useBeerEntriesQuery } from "./beerEntriesApi"
 import { CompetitionEditor } from "./CompetitionEditor"
 import { CompetitionOrganizersEditor } from "./CompetitionOrganizersEditor"
 import { useCompetitionsQuery } from "./competitionsApi"
@@ -43,6 +44,8 @@ export const Competitions = ({
   const query = useCompetitionsQuery()
   const selectedId = search.get("konkurranse")
   const selected = query.data?.find((competition) => competition.id === selectedId)
+  const isBrewer = profile.roles.includes("BREWER")
+  const ownEntries = useBeerEntriesQuery(selected?.id ?? "", { skip: !selected || !isBrewer })
   const isAdmin = profile.roles.includes("ADMIN")
   const isOrganizer = profile.roles.includes("ORGANIZER")
   const canCreate = isAdmin || isOrganizer
@@ -162,6 +165,7 @@ export const Competitions = ({
             key={`results-${selected.id}`}
             competitionId={selected.id}
             canPublish={canManage(selected)}
+            ownEntryIds={ownEntries.currentData?.map(({ id }) => id)}
             refreshSession={refreshSession}
           />
           {canManage(selected) && (
@@ -181,9 +185,7 @@ export const Competitions = ({
               refreshSession={refreshSession}
             />
           )}
-          {profile.roles.includes("BREWER") && (
-            <BeerEntries key={selected.id} competition={selected} refreshSession={refreshSession} />
-          )}
+          {isBrewer && <BeerEntries key={selected.id} competition={selected} refreshSession={refreshSession} />}
         </section>
       )}
       {selectedId && query.data && !selected && <p className="notice mb-3">{t("competitionNotFound")}</p>}

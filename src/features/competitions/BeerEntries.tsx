@@ -82,20 +82,20 @@ export const BeerEntries = ({
                 <EntryStyleFieldsDetails fields={entry.customFields} />
                 <EntryMeasurementsDetails measurements={entry} />
               </div>
-              <div className="flex flex-wrap gap-2">
-                {!registrationClosed && (
+              {!registrationClosed && (
+                <div className="flex flex-wrap gap-2">
                   <button type="button" className={secondaryButton} onClick={() => setEditor({ kind: "edit", entry })}>
                     {t("editEntry")}
                   </button>
-                )}
-                <button
-                  type="button"
-                  className="error px-2 underline"
-                  onClick={() => setEditor({ kind: "delete", entry })}
-                >
-                  {t("deleteEntry")}
-                </button>
-              </div>
+                  <button
+                    type="button"
+                    className="error px-2 underline"
+                    onClick={() => setEditor({ kind: "delete", entry })}
+                  >
+                    {t("deleteEntry")}
+                  </button>
+                </div>
+              )}
             </li>
           ))}
         </ul>
@@ -129,10 +129,11 @@ export const BeerEntries = ({
           }
         />
       )}
-      {editor?.kind === "delete" && (
+      {!registrationClosed && editor?.kind === "delete" && (
         <EditDialog
           title={t("deleteEntry")}
           submitLabel={t("deleteEntry")}
+          conflictMessage={t("registrationDeadlinePassed")}
           destructive
           onClose={closeEditor}
           onSubmit={() =>
