@@ -89,73 +89,72 @@ export const AdminUsers = ({
     }
   }
 
-  if (view.kind === "create" || view.kind === "edit") {
-    return (
-      <UserEditor
-        user={view.kind === "edit" ? view.user : undefined}
-        currentUserId={currentUserId}
-        onSaved={saved}
-        onCancel={close}
-        onAccessLost={accessLost}
-      />
-    )
-  }
-
-  if (view.kind === "delete") {
-    return (
-      <>
-        <h1>{t("deleteUser")}</h1>
-        <p>
-          {t("permanentlyDeleteTheAccountBelongingTo")}{" "}
-          <strong>{view.user.profile.email ?? view.user.displayName}</strong> {t("permanently")}
-        </p>
-        {deleteError && (
-          <p role="alert" className="error mt-3">
-            {deleteError}
-          </p>
-        )}
-        <div className="mt-5 flex flex-wrap gap-3" aria-busy={deleting}>
-          <button type="button" className={dangerButton} disabled={deleting} onClick={() => remove(view.user)}>
-            {t("deleteUser")}
-          </button>
-          <button type="button" className={secondaryButton} disabled={deleting} onClick={close}>
-            {t("cancel")}
-          </button>
-        </div>
-      </>
-    )
-  }
-
+  const tableUsers = result?.users
   return (
     <>
-      <h1>{t("userAdministration")}</h1>
-      {active?.users && (
-        <button type="button" className={`${primaryButton} mb-4 block`} onClick={() => setView({ kind: "create" })}>
-          {t("createUser")}
-        </button>
-      )}
-      {notice && <output className="notice mb-4 block">{notice}</output>}
-      {!active ? (
-        <output>{t("loadingUsers")}</output>
-      ) : active.users ? (
-        <UserTable
-          users={active.users}
+      {(view.kind === "create" || view.kind === "edit") && (
+        <UserEditor
+          user={view.kind === "edit" ? view.user : undefined}
           currentUserId={currentUserId}
-          onEdit={(user) => setView({ kind: "edit", user })}
-          onDelete={(user) => setView({ kind: "delete", user })}
+          onSaved={saved}
+          onCancel={close}
+          onAccessLost={accessLost}
         />
-      ) : (
+      )}
+      {view.kind === "delete" && (
         <>
-          <p className="error" role="alert">
-            {active.error}
+          <h1>{t("deleteUser")}</h1>
+          <p>
+            {t("permanentlyDeleteTheAccountBelongingTo")}{" "}
+            <strong>{view.user.profile.email ?? view.user.displayName}</strong> {t("permanently")}
           </p>
-          {!active.accessLost && (
-            <button type="button" className="switch" onClick={() => setRequest(request + 1)}>
-              {t("tryAgain")}
-            </button>
+          {deleteError && (
+            <p role="alert" className="error mt-3">
+              {deleteError}
+            </p>
           )}
+          <div className="mt-5 flex flex-wrap gap-3" aria-busy={deleting}>
+            <button type="button" className={dangerButton} disabled={deleting} onClick={() => remove(view.user)}>
+              {t("deleteUser")}
+            </button>
+            <button type="button" className={secondaryButton} disabled={deleting} onClick={close}>
+              {t("cancel")}
+            </button>
+          </div>
         </>
       )}
+      <div hidden={view.kind !== "list"}>
+        <h1>{t("userAdministration")}</h1>
+        {active?.users && (
+          <button type="button" className={`${primaryButton} mb-4 block`} onClick={() => setView({ kind: "create" })}>
+            {t("createUser")}
+          </button>
+        )}
+        {notice && <output className="notice mb-4 block">{notice}</output>}
+        {!active && <output>{t("loadingUsers")}</output>}
+        {active?.error && (
+          <>
+            <p className="error" role="alert">
+              {active.error}
+            </p>
+            {!active.accessLost && (
+              <button type="button" className="switch" onClick={() => setRequest(request + 1)}>
+                {t("tryAgain")}
+              </button>
+            )}
+          </>
+        )}
+        {tableUsers && (
+          <div hidden={!active?.users}>
+            <UserTable
+              users={tableUsers}
+              currentUserId={currentUserId}
+              onEdit={(user) => setView({ kind: "edit", user })}
+              onDelete={(user) => setView({ kind: "delete", user })}
+            />
+          </div>
+        )}
+      </div>
     </>
   )
 }

@@ -791,3 +791,109 @@ test("hides the brewer's delete action after the registration deadline", async (
   assert.ok(view.getByText("Påmeldingsfristen er utløpt."))
   assert.equal(view.queryByRole("button", { name: "Slett påmelding" }), null)
 })
+
+test("filters users by any selected role before search and pagination", async () => {
+  const { UserTable } = await server.ssrLoadModule("/src/features/admin/UserTable.tsx")
+  const user = userEvent.setup()
+  const users = [
+    ...Array.from({ length: 11 }, (_, index) => ["Brygger " + String(index).padStart(2, "0"), ["BREWER"]]),
+    ["Dommer Alfa", ["JUDGE", "ORGANIZER"]],
+    ["Dommer Beta", ["JUDGE"]],
+    ["Arrangør", ["ORGANIZER"]],
+    ["Uten rolle", []],
+  ].map(([displayName, roles], index) => ({ id: String(index), displayName, roles, profile: {} }))
+  const view = render(createElement(UserTable, { users, currentUserId: "0", onEdit: () => {}, onDelete: () => {} }))
+  const visibleNames = () =>
+    Array.from(view.container.querySelectorAll("tbody:last-child tr td:first-child"), (cell) => cell.textContent)
+
+  await user.click(view.getByRole("button", { name: "Neste" }))
+  assert.ok(visibleNames().includes("Uten rolle"))
+  const filterButton = view.getByRole("button", { name: "Filtrer på rolle" })
+  const sortButton = within(filterButton.closest("th")).getByRole("button", { name: "Roller" })
+  assert.equal(sortButton.nextElementSibling, filterButton)
+  await user.click(filterButton)
+  const filter = within(document.getElementById(filterButton.getAttribute("aria-controls")))
+  await user.click(filter.getByRole("button", { name: "Fjern alle valg" }))
+  assert.equal(view.container.querySelectorAll("tbody:last-child tr td[colspan]").length, 1)
+  await user.click(filter.getByRole("checkbox", { name: "Dommer" }))
+  assert.deepEqual(visibleNames(), ["Dommer Alfa", "Dommer Beta"])
+  await user.click(filter.getByRole("checkbox", { name: "Konkurransearrangør" }))
+  assert.deepEqual(visibleNames(), ["Arrangør", "Dommer Alfa", "Dommer Beta"])
+  const search = view.getByRole("searchbox")
+  await user.type(search, "Beta")
+  assert.deepEqual(visibleNames(), ["Dommer Beta"])
+  await user.clear(search)
+  await user.click(filter.getByRole("button", { name: "Velg alle" }))
+  assert.deepEqual(visibleNames(), ["Arrangør", ...users.slice(0, 9).map(({ displayName }) => displayName)])
+})
+
+test("keeps user table filters, sorting and current page when cancelling or saving an edit", async () => {
+  const { AdminUsers } = await server.ssrLoadModule("/src/features/admin/AdminUsers.tsx")
+  const user = userEvent.setup()
+  const users = Array.from({ length: 14 }, (_, index) => {
+    const number = String(index).padStart(2, "0")
+    return {
+      id: number,
+      displayName: index === 0 ? "Gjest" : `Testbruker ${number}`,
+      roles: index === 13 ? ["JUDGE"] : ["BREWER"],
+      profile: {
+        first_name: "Test",
+        last_name: number,
+        email: `test${number}@example.test`,
+        address: "Testveien 1",
+        zip: "0123",
+        city: "Oslo",
+        phone: "12345678",
+      },
+    }
+  })
+  let loads = 0
+  globalThis.fetch = async (request) => {
+    const path = new URL(request.url).pathname
+    if (path === "/api/v1/auth/csrf") {
+      return Response.json({ headerName: "X-CSRF-TOKEN", token: "test-token" })
+    }
+    if (request.method === "GET" && path === "/api/v1/admin/users") {
+      loads++
+      return Response.json(users)
+    }
+    if (request.method === "PUT" && path === "/api/v1/admin/users/02") {
+      users[2].profile = (await request.json()).profile
+      return Response.json(users[2])
+    }
+    throw new Error(`Unexpected request: ${request.method} ${path}`)
+  }
+  const view = render(createElement(AdminUsers, { currentUserId: "admin", refreshSession: async () => {} }))
+  const table = await view.findByRole("table")
+  await user.type(view.getByRole("searchbox"), "Testbruker")
+  const sortButton = within(table).getByRole("button", { name: "Navn" })
+  await user.click(sortButton)
+  await user.click(within(table).getByRole("button", { name: "Filtrer på rolle" }))
+  await user.click(within(table).getByRole("button", { name: "Fjern alle valg" }))
+  await user.click(within(table).getByRole("checkbox", { name: "Brygger" }))
+  await user.click(view.getByRole("button", { name: "Neste" }))
+
+  const assertTableState = () => {
+    const activeTable = view.getByRole("table")
+    assert.equal(view.getByRole("searchbox").value, "Testbruker")
+    assert.equal(within(activeTable).getByRole("button", { name: "Navn" }).closest("th").ariaSort, "descending")
+    assert.ok(within(activeTable).getByRole("checkbox", { name: "Brygger" }).checked)
+    assert.equal(within(activeTable).getByRole("checkbox", { name: "Dommer" }).checked, false)
+    assert.deepEqual(
+      Array.from(activeTable.querySelectorAll("tbody:last-child td:first-child"), (cell) => cell.textContent),
+      ["Testbruker 02", "Testbruker 01"],
+    )
+  }
+  const edit = () => user.click(view.getByRole("button", { name: "Rediger test02@example.test" }))
+
+  assertTableState()
+  await edit()
+  assert.equal(view.queryByRole("table"), null)
+  await user.click(view.getByRole("button", { name: "Avbryt" }))
+  assertTableState()
+  await edit()
+  await user.type(view.getByRole("textbox", { name: /Adresse/ }), "A")
+  await user.click(view.getByRole("button", { name: "Lagre endringer" }))
+  await waitFor(assertTableState)
+  assert.equal(loads, 2)
+})
