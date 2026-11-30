@@ -18,7 +18,11 @@ export const profileSchema = zProfileFields.extend({
   middle_name: z.string().trim().pipe(fields.middle_name.unwrap().unwrap()),
   last_name: requiredText(fields.last_name.unwrap(), t("lastName")),
   address: requiredText(fields.address.unwrap(), t("address")),
-  zip: requiredText(fields.zip.unwrap(), t("postalCode")),
+  zip: z
+    .string()
+    .trim()
+    .regex(/^[0-9]{4}$/, t("postalCodeFourDigits"))
+    .pipe(fields.zip.unwrap()),
   city: requiredText(fields.city.unwrap(), t("city")),
   phone: z
     .string()

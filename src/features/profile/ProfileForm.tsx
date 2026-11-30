@@ -6,9 +6,8 @@ import { z } from "zod"
 import { AuthRequestError, updateProfile } from "@/api/client"
 import { zJudgeQualification } from "@/api/generated/zod.gen"
 import { localizedValidationError } from "@/features/auth/localCredentials"
-import { qualificationLabels } from "@/features/judging/judgeQualifications"
+import { JudgeQualificationFields } from "@/features/judging/JudgeQualificationFields"
 import { t } from "@/i18n/messages"
-import { FieldLabel } from "@/shared/forms/FieldLabel"
 import type { JudgeQualification, ProfileFields, ProfileInput } from "@/types"
 
 import { ProfileInputs } from "./ProfileInputs"
@@ -71,55 +70,19 @@ export const ProfileForm = ({ profile, judgeQualifications, onSaved }: ProfileFo
       >
         <ProfileInputs registerField={register} errors={errors} />
         {judgeQualifications !== undefined && (
-          <fieldset
-            className="grid gap-2 rounded-xl border border-harbor-200 p-3"
-            aria-describedby="qualification-help"
-          >
-            <legend className="px-1 font-semibold">
-              <FieldLabel required>{t("judgeQualification")}</FieldLabel>
-            </legend>
-            <p id="qualification-help" className="text-sm text-harbor-800">
-              {t("selectAtLeastOneQualification")}
-            </p>
-            <Controller
-              name="judge_qualifications"
-              control={control}
-              render={({ field }) => {
-                const selected = field.value ?? []
-                return (
-                  <>
-                    {zJudgeQualification.options.map((qualification) => (
-                      <label key={qualification} className="inline-flex! w-fit items-center gap-2">
-                        <input
-                          type="checkbox"
-                          name={field.name}
-                          value={qualification}
-                          checked={selected.includes(qualification)}
-                          onBlur={field.onBlur}
-                          onChange={(event) => {
-                            if (!event.target.checked) {
-                              field.onChange(selected.filter((item) => item !== qualification))
-                            } else if (qualification === "NOT_CERTIFIED") {
-                              field.onChange([qualification])
-                            } else {
-                              field.onChange([...selected.filter((item) => item !== "NOT_CERTIFIED"), qualification])
-                            }
-                          }}
-                          className="size-4! min-h-0! shrink-0 p-0!"
-                        />
-                        {qualificationLabels[qualification]}
-                      </label>
-                    ))}
-                  </>
-                )
-              }}
-            />
-            {errors.judge_qualifications?.message && (
-              <p className="error" role="alert">
-                {errors.judge_qualifications.message}
-              </p>
+          <Controller
+            name="judge_qualifications"
+            control={control}
+            render={({ field }) => (
+              <JudgeQualificationFields
+                name={field.name}
+                selected={field.value ?? []}
+                onBlur={field.onBlur}
+                onChange={field.onChange}
+                error={errors.judge_qualifications?.message}
+              />
             )}
-          </fieldset>
+          />
         )}
         {errors.root && (
           <p className="error" role="alert">

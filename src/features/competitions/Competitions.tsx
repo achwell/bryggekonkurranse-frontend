@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useDispatch } from "react-redux"
 import { Link, useNavigate, useSearchParams } from "react-router"
 
 import {
@@ -12,6 +13,7 @@ import { paths } from "@/app/paths"
 import { JudgeAssignments } from "@/features/judging/JudgeAssignments"
 import { OrganizerJudging } from "@/features/judging/OrganizerJudging"
 import { CompetitionResults } from "@/features/results/CompetitionResults"
+import { invalidateRanking } from "@/features/results/resultsApi"
 import { t } from "@/i18n/messages"
 import { formatDate } from "@/shared/formatDate"
 import { EditDialog, secondaryButton } from "@/shared/forms/EditDialog"
@@ -33,6 +35,7 @@ export const Competitions = ({
   profile: Profile
   refreshSession: () => Promise<void>
 }) => {
+  const dispatch = useDispatch()
   const [editor, setEditor] = useState<Editor>()
   const [notice, setNotice] = useState("")
   const [search] = useSearchParams()
@@ -129,6 +132,12 @@ export const Competitions = ({
               </Link>
             </div>
           </div>
+          {selected.registrationDeadline && (
+            <p>
+              {t("registrationDeadline")} ·{" "}
+              <time dateTime={selected.registrationDeadline}>{formatDate(selected.registrationDeadline)}</time>
+            </p>
+          )}
           {selected.description && <p className="whitespace-pre-wrap">{selected.description}</p>}
           <div>
             <h3 className="font-semibold">{t("styleGuidelines")}</h3>
@@ -200,6 +209,7 @@ export const Competitions = ({
           onSave={(body) =>
             save(async () => {
               await updateCompetition({ path: { id: activeEditor.competition.id }, body, throwOnError: true })
+              dispatch(invalidateRanking(activeEditor.competition.id))
               await query.refetch()
               setNotice(t("competitionUpdated"))
             })

@@ -18,6 +18,7 @@ const resultsApi = authApi.enhanceEndpoints({ addTagTypes: ["CompetitionRanking"
       queryFn: (competitionId, { signal }) =>
         read(() => getCompetitionResults({ path: { competitionId }, cache: "no-store", signal, throwOnError: true })),
       keepUnusedDataFor: 0,
+      providesTags: (_result, _error, id) => [{ type: "CompetitionRanking", id }],
     }),
     competitionResultsPreview: build.query<CompetitionResultsPreview, string>({
       queryFn: (competitionId, { signal }) =>

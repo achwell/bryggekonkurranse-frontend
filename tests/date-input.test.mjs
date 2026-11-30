@@ -5,6 +5,8 @@ import { JSDOM } from "jsdom"
 import { createElement } from "react"
 import { createServer } from "vite"
 
+import { readCatalog } from "../scripts/message-catalogs.mjs"
+
 const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost" })
 globalThis.window = dom.window
 globalThis.document = dom.window.document
@@ -29,8 +31,7 @@ before(async () => {
   })
   const { installMessages } = await server.ssrLoadModule("/src/i18n/messages.ts")
   for (const language of ["en", "nb"]) {
-    const catalog = await server.ssrLoadModule(`/src/i18n/${language}.ts`)
-    installMessages(language, catalog[language])
+    installMessages(language, await readCatalog(language))
   }
   ;({ DateInput } = await server.ssrLoadModule("/src/shared/forms/DateInput.tsx"))
   ;({ setLanguage } = await server.ssrLoadModule("/src/i18n/language.ts"))

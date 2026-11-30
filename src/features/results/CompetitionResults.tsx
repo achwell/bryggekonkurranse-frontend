@@ -17,9 +17,19 @@ import { formatAverage, ResultTable } from "./ResultTable"
 const Unscored = ({ count }: { count: number }) =>
   count > 0 && <p className="text-sm">{t(count === 1 ? "unscoredEntry" : "unscoredEntries", { count })}</p>
 
-const MyResults = ({ results, competitionId }: { results: OwnBeerResult[]; competitionId: string }) => (
-  <section className="grid gap-3" aria-label={t("myResults")}>
-    <h4 className="font-serif text-lg">{t("myResults")}</h4>
+const Reviews = ({
+  results,
+  competitionId,
+  roundId,
+  title = t("myResults"),
+}: {
+  results: OwnBeerResult[]
+  competitionId: string
+  roundId?: string
+  title?: string
+}) => (
+  <section className="grid gap-3" aria-label={title}>
+    <h4 className="font-serif text-lg">{title}</h4>
     <ul className="grid gap-3">
       {results.map(({ result, reviews }) => (
         <li key={result.entryId} className="grid gap-3 rounded-xl border border-harbor-200 bg-white p-3">
@@ -33,19 +43,20 @@ const MyResults = ({ results, competitionId }: { results: OwnBeerResult[]; compe
           {reviews.some(({ sheet }) => sheet != null) && (
             <a
               className={clsx(secondaryButton, "justify-self-start")}
-              href={`/api/v1/competitions/${competitionId}/results/${result.entryId}/judge-sheets.pdf?lang=${getLanguage()}`}
+              href={`/api/v1/competitions/${competitionId}/results/${roundId ? `rounds/${roundId}/` : ""}${result.entryId}/judge-sheets.pdf?lang=${getLanguage()}`}
               download
             >
               {t("downloadJudgingSheetPdf")}
             </a>
           )}
           <ol className="grid gap-2 border-t border-harbor-100 pt-2">
-            {reviews.map(({ score, feedback, roundName, sheet, date }, index) => (
+            {reviews.map(({ score, feedback, roundName, sheet, date, judgeLabel }, index) => (
               <li key={index} className="grid gap-1">
                 <p className="text-sm font-semibold">
                   {roundName || t("numberedReview", { number: index + 1 })} ·{" "}
                   {t("scoreOutOfMaximum", { score, maximum: 50 })}
                 </p>
+                {judgeLabel && <p className="text-sm">{judgeLabel}</p>}
                 {sheet && <JudgeSheetSummary sheet={sheet} />}
                 {!sheet && date && (
                   <p className="text-sm">
@@ -75,6 +86,21 @@ export const CompetitionResults = ({ competitionId, canPublish, refreshSession }
   const [notice, setNotice] = useState("")
   const result = published.data
   const draft = preview.data
+  const closedRounds = result?.closedRounds ?? []
+  const isOverall = (round: { stage?: string | null }) => round.stage === "OVERALL_FINAL"
+  const closedCategoryRounds = closedRounds.filter((round) => !isOverall(round))
+  const liveOverall = closedRounds.filter(isOverall)
+  const draftOverall = draft?.rounds?.find(isOverall)
+  const isPublishedOverall = (round: { id: string; name: string; stage?: string | null }) =>
+    isOverall(round) ||
+    (round.stage == null && liveOverall.some((live) => live.roundId === round.id || live.roundName === round.name))
+  const publishedOverall = result?.publishedRounds?.find(isPublishedOverall)
+  const overall = draftOverall ?? publishedOverall
+  const overallName = overall?.name ?? liveOverall[0]?.roundName
+  const overallId = liveOverall[0]?.roundId ?? overall?.id
+  const overallResults = overall?.results ?? liveOverall[0]?.results
+  const overallOwnReviews = liveOverall.flatMap((round) => round.myResults)
+  const overallCategoryReviews = liveOverall.flatMap((round) => round.categoryReviews ?? [])
 
   const publish = async () => {
     try {
@@ -111,32 +137,110 @@ export const CompetitionResults = ({ competitionId, canPublish, refreshSession }
                 {t("downloadAllJudgingSheetsPdf")}
               </a>
             )}
-            <ResultTable results={result.results} caption={t("publishedResults")} />
-            <Unscored count={result.unscoredEntries} />
-            {result.myResults.length > 0 && <MyResults results={result.myResults} competitionId={competitionId} />}
+            {!draft &&
+              result.publishedRounds
+                ?.filter((round) => !isPublishedOverall(round))
+                .map((round) => {
+                  const caption = round.stage ? `${round.name} · ${stageLabels[round.stage]}` : round.name
+                  return (
+                    <details key={round.id} className="rounded-xl border border-harbor-200 bg-white p-3">
+                      <summary className="cursor-pointer font-semibold">{caption}</summary>
+                      <div className="mt-3">
+                        <ResultTable results={round.results} caption={caption} />
+                      </div>
+                    </details>
+                  )
+                })}
+            {!draft && !result.publishedRounds?.length && result.results.length > 0 && (
+              <details className="rounded-xl border border-harbor-200 bg-white p-3">
+                <summary className="cursor-pointer font-semibold">{t("publishedResults")}</summary>
+                <div className="mt-3">
+                  <ResultTable results={result.results} caption={t("publishedResults")} />
+                </div>
+              </details>
+            )}
+            {!draft && <Unscored count={result.unscoredEntries} />}
+            {result.myResults.length > 0 && <Reviews results={result.myResults} competitionId={competitionId} />}
+            {!!result.categoryReviews?.length && (
+              <Reviews
+                results={result.categoryReviews}
+                competitionId={competitionId}
+                title={t("otherCategoryReviews")}
+              />
+            )}
           </>
         ) : (
-          <p>{t("resultsHaveNotBeenPublishedYet")}</p>
+          !canPublish && !result.closedRounds?.length && <p>{t("resultsHaveNotBeenPublishedYet")}</p>
         ))}
+      {closedCategoryRounds.length > 0 && (
+        <section className="grid gap-3">
+          <h4 className="font-serif text-lg">{t("closedRoundResults")}</h4>
+          {closedCategoryRounds.map((round) => {
+            const { style } = round.results[0]
+            const caption = `${round.roundName} · ${style.categoryName} · ${style.guidelineName} ${style.versionLabel}`
+            return (
+              <details
+                key={`${round.roundId}-${style.versionId}-${style.categoryNumber}`}
+                className="rounded-xl border border-harbor-200 p-3"
+              >
+                <summary className="cursor-pointer font-semibold">{caption}</summary>
+                <div className="mt-3 grid gap-3">
+                  <ResultTable results={round.results} caption={caption} />
+                  {round.myResults.length > 0 && (
+                    <Reviews results={round.myResults} competitionId={competitionId} roundId={round.roundId} />
+                  )}
+                  {!!round.categoryReviews?.length && (
+                    <Reviews
+                      results={round.categoryReviews}
+                      competitionId={competitionId}
+                      roundId={round.roundId}
+                      title={t("otherCategoryReviews")}
+                    />
+                  )}
+                </div>
+              </details>
+            )
+          })}
+        </section>
+      )}
       {canPublish && (
-        <div className="grid gap-3 rounded-xl border border-harbor-200 p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h4 className="font-semibold">{t("preview")}</h4>
-            {draft && (
-              <button className={secondaryButton} type="button" onClick={preview.refetch} disabled={preview.isFetching}>
-                {t("refreshPreview")}
-              </button>
-            )}
-          </div>
-          {preview.isLoading && <output>{t("loadingPreview")}</output>}
-          {preview.isError && <LoadError retry={preview.refetch}>{t("couldNotLoadThePreview")}</LoadError>}
+        <div className="grid gap-3">
+          {draft && (
+            <button
+              className={clsx(secondaryButton, "justify-self-start")}
+              type="button"
+              onClick={preview.refetch}
+              disabled={preview.isFetching}
+            >
+              {t("refreshResults")}
+            </button>
+          )}
+          {preview.isLoading && !published.isLoading && <output>{t("loadingResults")}</output>}
+          {preview.isError && <LoadError retry={preview.refetch}>{t("couldNotLoadResults")}</LoadError>}
           {draft && (
             <>
-              {draft.results.length ? (
-                <ResultTable results={draft.results} caption={t("previewOfResults")} />
-              ) : (
-                <p>{t("noResultsAreReadyToBeRankedYet")}</p>
-              )}
+              {(draft.rounds ?? [])
+                .filter((round) => !isOverall(round))
+                .map((round) => {
+                  const caption = `${round.name} · ${stageLabels[round.stage]} · ${t(round.closed ? "closed" : "open")}`
+                  return (
+                    <details
+                      key={round.id}
+                      className="rounded-xl border border-harbor-200 bg-white p-3"
+                      open={round.closed ? undefined : true}
+                    >
+                      <summary className="cursor-pointer font-semibold">{caption}</summary>
+                      <div className="mt-3 grid gap-3">
+                        {round.results.length > 0 ? (
+                          <ResultTable results={round.results} caption={caption} />
+                        ) : (
+                          <p>{t("noResultsAreReadyToBeRankedYet")}</p>
+                        )}
+                      </div>
+                    </details>
+                  )
+                })}
+              {!draft.rounds?.length && <p>{t("noRoundsHaveBeenCreatedYet")}</p>}
               <Unscored count={draft.unscoredEntries} />
               {draft.pendingReviews > 0 && (
                 <p className="text-sm">
@@ -158,6 +262,33 @@ export const CompetitionResults = ({ competitionId, canPublish, refreshSession }
             </>
           )}
         </div>
+      )}
+      {overallId && overallName && overallResults && (
+        <details
+          key={overallId}
+          className="rounded-xl border border-harbor-200 bg-white p-3"
+          open={draftOverall?.closed === false ? true : undefined}
+        >
+          <summary className="cursor-pointer font-semibold">{overallName}</summary>
+          <div className="mt-3 grid gap-3">
+            {overallResults.length > 0 ? (
+              <ResultTable results={overallResults} caption={overallName} />
+            ) : (
+              <p>{t("noResultsAreReadyToBeRankedYet")}</p>
+            )}
+            {overallOwnReviews.length > 0 && (
+              <Reviews results={overallOwnReviews} competitionId={competitionId} roundId={overallId} />
+            )}
+            {overallCategoryReviews.length > 0 && (
+              <Reviews
+                results={overallCategoryReviews}
+                competitionId={competitionId}
+                roundId={overallId}
+                title={t("otherCategoryReviews")}
+              />
+            )}
+          </div>
+        </details>
       )}
       {canPublish && confirm && (
         <EditDialog

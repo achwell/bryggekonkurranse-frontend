@@ -51,9 +51,9 @@ export const ProfileInputs = ({ registerField, errors, namesInRow = false }: Pro
               registration={registerField(key)}
               autoComplete={autoComplete}
               type={type}
-              inputMode={key === "phone" ? "numeric" : undefined}
+              inputMode={key === "phone" || key === "zip" ? "numeric" : undefined}
               maxLength={key === "phone" ? 8 : key === "brewery_name" ? 160 : undefined}
-              pattern={key === "phone" ? "[0-9]{8}" : undefined}
+              pattern={key === "phone" ? "[0-9]{8}" : key === "zip" ? "[0-9]{4}" : undefined}
               required={key !== "middle_name" && key !== "brewery_name"}
               aria-describedby={key === "brewery_name" ? "brewery-name-help" : undefined}
             />

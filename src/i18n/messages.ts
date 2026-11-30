@@ -1,16 +1,11 @@
-import type { en } from "./en"
 import { getLanguage, type Language } from "./language"
 import { manifest } from "./manifest"
 
-export type MessageKey = keyof typeof en
+export type MessageKey = keyof typeof manifest
 
-type Placeholders<S extends string> = S extends `${string}{${infer Name}}${infer Rest}`
-  ? Name | Placeholders<Rest>
-  : never
-
-type TranslationArgs<K extends MessageKey> = [Placeholders<(typeof en)[K]>] extends [never]
+type TranslationArgs<K extends MessageKey> = (typeof manifest)[K] extends readonly []
   ? []
-  : [values: Record<Placeholders<(typeof en)[K]>, string | number>]
+  : [values: Record<(typeof manifest)[K][number], string | number>]
 
 const catalogs: Partial<Record<Language, Record<string, string>>> = {}
 

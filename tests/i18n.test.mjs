@@ -9,6 +9,8 @@ import { MemoryRouter } from "react-router"
 import ts from "typescript"
 import { createServer } from "vite"
 
+import { readCatalog } from "../scripts/message-catalogs.mjs"
+
 const storage = new Map()
 Object.defineProperty(globalThis, "localStorage", {
   configurable: true,
@@ -24,7 +26,6 @@ let server
 let t
 let setLanguage
 let en
-let nb
 
 before(async () => {
   server = await createServer({
@@ -33,25 +34,14 @@ before(async () => {
   })
   ;({ t } = await server.ssrLoadModule("/src/i18n/messages.ts"))
   ;({ setLanguage } = await server.ssrLoadModule("/src/i18n/language.ts"))
-  ;({ en } = await server.ssrLoadModule("/src/i18n/en.ts"))
-  ;({ nb } = await server.ssrLoadModule("/src/i18n/nb.ts"))
+  en = await readCatalog("en")
   const { installMessages } = await server.ssrLoadModule("/src/i18n/messages.ts")
   installMessages("en", en)
-  installMessages("nb", nb)
+  installMessages("nb", await readCatalog("nb"))
 })
 
 after(async () => {
   await server?.close()
-})
-
-test("both catalogs contain the same keys and interpolation parameters", () => {
-  assert.deepEqual(Object.keys(nb).sort(), Object.keys(en).sort())
-  for (const key of Object.keys(en)) {
-    const parameters = (message) => [...message.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort()
-    assert.deepEqual(parameters(nb[key]), parameters(en[key]), key)
-    assert.ok(nb[key].trim(), `empty Norwegian message: ${key}`)
-    assert.ok(en[key].trim(), `empty English message: ${key}`)
-  }
 })
 
 test("translations are loaded from the backend and invalid responses fail explicitly", async () => {
@@ -61,7 +51,7 @@ test("translations are loaded from the backend and invalid responses fail explic
     let requested
     globalThis.fetch = async (url) => {
       requested = url
-      return new Response(JSON.stringify({ group: { ...en, signIn: "Updated remotely" } }))
+      return new Response(JSON.stringify({ ...en, common: { ...en.common, signIn: "Updated remotely" } }))
     }
     await loadMessages("en")
     setLanguage("en")
@@ -73,17 +63,13 @@ test("translations are loaded from the backend and invalid responses fail explic
     await assert.rejects(loadMessages("en"), /Missing translation/)
     assert.equal(t("signIn"), "Updated remotely")
     assert.throws(() => installMessages("en", { one: en, two: { signIn: "duplicate" } }), /Duplicate translation/)
-    assert.throws(() => installMessages("en", { ...en, pageOf: "Page {page}" }), /Invalid translation parameters/)
+    assert.throws(
+      () => installMessages("en", { ...en, common: { ...en.common, pageOf: "Page {page}" } }),
+      /Invalid translation parameters/,
+    )
   } finally {
     globalThis.fetch = originalFetch
     installMessages("en", en)
-  }
-})
-
-test("translation keys are sorted alphabetically", () => {
-  for (const catalog of [en, nb]) {
-    const keys = Object.keys(catalog)
-    assert.deepEqual(keys, [...keys].sort())
   }
 })
 
@@ -276,6 +262,7 @@ test("competition judging is available only to authorised organisers", async () 
       },
     ],
     historicalSites: [],
+    panels: [],
   }
   await store.dispatch(authApi.util.upsertQueryData("competitions", undefined, [competition]))
   await store.dispatch(authApi.util.upsertQueryData("judgingWorkspace", competition.id, workspace))

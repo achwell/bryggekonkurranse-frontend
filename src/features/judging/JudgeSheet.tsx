@@ -254,13 +254,13 @@ export const JudgeSheetFields = ({
               <div className="grid gap-1">
                 {selectField("clarity", t("clarity"), clarityLabels, saved?.clarity)}
                 <label className="inline-flex! min-h-8 w-fit cursor-pointer flex-nowrap items-center gap-2">
-                  {t("particles")}{" "}
                   <input
                     type="checkbox"
                     name="particles"
                     className="size-4! min-h-0! shrink-0 p-0!"
                     defaultChecked={saved?.particles}
                   />
+                  {t("particles")}
                 </label>
               </div>
             </div>

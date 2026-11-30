@@ -27,6 +27,13 @@ label {
   font-weight: 600;
 }
 
+label:has(> input[type="checkbox"]) {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 input {
   width: 100%;
   min-height: 2.85rem;
@@ -37,6 +44,14 @@ input {
   padding: 0.6rem 0.75rem;
   color: var(--color-harbor-950);
   font-size: 1rem;
+}
+
+input[type="checkbox"] {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  min-height: 0;
+  padding: 0;
 }
 
 :is(input, select, textarea)[aria-invalid="true"] {

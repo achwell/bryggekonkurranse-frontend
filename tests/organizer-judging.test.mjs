@@ -7,6 +7,8 @@ import { createElement } from "react"
 import { Provider } from "react-redux"
 import { createServer } from "vite"
 
+import { readCatalog } from "../scripts/message-catalogs.mjs"
+
 const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost" })
 globalThis.window = dom.window
 globalThis.document = dom.window.document
@@ -53,8 +55,7 @@ before(async () => {
   })
   const { installMessages } = await server.ssrLoadModule("/src/i18n/messages.ts")
   for (const language of ["en", "nb"]) {
-    const catalog = await server.ssrLoadModule(`/src/i18n/${language}.ts`)
-    installMessages(language, catalog[language])
+    installMessages(language, await readCatalog(language))
   }
   ;({ setLanguage } = await server.ssrLoadModule("/src/i18n/language.ts"))
   setLanguage("nb")
@@ -77,11 +78,19 @@ const fixture = () => ({
     { id: "judge-1", name: "Habil dommer" },
     { id: "judge-2", name: "Inhabil dommer" },
     { id: "judge-3", name: "Annet dømmested" },
+    { id: "judge-4", name: "Andre habile dommer" },
   ],
   sites: [
-    { id: "site-1", name: "Flight 1", versionId: "version-1", categoryNumber: 1, judgeIds: ["judge-1", "judge-2"] },
+    {
+      id: "site-1",
+      name: "Flight 1",
+      versionId: "version-1",
+      categoryNumber: 1,
+      judgeIds: ["judge-1", "judge-2", "judge-4"],
+    },
   ],
   historicalSites: [],
+  panels: [],
   entries: [
     {
       id: "entry-1",
@@ -151,40 +160,70 @@ const renderWorkspace = (workspace, onWrite) => {
   return { view, writes, reads: () => reads }
 }
 
-test("assigns an eligible judge and refreshes the round", async () => {
+test("creates a named panel in advance and assigns it to multiple flights", async () => {
   const workspace = fixture()
-  const { view, writes, reads } = renderWorkspace(workspace, ({ path, json }) => {
-    assert.equal(path, "/api/v1/competitions/competition-1/judging")
-    workspace.entries[0].assignments.push({
-      id: "assignment-1",
-      judge: workspace.judges[0],
-      ineligible: false,
-      round: { id: "round-1" },
-    })
-    return json({})
+  workspace.entries.push(
+    { ...workspace.entries[0], id: "entry-2", name: "Andre testøl", assignments: [] },
+    { ...workspace.entries[0], id: "entry-3", name: "Tredje testøl", assignments: [] },
+  )
+  workspace.rounds[0].entryIds.push("entry-2")
+  workspace.rounds.push({ ...workspace.rounds[0], id: "round-2", name: "Runde 2", entryIds: ["entry-3"] })
+  workspace.panels.push({ id: "ineligible", name: "Inhabilt panel", judgeIds: ["judge-1", "judge-2"] })
+  const base = "/api/v1/competitions/competition-1/judging"
+  const { view, writes } = renderWorkspace(workspace, ({ path, body, json }) => {
+    if (path === `${base}/panels`) {
+      const panel = { id: "panel-1", ...body }
+      workspace.panels.push(panel)
+      return json(panel, 201)
+    }
+    const round = workspace.rounds.find((item) => path === `${base}/rounds/${item.id}/panel`)
+    const panel = workspace.panels.find((item) => item.id === body.panelId)
+    round.panelId = panel.id
+    round.panelJudgeIds = panel.judgeIds
+    for (const entry of workspace.entries.filter((item) => round.entryIds.includes(item.id))) {
+      entry.assignments = panel.judgeIds.map((id) => ({
+        id: `${entry.id}-${id}`,
+        judge: workspace.judges.find((judge) => judge.id === id),
+        ineligible: false,
+        round: { id: round.id },
+      }))
+    }
+    return new Response(null, { status: 204 })
   })
   const user = userEvent.setup()
-  await user.click(await view.findByRole("button", { name: "Tildel dommer" }))
-  const dialog = view.getByRole("dialog", { name: "Tildel dommer" })
-  const select = within(dialog).getByRole("combobox", { name: /Dommer/ })
+  await user.click(await view.findByRole("button", { name: "Opprett dommerpanel" }))
+  const createDialog = within(view.getByRole("dialog", { name: "Opprett dommerpanel" }))
+  await user.type(createDialog.getByRole("textbox", { name: /Panelnavn/ }), "Panel Nord")
+  await user.click(createDialog.getByRole("checkbox", { name: "Habil dommer" }))
+  await user.click(createDialog.getByRole("button", { name: "Lagre" }))
+  await createDialog.findByRole("alert")
+  assert.equal(writes.length, 0)
+  await user.click(createDialog.getByRole("checkbox", { name: "Andre habile dommer" }))
+  await user.click(createDialog.getByRole("button", { name: "Lagre" }))
+  await view.findByText("Dommerpanelet er opprettet.")
+  for (const name of ["Runde 1", "Runde 2"]) {
+    const flight = within(view.getByText(new RegExp(`${name} ·`)).closest("details"))
+    await user.click(flight.getByRole("button", { name: "Tildel dommerpanel" }))
+    const dialog = within(view.getByRole("dialog", { name: "Tildel dommerpanel" }))
+    assert.deepEqual(
+      dialog.getAllByRole("option").map((option) => option.textContent),
+      ["Velg dommerpanel", "Panel Nord"],
+    )
+    await user.selectOptions(dialog.getByRole("combobox"), "panel-1")
+    await user.click(dialog.getByRole("button", { name: "Lagre" }))
+    await flight.findByRole("button", { name: "Bytt dommerpanel" })
+    assert.ok(flight.getByText(/^Panel Nord ·/))
+  }
   assert.deepEqual(
-    [...select.options].map((option) => option.textContent),
-    ["Velg dommer", "Habil dommer"],
+    writes.map(({ path, method, body }) => ({ path, method, body })),
+    [
+      { path: `${base}/panels`, method: "POST", body: { name: "Panel Nord", judgeIds: ["judge-1", "judge-4"] } },
+      { path: `${base}/rounds/round-1/panel`, method: "PUT", body: { panelId: "panel-1" } },
+      { path: `${base}/rounds/round-2/panel`, method: "PUT", body: { panelId: "panel-1" } },
+    ],
   )
-  await user.selectOptions(select, "judge-1")
-  await user.click(within(dialog).getByRole("button", { name: "Tildel" }))
-  await view.findByText("Dommeren er tildelt.")
-  assert.deepEqual(writes, [
-    {
-      path: "/api/v1/competitions/competition-1/judging",
-      method: "POST",
-      body: { entryId: "entry-1", roundId: "round-1", judgeId: "judge-1" },
-      csrf: "test-token",
-    },
-  ])
-  assert.ok(reads() >= 2)
-  assert.ok(view.getByText("Habil dommer", { selector: "p.font-semibold" }))
-  assert.equal(view.queryByRole("button", { name: "Tildel dommer" }), null)
+  assert.ok(writes.every(({ csrf }) => csrf === "test-token"))
+  assert.equal(view.getAllByText("Habil dommer", { selector: "p.font-semibold" }).length, 3)
 })
 
 test("requires a reason and records a disqualification before rounds are created", async () => {
@@ -233,18 +272,20 @@ test("shows a disqualified entry in its round when organiser disqualification is
   assert.equal(view.queryByRole("button", { name: "Diskvalifiser bidrag" }), null)
 })
 
-test("keeps the assignment dialog open and reloads the workspace on conflict", async () => {
-  const { view, writes, reads } = renderWorkspace(fixture(), ({ json }) => json({}, 409))
+test("keeps the panel dialog open and reloads the workspace on conflict", async () => {
+  const workspace = fixture()
+  workspace.panels.push({ id: "panel-1", name: "Panel Nord", judgeIds: ["judge-1", "judge-4"] })
+  const { view, writes, reads } = renderWorkspace(workspace, ({ json }) => json({}, 409))
   const user = userEvent.setup()
-  await user.click(await view.findByRole("button", { name: "Tildel dommer" }))
-  const dialog = view.getByRole("dialog", { name: "Tildel dommer" })
-  await user.selectOptions(within(dialog).getByRole("combobox", { name: /Dommer/ }), "judge-1")
-  await user.click(within(dialog).getByRole("button", { name: "Tildel" }))
+  await user.click(await view.findByRole("button", { name: "Tildel dommerpanel" }))
+  const dialog = view.getByRole("dialog", { name: "Tildel dommerpanel" })
+  await user.selectOptions(within(dialog).getByRole("combobox"), "panel-1")
+  await user.click(within(dialog).getByRole("button", { name: "Lagre" }))
   await within(dialog).findByRole("alert")
   await waitFor(() => assert.ok(reads() >= 2))
   assert.equal(writes.length, 1)
-  assert.ok(view.getByRole("dialog", { name: "Tildel dommer" }))
-  assert.equal(view.queryByText("Dommeren er tildelt."), null)
+  assert.ok(view.getByRole("dialog", { name: "Tildel dommerpanel" }))
+  assert.equal(view.queryByText("Dommerpanelet er lagret."), null)
 })
 
 test("sends the selected language on generated API requests", async () => {
@@ -302,7 +343,8 @@ test("both PDF download links use the selected application language", async () =
     const path = new URL(request.url).pathname
     const json = (body) => new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } })
     if (path.endsWith("/results")) return json(result)
-    if (path.endsWith("/results/preview")) return json({ results: [], unscoredEntries: 0, pendingReviews: 0 })
+    if (path.endsWith("/results/preview"))
+      return json({ results: [], unscoredEntries: 0, pendingReviews: 0, rounds: [] })
     throw new Error(`Unexpected request: ${request.method} ${request.url}`)
   }
   try {
@@ -324,6 +366,9 @@ test("both PDF download links use the selected application language", async () =
     )
     const own = await view.findByRole("link", { name: /download judging sheet/i })
     const all = view.getByRole("link", { name: /download all judging sheets/i })
+    await view.findByRole("button", { name: "Refresh results" })
+    assert.equal(view.queryByRole("heading", { name: "Preview" }), null)
+    assert.equal(view.queryByRole("table"), null)
     assert.equal(
       own.getAttribute("href"),
       "/api/v1/competitions/competition-1/results/entry-1/judge-sheets.pdf?lang=en",
@@ -332,4 +377,111 @@ test("both PDF download links use the selected application language", async () =
   } finally {
     setLanguage("nb")
   }
+})
+
+test("limits a collection to selected main categories and supports bulk selection", async () => {
+  const { CompetitionEditor } = await server.ssrLoadModule("/src/features/competitions/CompetitionEditor.tsx")
+  const guideline = {
+    id: "guideline-1",
+    name: "Testsamling",
+    isDefault: true,
+    versions: [{ id: "version-1", label: "2025", isDefault: true }],
+  }
+  const categories = [
+    { number: 1, name: "Lager" },
+    { number: 2, name: "Ale" },
+  ]
+  globalThis.fetch = async (request) => {
+    const path = new URL(request.url).pathname
+    const json = (body) => new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } })
+    if (path === "/api/v1/style-guidelines") return json([guideline])
+    if (path.endsWith("/guideline-1")) return json(guideline)
+    if (path.endsWith("/versions/version-1")) return json({ categories })
+    throw new Error(`Unexpected request: ${path}`)
+  }
+  const store = configureStore({
+    reducer: { [authApi.reducerPath]: authApi.reducer },
+    middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(authApi.middleware),
+  })
+  const saved = []
+  const view = render(
+    createElement(
+      Provider,
+      { store },
+      createElement(CompetitionEditor, {
+        onClose: () => {},
+        onSave: async (body) => saved.push(body),
+      }),
+    ),
+  )
+  const user = userEvent.setup()
+  const group = within(await view.findByRole("group", { name: "Hovedkategorier" }))
+  const lager = group.getByRole("checkbox", { name: /Lager/ })
+  const ale = group.getByRole("checkbox", { name: /Ale/ })
+  assert.equal(lager.checked && ale.checked, true)
+  await user.click(group.getByRole("button", { name: "Fjern alle valg" }))
+  assert.equal(lager.checked || ale.checked, false)
+  await user.click(group.getByRole("button", { name: "Velg alle" }))
+  assert.equal(lager.checked && ale.checked, true)
+  await user.click(ale)
+  await user.type(view.getByRole("textbox", { name: /Konkurransenavn/ }), "Testkonkurranse")
+  await user.click(view.getByRole("button", { name: "Lagre" }))
+  await waitFor(() => assert.equal(saved.length, 1))
+  assert.deepEqual(saved[0].styleCategorySelections, [{ versionId: "version-1", categoryNumbers: [1] }])
+})
+
+test("shows one overall final when both published and closed results are available", async () => {
+  const { CompetitionResults } = await server.ssrLoadModule("/src/features/results/CompetitionResults.tsx")
+  const style = fixture().entries[0].style
+  const finalists = [
+    { entryId: "entry-1", rank: 1, name: "Vinnerøl", style, averageScore: 45, reviewCount: 3 },
+    {
+      entryId: "entry-2",
+      rank: 2,
+      name: "Andreplass",
+      style: { ...style, categoryNumber: 2 },
+      averageScore: 42,
+      reviewCount: 3,
+    },
+  ]
+  const stage = "OVERALL_FINAL"
+  const result = {
+    publishedAt: "2026-11-25T12:00:00Z",
+    results: finalists,
+    unscoredEntries: 0,
+    myResults: [],
+    publishedRounds: [{ id: "final", name: "Samlet finale", stage, results: finalists }],
+    closedRounds: finalists.map((entry) => ({
+      roundId: "final",
+      roundName: "Samlet finale",
+      stage,
+      results: [entry],
+      myResults: [],
+    })),
+  }
+  globalThis.fetch = async () =>
+    new Response(JSON.stringify(result), { headers: { "content-type": "application/json" } })
+  const store = configureStore({
+    reducer: { [authApi.reducerPath]: authApi.reducer },
+    middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(authApi.middleware),
+  })
+  const view = render(
+    createElement(
+      Provider,
+      { store },
+      createElement(CompetitionResults, {
+        competitionId: "competition-1",
+        canPublish: false,
+        refreshSession: async () => {},
+      }),
+    ),
+  )
+  const summary = await view.findByText("Samlet finale", { selector: "summary" })
+  assert.equal(view.container.querySelectorAll("details").length, 1)
+  const user = userEvent.setup()
+  await user.click(summary)
+  const rows = within(view.getByRole("table", { name: "Samlet finale" })).getAllByRole("row")
+  assert.equal(rows.length, 3)
+  assert.equal(within(rows[1]).getAllByRole("cell")[0].textContent, "1")
+  assert.equal(within(rows[2]).getAllByRole("cell")[0].textContent, "2")
 })

@@ -54,6 +54,7 @@ export const Component = () => {
 
   const submit = async (values: { email: string; password: string; confirmPassword: string }) => {
     const path = location.pathname
+
     setResult(undefined)
     try {
       if (confirming && validToken) {
@@ -72,6 +73,7 @@ export const Component = () => {
           { email: values.email.trim() },
           { error: localizedValidationError },
         )
+
         await requestPasswordReset({ body: validation, throwOnError: true })
         setResult({ path, sent: true })
       }

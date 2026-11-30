@@ -10,9 +10,20 @@ import { FormInput } from "@/shared/forms/FormInput"
 
 import { localizedValidationError, passwordSchema } from "./localCredentials"
 
-const registrationSchema = passwordSchema.extend({
-  profile: profileSchema,
-})
+const registrationSchema = passwordSchema
+  .extend({
+    profile: profileSchema,
+    emailConfirmation: z.string().trim().min(1, t("repeatEmail")),
+    passwordConfirmation: z.string().min(1, t("repeatPassword")),
+  })
+  .refine(({ profile, emailConfirmation }) => !emailConfirmation || profile.email === emailConfirmation, {
+    path: ["emailConfirmation"],
+    message: t("emailAddressesDoNotMatch"),
+  })
+  .refine(({ password, passwordConfirmation }) => !passwordConfirmation || password === passwordConfirmation, {
+    path: ["passwordConfirmation"],
+    message: t("passwordsDoNotMatch"),
+  })
 
 type Registration = z.infer<typeof registrationSchema>
 
@@ -29,12 +40,12 @@ export const RegistrationForm = ({ onRegistered, onCancel }: RegistrationFormPro
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(registrationSchema, { error: localizedValidationError }),
-    defaultValues: { password: "", profile: profileValues() },
+    defaultValues: { password: "", profile: profileValues(), emailConfirmation: "", passwordConfirmation: "" },
   })
 
-  const submit = async (values: Registration) => {
+  const submit = async ({ profile, password }: Registration) => {
     try {
-      await registerAccount({ body: values, throwOnError: true })
+      await registerAccount({ body: { profile, password }, throwOnError: true })
       onRegistered()
     } catch (failure) {
       if (failure instanceof AuthRequestError && failure.status === 409) {
@@ -53,10 +64,24 @@ export const RegistrationForm = ({ onRegistered, onCancel }: RegistrationFormPro
     <>
       <h1>{t("createAccount")}</h1>
       <form className="grid gap-4" noValidate onSubmit={handleSubmit(submit)} aria-busy={isSubmitting}>
-        <ProfileInputs registerField={(key) => register(`profile.${key}`)} errors={errors.profile ?? {}} namesInRow />
+        <ProfileInputs
+          registerField={(key) =>
+            register(`profile.${key}`, key === "email" ? { deps: "emailConfirmation" } : undefined)
+          }
+          errors={errors.profile ?? {}}
+          namesInRow
+        />
+        <FormInput
+          label={t("repeatEmail")}
+          registration={register("emailConfirmation")}
+          error={errors.emailConfirmation?.message}
+          type="email"
+          autoComplete="off"
+          required
+        />
         <FormInput
           label={t("password")}
-          registration={register("password")}
+          registration={register("password", { deps: "passwordConfirmation" })}
           error={errors.password?.message}
           type="password"
           autoComplete="new-password"
@@ -73,6 +98,14 @@ export const RegistrationForm = ({ onRegistered, onCancel }: RegistrationFormPro
               })}
             </p>
           )}
+        <FormInput
+          label={t("repeatPassword")}
+          registration={register("passwordConfirmation")}
+          error={errors.passwordConfirmation?.message}
+          type="password"
+          autoComplete="new-password"
+          required
+        />
         {errors.root && (
           <p className="error" role="alert">
             {errors.root.message}

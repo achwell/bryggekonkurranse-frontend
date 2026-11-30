@@ -5,6 +5,7 @@ import { AuthRequestError, createBeerEntry, deleteBeerEntry, updateBeerEntry } f
 import { invalidateJudgingWorkspace } from "@/features/judging/judgingApi"
 import { t } from "@/i18n/messages"
 import { DisqualificationNotice } from "@/shared/DisqualificationNotice"
+import { osloDateInputValue } from "@/shared/formatDate"
 import { formatStyleCode } from "@/shared/formatStyleCode"
 import { EditDialog, InputError, secondaryButton } from "@/shared/forms/EditDialog"
 import { LoadError } from "@/shared/LoadError"
@@ -25,6 +26,8 @@ export const BeerEntries = ({
 }) => {
   const dispatch = useDispatch()
   const competitionId = competition.id
+  const [today] = useState(() => osloDateInputValue(new Date()))
+  const registrationClosed = !!competition.registrationDeadline && competition.registrationDeadline < today
   const query = useBeerEntriesQuery(competitionId)
   const [editor, setEditor] = useState<Editor>()
   const [notice, setNotice] = useState("")
@@ -52,12 +55,13 @@ export const BeerEntries = ({
     <section className="grid gap-3 border-t border-harbor-200 pt-4" aria-label={t("myEntries")}>
       <div className="flex flex-wrap items-center gap-3">
         <h3 className="font-serif text-xl">{t("myEntries")}</h3>
-        {competition.styleVersions.length > 0 && (
+        {!registrationClosed && competition.styleVersions.length > 0 && (
           <button type="button" className="primary w-auto!" onClick={() => setEditor({ kind: "create" })}>
             {t("enterAnItem")}
           </button>
         )}
       </div>
+      {registrationClosed && <p>{t("registrationDeadlinePassed")}</p>}
       {notice && <output className="notice">{notice}</output>}
       {query.isLoading && <output>{t("loadingEntries")}</output>}
       {query.isError && <LoadError retry={query.refetch}>{t("couldNotLoadTheEntries")}</LoadError>}
@@ -79,9 +83,11 @@ export const BeerEntries = ({
                 <EntryMeasurementsDetails measurements={entry} />
               </div>
               <div className="flex flex-wrap gap-2">
-                <button type="button" className={secondaryButton} onClick={() => setEditor({ kind: "edit", entry })}>
-                  {t("editEntry")}
-                </button>
+                {!registrationClosed && (
+                  <button type="button" className={secondaryButton} onClick={() => setEditor({ kind: "edit", entry })}>
+                    {t("editEntry")}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="error px-2 underline"

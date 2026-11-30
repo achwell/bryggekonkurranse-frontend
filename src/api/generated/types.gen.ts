@@ -76,6 +76,11 @@ export type StyleVersionDetails = {
     categories: Array<StyleCategoryData>;
 };
 
+export type CompetitionCategorySelection = {
+    versionId: string;
+    categoryNumbers: Array<number>;
+};
+
 export type CompetitionWrite = {
     name: string;
     eventDate?: string | null;
@@ -84,6 +89,10 @@ export type CompetitionWrite = {
     judgingStages?: Array<'PRELIMINARY' | 'CATEGORY_FINAL' | 'OVERALL_FINAL'> | null;
     preliminaryAdvances?: number | null;
     categoryFinalAdvances?: number | null;
+    registrationDeadline?: string | null;
+    shareCategoryReviews?: boolean | null;
+    styleCategorySelections?: Array<CompetitionCategorySelection> | null;
+    showJudgeNames?: boolean | null;
 };
 
 export type CompetitionDetails = {
@@ -97,6 +106,9 @@ export type CompetitionDetails = {
     judgingStages: Array<'PRELIMINARY' | 'CATEGORY_FINAL' | 'OVERALL_FINAL'>;
     preliminaryAdvances: number;
     categoryFinalAdvances: number;
+    registrationDeadline?: string | null;
+    shareCategoryReviews: boolean;
+    showJudgeNames: boolean;
 };
 
 export type CompetitionStyleVersion = {
@@ -104,6 +116,7 @@ export type CompetitionStyleVersion = {
     guidelineName: string;
     versionId: string;
     versionLabel: string;
+    categoryNumbers?: Array<number> | null;
 };
 
 export type CompetitionOrganizersWrite = {
@@ -121,6 +134,10 @@ export type JudgingSite = {
     categoryNumber: number;
     name: string;
     judgeIds: Array<string>;
+};
+
+export type JudgingPanelAssignment = {
+    panelId: string;
 };
 
 export type DisqualificationWrite = {
@@ -291,7 +308,7 @@ export type ProfileFields = {
      */
     address: string | null;
     /**
-     * Postnummer, inkludert eventuelle innledende nuller
+     * Postnummer med nøyaktig fire siffer, inkludert eventuelle innledende nuller
      */
     zip: string | null;
     /**
@@ -319,6 +336,7 @@ export type ProfilePictureSource = 'CUSTOM' | 'NONE';
 export type AdminUserUpdate = {
     profile: ProfileFields;
     roles: Array<Role>;
+    judgeQualifications?: Array<JudgeQualification> | null;
 };
 
 export type Role = 'ADMIN' | 'ORGANIZER' | 'BREWER' | 'JUDGE';
@@ -332,6 +350,7 @@ export type AssignJudge = {
 export type JudgingJudge = {
     id: string;
     name: string;
+    judgeNumber?: number | null;
 };
 
 export type OrganizerAssignment = {
@@ -357,6 +376,19 @@ export type JudgingRound = {
     closed: boolean;
     entryIds: Array<string>;
     ineligibleJudgeIds: Array<string>;
+    panelJudgeIds?: Array<string> | null;
+    panelId?: string | null;
+};
+
+export type JudgingPanelWrite = {
+    name: string;
+    judgeIds: Array<string>;
+};
+
+export type JudgingPanel = {
+    id: string;
+    name: string;
+    judgeIds: Array<string>;
 };
 
 export type Registration = {
@@ -399,6 +431,15 @@ export type CompetitionOrganizers = {
     selectedIds: Array<string>;
 };
 
+export type ClosedRoundResults = {
+    roundId: string;
+    roundName: string;
+    stage: 'PRELIMINARY' | 'CATEGORY_FINAL' | 'OVERALL_FINAL';
+    results: Array<RankedBeerResult>;
+    myResults: Array<OwnBeerResult>;
+    categoryReviews: Array<OwnBeerResult>;
+};
+
 export type OwnBeerResult = {
     result: RankedBeerResult;
     reviews: Array<PublishedJudgeReview>;
@@ -410,6 +451,9 @@ export type PublishedCompetitionResults = {
     unscoredEntries: number;
     myResults: Array<OwnBeerResult>;
     hasJudgeSheets: boolean;
+    closedRounds: Array<ClosedRoundResults>;
+    categoryReviews: Array<OwnBeerResult>;
+    publishedRounds: Array<PublishedRoundResults>;
 };
 
 export type PublishedJudgeReview = {
@@ -418,6 +462,14 @@ export type PublishedJudgeReview = {
     roundName?: string | null;
     sheet?: CompletedJudgeSheet | null;
     date?: string | null;
+    judgeLabel: string;
+};
+
+export type PublishedRoundResults = {
+    id: string;
+    name: string;
+    stage?: 'PRELIMINARY' | 'CATEGORY_FINAL' | 'OVERALL_FINAL';
+    results: Array<RankedBeerResult>;
 };
 
 export type RankedBeerResult = {
@@ -435,6 +487,15 @@ export type CompetitionResultsPreview = {
     results: Array<RankedBeerResult>;
     unscoredEntries: number;
     pendingReviews: number;
+    rounds: Array<RoundResultsPreview>;
+};
+
+export type RoundResultsPreview = {
+    id: string;
+    name: string;
+    stage: 'PRELIMINARY' | 'CATEGORY_FINAL' | 'OVERALL_FINAL';
+    closed: boolean;
+    results: Array<RankedBeerResult>;
 };
 
 export type JudgingEntry = {
@@ -453,6 +514,7 @@ export type JudgingWorkspace = {
     rounds: Array<JudgingRound>;
     historicalSites: Array<JudgingSite>;
     disqualificationAllowed: boolean;
+    panels: Array<JudgingPanel>;
 };
 
 export type EntryStyleOption = {
@@ -515,6 +577,7 @@ export type AdminUser = {
     displayName: string;
     profile: ProfileFields;
     roles: Array<Role>;
+    judgeQualifications: Array<JudgeQualification>;
 };
 
 export type RegistrationWritable = {
@@ -781,6 +844,25 @@ export type UpdateJudgingSiteResponses = {
 };
 
 export type UpdateJudgingSiteResponse = UpdateJudgingSiteResponses[keyof UpdateJudgingSiteResponses];
+
+export type UpdateJudgingPanelData = {
+    body: JudgingPanelAssignment;
+    path: {
+        competitionId: string;
+        roundId: string;
+    };
+    query?: never;
+    url: '/api/v1/competitions/{competitionId}/judging/rounds/{roundId}/panel';
+};
+
+export type UpdateJudgingPanelResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type UpdateJudgingPanelResponse = UpdateJudgingPanelResponses[keyof UpdateJudgingPanelResponses];
 
 export type ReinstateEntryData = {
     body?: never;
@@ -1153,6 +1235,24 @@ export type CloseJudgingRoundResponses = {
 
 export type CloseJudgingRoundResponse = CloseJudgingRoundResponses[keyof CloseJudgingRoundResponses];
 
+export type CreateJudgingPanelData = {
+    body: JudgingPanelWrite;
+    path: {
+        competitionId: string;
+    };
+    query?: never;
+    url: '/api/v1/competitions/{competitionId}/judging/panels';
+};
+
+export type CreateJudgingPanelResponses = {
+    /**
+     * Created
+     */
+    201: JudgingPanel;
+};
+
+export type CreateJudgingPanelResponse = CreateJudgingPanelResponses[keyof CreateJudgingPanelResponses];
+
 export type ListBeerEntriesData = {
     body?: never;
     path: {
@@ -1356,6 +1456,31 @@ export type DownloadJudgeSheetsResponses = {
 };
 
 export type DownloadJudgeSheetsResponse = DownloadJudgeSheetsResponses[keyof DownloadJudgeSheetsResponses];
+
+export type DownloadClosedRoundJudgeSheetsData = {
+    body?: never;
+    path: {
+        competitionId: string;
+        roundId: string;
+        entryId: string;
+    };
+    query?: {
+        /**
+         * PDF language; defaults to Accept-Language
+         */
+        lang?: 'nb' | 'en';
+    };
+    url: '/api/v1/competitions/{competitionId}/results/rounds/{roundId}/{entryId}/judge-sheets.pdf';
+};
+
+export type DownloadClosedRoundJudgeSheetsResponses = {
+    /**
+     * Own judge sheets from a closed round
+     */
+    200: Blob | File;
+};
+
+export type DownloadClosedRoundJudgeSheetsResponse = DownloadClosedRoundJudgeSheetsResponses[keyof DownloadClosedRoundJudgeSheetsResponses];
 
 export type PreviewCompetitionResultsData = {
     body?: never;

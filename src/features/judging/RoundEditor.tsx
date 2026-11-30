@@ -4,6 +4,7 @@ import { getLocale } from "@/i18n/language"
 import { t } from "@/i18n/messages"
 import { EditDialog, inputBox, InputError, nameValue } from "@/shared/forms/EditDialog"
 import { FieldLabel } from "@/shared/forms/FieldLabel"
+import { CheckboxSelectionButtons } from "@/shared/forms/SelectionButtons"
 import { stageLabels } from "@/shared/judgingStage"
 import type {
   CompetitionDetails,
@@ -190,6 +191,7 @@ export const RoundEditor = ({ workspace, competition, versions, onSave, onClose 
             <legend className="px-1 font-semibold">
               <FieldLabel required>{t("entriesInRound")}</FieldLabel>
             </legend>
+            {!!eligible.length && <CheckboxSelectionButtons name="entryId" />}
             {eligible.map((entry) => {
               const entryScores = scores.get(entry.id) ?? []
               return (

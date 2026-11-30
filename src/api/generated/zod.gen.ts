@@ -78,6 +78,11 @@ export const zStyleVersionDetails = z.object({
     categories: z.array(zStyleCategoryData)
 });
 
+export const zCompetitionCategorySelection = z.object({
+    versionId: z.uuid(),
+    categoryNumbers: z.array(z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
 export const zCompetitionWrite = z.object({
     name: z.string().min(0).max(160),
     eventDate: z.iso.date().nullish(),
@@ -89,14 +94,19 @@ export const zCompetitionWrite = z.object({
         'OVERALL_FINAL'
     ])).nullish(),
     preliminaryAdvances: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullish(),
-    categoryFinalAdvances: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullish()
+    categoryFinalAdvances: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullish(),
+    registrationDeadline: z.iso.date().nullish(),
+    shareCategoryReviews: z.boolean().nullish(),
+    styleCategorySelections: z.array(zCompetitionCategorySelection).nullish(),
+    showJudgeNames: z.boolean().nullish()
 });
 
 export const zCompetitionStyleVersion = z.object({
     guidelineId: z.uuid(),
     guidelineName: z.string(),
     versionId: z.uuid(),
-    versionLabel: z.string()
+    versionLabel: z.string(),
+    categoryNumbers: z.array(z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })).nullish()
 });
 
 export const zCompetitionDetails = z.object({
@@ -113,7 +123,10 @@ export const zCompetitionDetails = z.object({
         'OVERALL_FINAL'
     ])),
     preliminaryAdvances: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
-    categoryFinalAdvances: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+    categoryFinalAdvances: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    registrationDeadline: z.iso.date().nullish(),
+    shareCategoryReviews: z.boolean(),
+    showJudgeNames: z.boolean()
 });
 
 export const zCompetitionOrganizersWrite = z.object({
@@ -131,6 +144,10 @@ export const zJudgingSite = z.object({
     categoryNumber: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
     name: z.string(),
     judgeIds: z.array(z.uuid())
+});
+
+export const zJudgingPanelAssignment = z.object({
+    panelId: z.uuid()
 });
 
 export const zDisqualificationWrite = z.object({
@@ -344,7 +361,7 @@ export const zProfileFields = z.object({
     middle_name: z.string().min(0).max(100).nullish(),
     last_name: z.string().min(0).max(100).nullable(),
     address: z.string().min(0).max(255).nullable(),
-    zip: z.string().min(0).max(20).nullable(),
+    zip: z.string().min(1).regex(/^[0-9]{4}$/).nullable(),
     city: z.string().min(0).max(100).nullable(),
     phone: z.string().min(1).regex(/^[0-9]{8}$/).nullable(),
     email: z.email().min(0).max(254).nullable(),
@@ -367,7 +384,8 @@ export const zRole = z.enum([
 
 export const zAdminUserUpdate = z.object({
     profile: zProfileFields,
-    roles: z.array(zRole)
+    roles: z.array(zRole),
+    judgeQualifications: z.array(zJudgeQualification).nullish()
 });
 
 export const zAssignJudge = z.object({
@@ -378,7 +396,8 @@ export const zAssignJudge = z.object({
 
 export const zJudgingJudge = z.object({
     id: z.uuid(),
-    name: z.string()
+    name: z.string(),
+    judgeNumber: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullish()
 });
 
 export const zOrganizerAssignment = z.object({
@@ -411,7 +430,20 @@ export const zJudgingRound = z.object({
     name: z.string(),
     closed: z.boolean(),
     entryIds: z.array(z.uuid()),
-    ineligibleJudgeIds: z.array(z.uuid())
+    ineligibleJudgeIds: z.array(z.uuid()),
+    panelJudgeIds: z.array(z.uuid()).nullish(),
+    panelId: z.uuid().nullish()
+});
+
+export const zJudgingPanelWrite = z.object({
+    name: z.string().min(0).max(160),
+    judgeIds: z.array(z.uuid()).min(2).max(2147483647)
+});
+
+export const zJudgingPanel = z.object({
+    id: z.uuid(),
+    name: z.string(),
+    judgeIds: z.array(z.uuid())
 });
 
 export const zRegistration = z.object({
@@ -459,7 +491,8 @@ export const zPublishedJudgeReview = z.object({
     feedback: z.string().nullish(),
     roundName: z.string().nullish(),
     sheet: zCompletedJudgeSheet.nullish(),
-    date: z.iso.date().nullish()
+    date: z.iso.date().nullish(),
+    judgeLabel: z.string()
 });
 
 export const zRankedBeerResult = z.object({
@@ -482,18 +515,58 @@ export const zOwnBeerResult = z.object({
     reviews: z.array(zPublishedJudgeReview)
 });
 
+export const zClosedRoundResults = z.object({
+    roundId: z.uuid(),
+    roundName: z.string(),
+    stage: z.enum([
+        'PRELIMINARY',
+        'CATEGORY_FINAL',
+        'OVERALL_FINAL'
+    ]),
+    results: z.array(zRankedBeerResult),
+    myResults: z.array(zOwnBeerResult),
+    categoryReviews: z.array(zOwnBeerResult)
+});
+
+export const zPublishedRoundResults = z.object({
+    id: z.string(),
+    name: z.string(),
+    stage: z.enum([
+        'PRELIMINARY',
+        'CATEGORY_FINAL',
+        'OVERALL_FINAL'
+    ]).optional(),
+    results: z.array(zRankedBeerResult)
+});
+
 export const zPublishedCompetitionResults = z.object({
     publishedAt: z.iso.datetime({ offset: true }).nullish(),
     results: z.array(zRankedBeerResult),
     unscoredEntries: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
     myResults: z.array(zOwnBeerResult),
-    hasJudgeSheets: z.boolean()
+    hasJudgeSheets: z.boolean(),
+    closedRounds: z.array(zClosedRoundResults),
+    categoryReviews: z.array(zOwnBeerResult),
+    publishedRounds: z.array(zPublishedRoundResults)
+});
+
+export const zRoundResultsPreview = z.object({
+    id: z.uuid(),
+    name: z.string(),
+    stage: z.enum([
+        'PRELIMINARY',
+        'CATEGORY_FINAL',
+        'OVERALL_FINAL'
+    ]),
+    closed: z.boolean(),
+    results: z.array(zRankedBeerResult)
 });
 
 export const zCompetitionResultsPreview = z.object({
     results: z.array(zRankedBeerResult),
     unscoredEntries: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
-    pendingReviews: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+    pendingReviews: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    rounds: z.array(zRoundResultsPreview)
 });
 
 export const zJudgingEntry = z.object({
@@ -511,7 +584,8 @@ export const zJudgingWorkspace = z.object({
     sites: z.array(zJudgingSite),
     rounds: z.array(zJudgingRound),
     historicalSites: z.array(zJudgingSite),
-    disqualificationAllowed: z.boolean()
+    disqualificationAllowed: z.boolean(),
+    panels: z.array(zJudgingPanel)
 });
 
 export const zEntryStyleOption = z.object({
@@ -567,7 +641,8 @@ export const zAdminUser = z.object({
     id: z.uuid(),
     displayName: z.string(),
     profile: zProfileFields,
-    roles: z.array(zRole)
+    roles: z.array(zRole),
+    judgeQualifications: z.array(zJudgeQualification)
 });
 
 export const zRegistrationWritable = z.object({
@@ -719,6 +794,18 @@ export const zUpdateJudgingSitePath = z.object({
  * OK
  */
 export const zUpdateJudgingSiteResponse = zJudgingSite;
+
+export const zUpdateJudgingPanelBody = zJudgingPanelAssignment;
+
+export const zUpdateJudgingPanelPath = z.object({
+    competitionId: z.uuid(),
+    roundId: z.uuid()
+});
+
+/**
+ * No Content
+ */
+export const zUpdateJudgingPanelResponse = z.void();
 
 export const zReinstateEntryPath = z.object({
     competitionId: z.uuid(),
@@ -912,6 +999,17 @@ export const zCloseJudgingRoundPath = z.object({
  */
 export const zCloseJudgingRoundResponse = z.void();
 
+export const zCreateJudgingPanelBody = zJudgingPanelWrite;
+
+export const zCreateJudgingPanelPath = z.object({
+    competitionId: z.uuid()
+});
+
+/**
+ * Created
+ */
+export const zCreateJudgingPanelResponse = zJudgingPanel;
+
 export const zListBeerEntriesPath = z.object({
     competitionId: z.uuid()
 });
@@ -995,6 +1093,21 @@ export const zDownloadJudgeSheetsQuery = z.object({
  * Published judge sheets
  */
 export const zDownloadJudgeSheetsResponse = z.string();
+
+export const zDownloadClosedRoundJudgeSheetsPath = z.object({
+    competitionId: z.uuid(),
+    roundId: z.uuid(),
+    entryId: z.uuid()
+});
+
+export const zDownloadClosedRoundJudgeSheetsQuery = z.object({
+    lang: z.enum(['nb', 'en']).optional()
+});
+
+/**
+ * Own judge sheets from a closed round
+ */
+export const zDownloadClosedRoundJudgeSheetsResponse = z.string();
 
 export const zPreviewCompetitionResultsPath = z.object({
     competitionId: z.uuid()

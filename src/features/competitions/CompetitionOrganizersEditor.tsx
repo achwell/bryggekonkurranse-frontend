@@ -1,5 +1,6 @@
 import { t } from "@/i18n/messages"
 import { EditDialog, secondaryButton } from "@/shared/forms/EditDialog"
+import { CheckboxSelectionButtons } from "@/shared/forms/SelectionButtons"
 
 import { useCompetitionOrganizersQuery } from "./competitionsApi"
 
@@ -34,6 +35,7 @@ export const CompetitionOrganizersEditor = ({
         </div>
       )}
       {data?.candidates.length === 0 && <p>{t("noOrganizersAvailable")}</p>}
+      {!!data?.candidates.length && <CheckboxSelectionButtons name="organizerId" />}
       {data?.candidates.map((candidate) => (
         <label key={candidate.id} className="flex items-center gap-2">
           <input

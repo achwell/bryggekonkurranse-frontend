@@ -1,10 +1,11 @@
 import { zodResolver } from "@hookform/resolvers/zod"
-import { Controller, useForm } from "react-hook-form"
+import { Controller, useForm, useWatch } from "react-hook-form"
 import { z } from "zod"
 
 import { AuthRequestError, createUser, updateUser } from "@/api/client"
-import { zAdminUserUpdate, zRole } from "@/api/generated/zod.gen"
+import { zAdminUserUpdate, zJudgeQualification, zRole } from "@/api/generated/zod.gen"
 import { localizedValidationError, passwordSchema } from "@/features/auth/localCredentials"
+import { JudgeQualificationFields } from "@/features/judging/JudgeQualificationFields"
 import { ProfileInputs } from "@/features/profile/ProfileInputs"
 import { profileSchema, profileValues } from "@/features/profile/profileSchema"
 import { t } from "@/i18n/messages"
@@ -19,6 +20,7 @@ const credentials = z.object({ password: z.string() })
 const fields = {
   profile: profileSchema,
   roles: zAdminUserUpdate.shape.roles,
+  judgeQualifications: z.array(zJudgeQualification),
 }
 
 type UserEditorProps = {
@@ -44,16 +46,27 @@ export const UserEditor = ({ user, currentUserId, onSaved, onCancel, onAccessLos
       password: "",
       profile: profileValues(user?.profile),
       roles: roles.filter((role) => user?.roles.includes(role)),
+      judgeQualifications: user?.judgeQualifications?.length ? user.judgeQualifications : ["NOT_CERTIFIED" as const],
     },
   })
 
-  const submit = async ({ password, profile, roles }: z.infer<typeof schema>) => {
+  const formRoles = useWatch({ control, name: "roles" })
+
+  const submit = async ({ password, profile, roles, judgeQualifications }: z.infer<typeof schema>) => {
+    if (user && roles.includes("JUDGE") && judgeQualifications.length === 0) {
+      setError("judgeQualifications", { message: t("selectAtLeastOneJudgeQualification") })
+      return
+    }
     try {
       if (user) {
         const selectedRoles = ownAccount ? [...new Set([...roles, "ADMIN" as const])] : roles
         await updateUser({
           path: { id: user.id },
-          body: { profile, roles: selectedRoles },
+          body: {
+            profile,
+            roles: selectedRoles,
+            ...(selectedRoles.includes("JUDGE") ? { judgeQualifications } : {}),
+          },
           throwOnError: true,
         })
       } else {
@@ -124,6 +137,21 @@ export const UserEditor = ({ user, currentUserId, onSaved, onCancel, onAccessLos
               )}
             />
           </fieldset>
+        )}
+        {user && formRoles.includes("JUDGE") && (
+          <Controller
+            name="judgeQualifications"
+            control={control}
+            render={({ field }) => (
+              <JudgeQualificationFields
+                name={field.name}
+                selected={field.value}
+                onBlur={field.onBlur}
+                onChange={field.onChange}
+                error={errors.judgeQualifications?.message}
+              />
+            )}
+          />
         )}
         {!user && (
           <FormInput

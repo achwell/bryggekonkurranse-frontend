@@ -13,6 +13,7 @@ import type { CompetitionDetails, CompetitionStyleVersion } from "@/types"
 import { useJudgingWorkspaceQuery } from "./judgingApi"
 import { JudgingStyle, sampleCode, siteLabel } from "./JudgingDetails"
 import { JudgingRounds } from "./JudgingRounds"
+import { judgeDisplayName } from "./judgingWorkspace"
 import { OrganizerJudgingEditor, type OrganizerEditorState } from "./OrganizerJudgingEditor"
 
 export const OrganizerJudging = ({
@@ -85,7 +86,7 @@ export const OrganizerJudging = ({
               <p className="text-sm">
                 {workspace.judges
                   .filter((judge) => selectedSite.judgeIds.includes(judge.id))
-                  .map((judge) => judge.name)
+                  .map(judgeDisplayName)
                   .join(", ") || t("noJudgesAssignedToThisJudgingSite")}
               </p>
               <button
@@ -141,6 +142,33 @@ export const OrganizerJudging = ({
               </ul>
             )}
           </details>
+          <section className="grid gap-2 rounded-xl border border-harbor-200 bg-white p-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h4 className="font-semibold">{t("judgingPanels")}</h4>
+              <button className={secondaryButton} type="button" onClick={() => setEditor({ kind: "createPanel" })}>
+                {t("createJudgingPanel")}
+              </button>
+            </div>
+            {workspace.panels.length ? (
+              <ul className="grid gap-2">
+                {workspace.panels.map((panel) => (
+                  <li key={panel.id}>
+                    <p className="font-semibold">{panel.name}</p>
+                    <p className="text-sm">
+                      {panel.judgeIds
+                        .map((id) => {
+                          const judge = workspace.judges.find((item) => item.id === id)
+                          return judge ? judgeDisplayName(judge) : t("unavailablePanelJudge")
+                        })
+                        .join(", ")}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>{t("noJudgingPanels")}</p>
+            )}
+          </section>
           <JudgingRounds workspace={workspace} setEditor={setEditor} />
         </>
       )}

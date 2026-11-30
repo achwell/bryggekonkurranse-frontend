@@ -6,7 +6,7 @@ import { stageLabels } from "@/shared/judgingStage"
 import type { JudgingEntry, JudgingWorkspace, OrganizerAssignment } from "@/types"
 
 import { JudgingStyle, ReviewSummary, sampleCode } from "./JudgingDetails"
-import { availableJudges, findRoundSite } from "./judgingWorkspace"
+import { findRoundSite, judgeDisplayName } from "./judgingWorkspace"
 import type { OrganizerEditorState } from "./OrganizerJudgingEditor"
 
 export const JudgingRounds = ({
@@ -22,7 +22,7 @@ export const JudgingRounds = ({
         {list.map((assignment) => (
           <li key={assignment.id} className="flex flex-wrap items-start justify-between gap-3 py-2">
             <div className="min-w-0">
-              <p className="font-semibold">{assignment.judge.name}</p>
+              <p className="font-semibold">{judgeDisplayName(assignment.judge)}</p>
               {assignment.ineligible ? (
                 <p className="error">{t("ineligibleThisReviewDoesNotCountTowardTheResults")}</p>
               ) : (
@@ -61,6 +61,12 @@ export const JudgingRounds = ({
       {workspace.rounds.map((round) => {
         const site = findRoundSite(workspace, round.siteId)
         const participants = workspace.entries.filter((entry) => round.entryIds.includes(entry.id))
+        const panel = round.panelJudgeIds ?? []
+        const panelName = workspace.panels.find((item) => item.id === round.panelId)?.name
+        const panelNames = panel.flatMap((id) => {
+          const judge = workspace.judges.find((item) => item.id === id)
+          return judge ? [judgeDisplayName(judge)] : []
+        })
         return (
           <details
             key={round.id}
@@ -72,9 +78,21 @@ export const JudgingRounds = ({
             </summary>
             <div className="mt-3 grid gap-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <p>{site?.name}</p>
+                <div>
+                  <p>{site?.name}</p>
+                  {(panelName || panelNames.length > 0) && (
+                    <p>{[panelName ?? t("judgingPanel"), panelNames.join(", ")].filter(Boolean).join(" · ")}</p>
+                  )}
+                </div>
                 {!round.closed && (
                   <div className="flex flex-wrap gap-2">
+                    <button
+                      className={secondaryButton}
+                      type="button"
+                      onClick={() => setEditor({ kind: "panel", round })}
+                    >
+                      {t(panel.length ? "changeJudgingPanel" : "assignJudgingPanel")}
+                    </button>
                     <button
                       className={secondaryButton}
                       type="button"
@@ -103,42 +121,25 @@ export const JudgingRounds = ({
                 )
                 return (
                   <div key={entry.id} className="grid gap-2 border-t border-harbor-100 pt-2">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
-                        <p className="font-semibold">
-                          {t("entrySample", { entry: entry.name, code: sampleCode(entry.id) })}
+                    <div>
+                      <p className="font-semibold">
+                        {t("entrySample", { entry: entry.name, code: sampleCode(entry.id) })}
+                      </p>
+                      <JudgingStyle style={entry.style} />
+                      {entry.disqualificationComment && (
+                        <DisqualificationNotice comment={entry.disqualificationComment} />
+                      )}
+                      {completed.length > 0 && (
+                        <p className="text-sm">
+                          {t("roundAverageValue", {
+                            average: new Intl.NumberFormat(getLocale(), {
+                              maximumFractionDigits: 2,
+                            }).format(completed.reduce((a, b) => a + b, 0) / completed.length),
+                          })}
                         </p>
-                        <JudgingStyle style={entry.style} />
-                        {entry.disqualificationComment && (
-                          <DisqualificationNotice comment={entry.disqualificationComment} />
-                        )}
-                        {completed.length > 0 && (
-                          <p className="text-sm">
-                            {t("roundAverageValue", {
-                              average: new Intl.NumberFormat(getLocale(), {
-                                maximumFractionDigits: 2,
-                              }).format(completed.reduce((a, b) => a + b, 0) / completed.length),
-                            })}
-                          </p>
-                        )}
-                      </div>
-                      {!round.closed && availableJudges(workspace, entry, round).length > 0 && (
-                        <button
-                          className={secondaryButton}
-                          type="button"
-                          onClick={() => setEditor({ kind: "assign", entry, round })}
-                        >
-                          {t("assignJudge")}
-                        </button>
                       )}
                     </div>
-                    {!round.closed &&
-                      reviews.length === 0 &&
-                      !!site?.judgeIds.length &&
-                      availableJudges(workspace, entry, round).length === 0 && (
-                        <p className="text-sm">{t("noEligibleJudgesAreAvailableAtThisJudgingSite")}</p>
-                      )}
-                    {assignments(entry, reviews, !round.closed)}
+                    {assignments(entry, reviews, !round.closed && round.panelJudgeIds == null)}
                   </div>
                 )
               })}

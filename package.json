@@ -5,20 +5,20 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "npm run generate:messages && tsc --noEmit && vite build",
     "preview": "vite preview",
     "generate:api": "openapi-ts",
-    "generate:messages": "node scripts/generate-messages.mjs && oxfmt src/i18n/en.ts src/i18n/nb.ts src/i18n/manifest.ts",
+    "generate:messages": "node scripts/generate-messages.mjs && oxfmt src/i18n/manifest.ts",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
-    "test:i18n": "node --test tests/i18n.test.mjs tests/date-input.test.mjs",
+    "test:i18n": "node --test tests/i18n.test.mjs tests/date-input.test.mjs tests/registration.test.mjs",
     "test:catalog": "node --test tests/catalog.test.mjs",
     "test:judging": "node --test tests/organizer-judging.test.mjs",
     "lint": "oxlint ."
   },
   "dependencies": {
-    "@hookform/resolvers": "^7.0.9",
-    "@reduxjs/toolkit": "^2.15.0",
+    "@hookform/resolvers": "^7.0.10",
+    "@reduxjs/toolkit": "^2.16.0",
     "@tanstack/react-table": "^9.3.1",
     "clsx": "^2.1.1",
     "react": "^19.3.1",
@@ -30,9 +30,9 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@babel/core": "^8.1.3",
+    "@babel/core": "^8.1.4",
     "@hey-api/openapi-ts": "0.99.0",
-    "@rolldown/plugin-babel": "^0.3.1",
+    "@rolldown/plugin-babel": "^0.3.2",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.13",
@@ -48,7 +48,7 @@
     "sass": "^1.108.2",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
-    "vite": "^8.3.8"
+    "vite": "^8.4.0"
   },
   "overrides": {
     "@hey-api/json-schema-ref-parser": {
