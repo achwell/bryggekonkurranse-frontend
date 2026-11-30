@@ -29,6 +29,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: ${{ vars.BRYGGETEST_BACKEND_REPOSITORY }}
+          ssh-key: ${{ secrets.BRYGGETEST_REPOSITORY_SSH_KEY }}
           token: ${{ secrets.BRYGGETEST_REPOSITORY_TOKEN || github.token }}
           path: backend
           persist-credentials: false
