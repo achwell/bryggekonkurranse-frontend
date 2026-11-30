@@ -7,6 +7,7 @@ import { AuthRequestError, login } from "@/api/client"
 import { paths } from "@/app/paths"
 import { localizedValidationError } from "@/features/auth/localCredentials"
 import { t } from "@/i18n/messages"
+import { primaryButton } from "@/shared/buttonStyles"
 import { FormInput } from "@/shared/forms/FormInput"
 
 const signInSchema = z.object({
@@ -76,7 +77,7 @@ export const SignIn = ({ checkingSession, refreshSession }: SignInProps) => {
           </p>
         )}
         {message && <output className="notice">{message}</output>}
-        <button className="primary" disabled={busy}>
+        <button className={`${primaryButton} w-full`} disabled={busy}>
           {t("signIn")}
         </button>
       </form>

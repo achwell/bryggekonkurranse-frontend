@@ -2,8 +2,8 @@ import { Fragment, type ReactNode, useId } from "react"
 
 import { getLocale } from "@/i18n/language"
 import { t } from "@/i18n/messages"
+import { secondaryButton } from "@/shared/buttonStyles"
 import { formatStyleCode } from "@/shared/formatStyleCode"
-import { secondaryButton } from "@/shared/forms/EditDialog"
 import { stageLabels } from "@/shared/judgingStage"
 import type { RankedBeerResult } from "@/types"
 
@@ -40,9 +40,9 @@ export const ResultTable = ({
   }
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-harbor-200 bg-white">
+    <div className="min-w-0 rounded-lg border border-line-subtle bg-white">
       {reviewEntryIds.length > 0 && (
-        <div className="flex flex-wrap gap-2 border-b border-harbor-200 p-3">
+        <div className="flex flex-wrap gap-2 border-b border-line-subtle p-3">
           <button
             type="button"
             className={secondaryButton}
@@ -61,87 +61,89 @@ export const ResultTable = ({
           </button>
         </div>
       )}
-      <table className="w-full text-left text-sm">
-        <caption className="sr-only">{caption}</caption>
-        <thead className="bg-harbor-50">
-          <tr>
-            <th scope="col" className="p-3 text-right">
-              {t("place")}
-            </th>
-            <th scope="col" className="p-3">
-              {t("entry")}
-            </th>
-            <th scope="col" className="p-3">
-              {t("breweryName")}
-            </th>
-            <th scope="col" className="p-3">
-              {t("styleLabel")}
-            </th>
-            <th scope="col" className="p-3 text-right">
-              {t("averageScore")}
-            </th>
-            <th scope="col" className="p-3 text-right">
-              {t("reviews")}
-            </th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-harbor-100">
-          {results.map(({ entryId, rank, name, style, averageScore, reviewCount, judgingStage, breweryName }) => {
-            const reviews = reviewsByEntry?.get(entryId)
-            const expanded = expandedEntries?.has(entryId) ?? false
-            const reviewRowId = `${tableId}-reviews-${entryId}`
-            return (
-              <Fragment key={entryId}>
-                <tr className={ownEntries.has(entryId) ? "bg-harbor-50" : undefined}>
-                  <td className="p-3 text-right font-semibold tabular-nums">{rank}</td>
-                  <th scope="row" className="min-w-28 p-3 font-semibold">
-                    {name}
-                    {ownEntries.has(entryId) && (
-                      <span className="block text-xs font-medium text-harbor-700">{t("ownEntry")}</span>
-                    )}
-                  </th>
-                  <td className="min-w-28 p-3">{breweryName ?? t("breweryUnavailable")}</td>
-                  <td className="min-w-28 p-3">
-                    {formatStyleCode(style.categoryNumber, style.code)} · {style.name}
-                    <span className="block text-harbor-700">
-                      {style.guidelineName} {style.versionLabel}
-                    </span>
-                  </td>
-                  <td className="p-3 text-right font-semibold tabular-nums">
-                    {formatAverage(averageScore)}
-                    {showStage && judgingStage && (
-                      <span className="block text-xs font-normal">{stageLabels[judgingStage]}</span>
-                    )}
-                  </td>
-                  <td className="p-3 text-right tabular-nums">
-                    {reviews ? (
-                      <button
-                        type="button"
-                        className="inline-flex cursor-pointer items-center gap-1 font-semibold underline"
-                        aria-label={`${reviewCount} · ${t("entryReviews", { name })}`}
-                        aria-expanded={expanded}
-                        aria-controls={expanded ? reviewRowId : undefined}
-                        onClick={() => toggleReviews(entryId)}
-                      >
-                        {reviewCount} <span aria-hidden="true">{expanded ? "▴" : "▾"}</span>
-                      </button>
-                    ) : (
-                      reviewCount
-                    )}
-                  </td>
-                </tr>
-                {reviews && expanded && (
-                  <tr id={reviewRowId}>
-                    <td colSpan={6} className="px-3 py-2">
-                      {reviews}
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <caption className="sr-only">{caption}</caption>
+          <thead className="bg-surface-subtle">
+            <tr>
+              <th scope="col" className="p-3 text-right">
+                {t("place")}
+              </th>
+              <th scope="col" className="p-3">
+                {t("entry")}
+              </th>
+              <th scope="col" className="p-3">
+                {t("breweryName")}
+              </th>
+              <th scope="col" className="p-3">
+                {t("styleLabel")}
+              </th>
+              <th scope="col" className="p-3 text-right">
+                {t("averageScore")}
+              </th>
+              <th scope="col" className="p-3 text-right">
+                {t("reviews")}
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-surface-highlight">
+            {results.map(({ entryId, rank, name, style, averageScore, reviewCount, judgingStage, breweryName }) => {
+              const reviews = reviewsByEntry?.get(entryId)
+              const expanded = expandedEntries?.has(entryId) ?? false
+              const reviewRowId = `${tableId}-reviews-${entryId}`
+              return (
+                <Fragment key={entryId}>
+                  <tr className={ownEntries.has(entryId) ? "bg-surface-subtle" : undefined}>
+                    <td className="p-3 text-right font-semibold tabular-nums">{rank}</td>
+                    <th scope="row" className="min-w-28 p-3 font-semibold">
+                      {name}
+                      {ownEntries.has(entryId) && (
+                        <span className="block text-xs font-medium text-accent">{t("ownEntry")}</span>
+                      )}
+                    </th>
+                    <td className="min-w-28 p-3">{breweryName ?? t("breweryUnavailable")}</td>
+                    <td className="min-w-28 p-3">
+                      {formatStyleCode(style.categoryNumber, style.code)} · {style.name}
+                      <span className="block text-accent">
+                        {style.guidelineName} {style.versionLabel}
+                      </span>
+                    </td>
+                    <td className="p-3 text-right font-semibold tabular-nums">
+                      {formatAverage(averageScore)}
+                      {showStage && judgingStage && (
+                        <span className="block text-xs font-normal">{stageLabels[judgingStage]}</span>
+                      )}
+                    </td>
+                    <td className="p-3 text-right tabular-nums">
+                      {reviews ? (
+                        <button
+                          type="button"
+                          className="inline-flex cursor-pointer items-center gap-1 font-semibold underline"
+                          aria-label={`${reviewCount} · ${t("entryReviews", { name })}`}
+                          aria-expanded={expanded}
+                          aria-controls={expanded ? reviewRowId : undefined}
+                          onClick={() => toggleReviews(entryId)}
+                        >
+                          {reviewCount} <span aria-hidden="true">{expanded ? "▴" : "▾"}</span>
+                        </button>
+                      ) : (
+                        reviewCount
+                      )}
                     </td>
                   </tr>
-                )}
-              </Fragment>
-            )
-          })}
-        </tbody>
-      </table>
+                  {reviews && expanded && (
+                    <tr id={reviewRowId}>
+                      <td colSpan={6} className="px-3 py-2">
+                        {reviews}
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }

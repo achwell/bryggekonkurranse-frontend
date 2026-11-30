@@ -2,12 +2,14 @@ import { useState } from "react"
 import { useDispatch } from "react-redux"
 
 import { AuthRequestError, createBeerEntry, deleteBeerEntry, updateBeerEntry } from "@/api/client"
+import { refreshSessionOnError } from "@/features/auth/sessionErrors"
 import { invalidateJudgingWorkspace } from "@/features/judging/judgingApi"
 import { t } from "@/i18n/messages"
+import { dangerButton, primaryButton, secondaryButton } from "@/shared/buttonStyles"
 import { DisqualificationNotice } from "@/shared/DisqualificationNotice"
 import { osloDateInputValue } from "@/shared/formatDate"
 import { formatStyleCode } from "@/shared/formatStyleCode"
-import { EditDialog, InputError, secondaryButton } from "@/shared/forms/EditDialog"
+import { EditDialog, InputError } from "@/shared/forms/EditDialog"
 import { LoadError } from "@/shared/LoadError"
 import type { BeerEntryDetails, CompetitionDetails } from "@/types"
 
@@ -37,8 +39,8 @@ export const BeerEntries = ({
     try {
       await action()
     } catch (failure) {
+      await refreshSessionOnError(failure, refreshSession)
       if (failure instanceof AuthRequestError) {
-        if (failure.status === 401 || failure.status === 403) await refreshSession().catch(() => {})
         if (failure.status === 404) void query.refetch()
         if (failure.status === 422) {
           throw new InputError(t("thisStyleIsNoLongerAvailableReopenTheForm"))
@@ -52,11 +54,11 @@ export const BeerEntries = ({
   }
 
   return (
-    <section className="grid gap-3 border-t border-harbor-200 pt-4" aria-label={t("myEntries")}>
+    <section className="grid gap-3 border-t border-line-subtle pt-4" aria-label={t("myEntries")}>
       <div className="flex flex-wrap items-center gap-3">
         <h3 className="font-serif text-xl">{t("myEntries")}</h3>
         {!registrationClosed && competition.styleVersions.length > 0 && (
-          <button type="button" className="primary w-auto!" onClick={() => setEditor({ kind: "create" })}>
+          <button type="button" className={primaryButton} onClick={() => setEditor({ kind: "create" })}>
             {t("enterAnItem")}
           </button>
         )}
@@ -68,12 +70,12 @@ export const BeerEntries = ({
       {competition.styleVersions.length === 0 && <p>{t("noStyleGuidelinesHaveBeenSelectedForThisCompetition")}</p>}
       {query.data?.length === 0 && <p>{t("youHaveNoEntriesInThisCompetition")}</p>}
       {!!query.data?.length && (
-        <ul className="divide-y divide-harbor-200 rounded-xl border border-harbor-200 bg-white">
+        <ul className="divide-y divide-line-subtle rounded-xl border border-line-subtle bg-white">
           {query.data.map((entry) => (
             <li className="flex flex-wrap items-start justify-between gap-3 p-3" key={entry.id}>
               <div className="max-w-full break-words">
                 <h4 className="font-semibold">{entry.name}</h4>
-                <p className="text-sm text-harbor-800">
+                <p className="text-sm text-accent-strong">
                   {formatStyleCode(entry.style.categoryNumber, entry.style.code)} · {entry.style.name} ·{" "}
                   {entry.style.guidelineName} {entry.style.versionLabel}
                 </p>
@@ -87,11 +89,7 @@ export const BeerEntries = ({
                   <button type="button" className={secondaryButton} onClick={() => setEditor({ kind: "edit", entry })}>
                     {t("editEntry")}
                   </button>
-                  <button
-                    type="button"
-                    className="error px-2 underline"
-                    onClick={() => setEditor({ kind: "delete", entry })}
-                  >
+                  <button type="button" className={dangerButton} onClick={() => setEditor({ kind: "delete", entry })}>
                     {t("deleteEntry")}
                   </button>
                 </div>

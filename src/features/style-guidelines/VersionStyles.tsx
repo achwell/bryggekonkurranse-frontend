@@ -1,9 +1,10 @@
 import { useState } from "react"
 import { useDispatch } from "react-redux"
 
-import { AuthRequestError } from "@/api/client"
+import { refreshSessionOnError } from "@/features/auth/sessionErrors"
 import { t } from "@/i18n/messages"
-import { EditDialog, InputError, nameValue, secondaryButton, textValue } from "@/shared/forms/EditDialog"
+import { dangerButton, secondaryButton } from "@/shared/buttonStyles"
+import { EditDialog, InputError, nameValue, textValue } from "@/shared/forms/EditDialog"
 import { FieldLabel } from "@/shared/forms/FieldLabel"
 import type { StyleCategoryData, StyleRow, VersionSnapshot } from "@/types"
 
@@ -65,9 +66,7 @@ export const VersionStyles = ({
     try {
       await saveVersion(guidelineId, base, { label: base.version.label, categories })
     } catch (failure) {
-      if (failure instanceof AuthRequestError && (failure.status === 401 || failure.status === 403)) {
-        await refreshSession().catch(() => {})
-      }
+      await refreshSessionOnError(failure, refreshSession)
       if (needsVersionRefresh(failure)) dispatch(versionInvalidation(base.version.id))
       throw failure
     }
@@ -235,11 +234,7 @@ export const VersionStyles = ({
           <button type="button" className={secondaryButton} onClick={() => open({ kind: "category", category })}>
             {t("editCategory")}
           </button>
-          <button
-            type="button"
-            className="error px-2 underline"
-            onClick={() => open({ kind: "deleteCategory", category })}
-          >
+          <button type="button" className={dangerButton} onClick={() => open({ kind: "deleteCategory", category })}>
             {t("deleteCategory")}
           </button>
         </div>

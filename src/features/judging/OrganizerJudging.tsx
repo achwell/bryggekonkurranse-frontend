@@ -3,10 +3,12 @@ import { useState } from "react"
 import { useDispatch } from "react-redux"
 
 import { AuthRequestError } from "@/api/client"
+import { refreshSessionOnError } from "@/features/auth/sessionErrors"
 import { invalidateRanking } from "@/features/results/resultsApi"
 import { t } from "@/i18n/messages"
+import { secondaryButton } from "@/shared/buttonStyles"
 import { DisqualificationNotice } from "@/shared/DisqualificationNotice"
-import { inputBox, InputError, secondaryButton } from "@/shared/forms/EditDialog"
+import { inputBox, InputError } from "@/shared/forms/EditDialog"
 import { LoadError } from "@/shared/LoadError"
 import type { CompetitionDetails, CompetitionStyleVersion } from "@/types"
 
@@ -40,8 +42,8 @@ export const OrganizerJudging = ({
     try {
       await action()
     } catch (failure) {
+      await refreshSessionOnError(failure, refreshSession)
       if (failure instanceof AuthRequestError) {
-        if (failure.status === 401 || failure.status === 403) await refreshSession().catch(() => {})
         if ([404, 409, 422].includes(failure.status)) void query.refetch()
         if (failure.status === 422) throw new InputError(t("checkThatJudgesAndEntriesAreAvailableForThis"))
       }
@@ -53,7 +55,7 @@ export const OrganizerJudging = ({
   }
 
   return (
-    <section className="grid gap-4 border-t border-harbor-200 pt-4" aria-label={t("judgingPlan")}>
+    <section className="grid gap-4 border-t border-line-subtle pt-4" aria-label={t("judgingPlan")}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="font-serif text-xl">{t("judgingPlan")}</h3>
         {workspace && (
@@ -74,7 +76,7 @@ export const OrganizerJudging = ({
       {workspace && (
         <>
           {selectedSite ? (
-            <div className="grid gap-2 rounded-xl border border-harbor-200 bg-white p-3">
+            <div className="grid gap-2 rounded-xl border border-line-subtle bg-white p-3">
               <label>
                 {t("judgingSite")}{" "}
                 <select
@@ -106,7 +108,7 @@ export const OrganizerJudging = ({
           ) : (
             <p>{t("judgingSitesAppearWhenACategoryHasEntries")}</p>
           )}
-          <details className="rounded-xl border border-harbor-200 bg-white p-3">
+          <details className="rounded-xl border border-line-subtle bg-white p-3">
             <summary className="cursor-pointer font-semibold">{t("allCompetitionEntries")}</summary>
             {workspace.entries.length === 0 ? (
               <p className="mt-3">{t("noCompetitionEntries")}</p>
@@ -124,7 +126,7 @@ export const OrganizerJudging = ({
                       )}
                     </div>
                     {workspace.disqualificationAllowed && (
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
                           className={secondaryButton}
@@ -148,7 +150,7 @@ export const OrganizerJudging = ({
               </ul>
             )}
           </details>
-          <section className="grid gap-2 rounded-xl border border-harbor-200 bg-white p-3">
+          <section className="grid gap-2 rounded-xl border border-line-subtle bg-white p-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h4 className="font-semibold">{t("judgingPanels")}</h4>
               <button className={secondaryButton} type="button" onClick={() => setEditor({ kind: "createPanel" })}>

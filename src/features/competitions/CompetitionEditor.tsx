@@ -31,7 +31,7 @@ const CategoryFields = ({
   if (!categories || query.isFetching) return <output>{t("loadingCompetitionCategories")}</output>
 
   return (
-    <fieldset className="grid gap-2 rounded-lg border border-harbor-200 p-3">
+    <fieldset className="grid gap-2 rounded-lg border border-line-subtle p-3">
       <legend className="px-1 font-semibold">{t("competitionMainCategories")}</legend>
       <input type="hidden" name={`count-${name}`} value={categories.length} />
       {categories.length > 0 && <CheckboxSelectionButtons name={name} />}
@@ -173,7 +173,7 @@ export const CompetitionEditor = ({ competition, onSave, onClose }: CompetitionE
         <FieldLabel required>{t("competitionName")}</FieldLabel>{" "}
         <input name="name" maxLength={160} required defaultValue={competition?.name} />
       </label>
-      <fieldset className="grid gap-3 rounded-xl border border-harbor-200 p-3">
+      <fieldset className="grid gap-3 rounded-xl border border-line-subtle p-3">
         <legend className="px-1 font-semibold">{t("competitionStages")}</legend>
         <p className="hint">{t("stagesLockedAfterRoundCreated")}</p>
         <SelectionButtons selectAll={() => setSelectedStages(stages)} clearAll={() => setSelectedStages([])} />
@@ -242,7 +242,7 @@ export const CompetitionEditor = ({ competition, onSave, onClose }: CompetitionE
           defaultValue={competition?.description ?? ""}
         />
       </label>
-      <fieldset className="grid gap-3 rounded-xl border border-harbor-200 p-3">
+      <fieldset className="grid gap-3 rounded-xl border border-line-subtle p-3">
         <legend className="px-1 font-semibold">{t("styleGuidelines")}</legend>
         {options.isFetching && <output>{t("loadingCollectionsAndVersions")}</output>}
         {options.isError && <LoadError retry={options.refetch}>{t("couldNotLoadTheStyleGuidelines")}</LoadError>}

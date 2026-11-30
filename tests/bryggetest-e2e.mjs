@@ -89,22 +89,131 @@ try {
     return result.result.value
   }
 
-  await send("Page.navigate", { url: `${base}/innlogging` })
-  await waitFor("the login form", () => evaluate('!!document.querySelector("input[type=password]")'))
+  const signIn = async (email) => {
+    await send("Page.navigate", { url: `${base}/innlogging` })
+    await waitFor("the login form", () => evaluate('!!document.querySelector("input[type=password]")'))
+    await evaluate(`(() => {
+      const form = document.querySelector("input[type=password]").form
+      const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set
+      for (const [type, value] of [["email", ${JSON.stringify(email)}], ["password", "BryggeTest-2026!"]]) {
+        const input = form.querySelector("input[type=" + type + "]")
+        setValue.call(input, value)
+        input.dispatchEvent(new Event("input", { bubbles: true }))
+      }
+      form.requestSubmit()
+    })()`)
+    await waitFor(`${email} to sign in`, () =>
+      evaluate(`fetch("/api/v1/auth/me").then(async response =>
+      response.ok && (await response.json()).profile.email === ${JSON.stringify(email)}
+    )`),
+    )
+  }
+
+  const assertWithinViewport = async (selector) => {
+    const outside = await evaluate(`Array.from(document.querySelectorAll(${JSON.stringify(selector)}))
+      .filter(element => element.getClientRects().length)
+      .filter(element => {
+        const { left, right } = element.getBoundingClientRect()
+        return left < -1 || right > innerWidth + 1
+      })
+      .map(element => element.textContent.trim())`)
+    assert.deepEqual(outside, [], selector)
+    assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth"), "Page scrolls horizontally")
+  }
+
+  await send("Emulation.setDeviceMetricsOverride", { width: 320, height: 568, deviceScaleFactor: 2, mobile: true })
+  await signIn("arrangor01@bryggetest.example")
+  execFileSync("mariadb", [
+    "--no-defaults",
+    `--socket=${join(temp, "db.sock")}`,
+    "--user=root",
+    database,
+    "-e",
+    `INSERT INTO competitions (id, organizer_id, name)
+     SELECT UUID(), organizer_id, CONCAT('Bryggetest ', seq)
+     FROM competitions JOIN seq_1_to_10 WHERE id = '${competitionId}';
+     INSERT INTO competition_judging_stages (competition_id, stage, stage_position, advance_count)
+     SELECT competition.id, stage, stage_position, advance_count
+     FROM competitions competition CROSS JOIN competition_judging_stages source
+     WHERE competition.name LIKE 'Bryggetest %' AND source.competition_id = '${competitionId}'`,
+  ])
+  await send("Page.navigate", { url: base + "/konkurranser" })
+  const search = 'main input[type="search"]'
+  const findCompetition = 'main a[href="' + competitionPage + '"]'
+  const sortHeader = "main th[aria-sort]"
+  await waitFor("the competition list", () => evaluate(`!!document.querySelector(${JSON.stringify(search)})`))
   await evaluate(`(() => {
-    const form = document.querySelector("input[type=password]").form
-    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set
-    for (const [type, value] of [["email", "brygger01@bryggetest.example"], ["password", "BryggeTest-2026!"]]) {
-      const input = form.querySelector("input[type=" + type + "]")
-      setValue.call(input, value)
-      input.dispatchEvent(new Event("input", { bubbles: true }))
-    }
-    form.requestSubmit()
+    const field = document.querySelector(${JSON.stringify(search)})
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, "Bryggetest")
+    field.dispatchEvent(new Event("input", { bubbles: true }))
+    document.querySelector(${JSON.stringify(sortHeader + " button")}).click()
   })()`)
-  await waitFor("Brygger 01 to sign in", () =>
-    evaluate(`fetch("/api/v1/auth/me").then(async response =>
-    response.ok && (await response.json()).profile.email === "brygger01@bryggetest.example"
-  )`),
+  await waitFor("descending competition names", () =>
+    evaluate(`document.querySelector(${JSON.stringify(sortHeader)})?.ariaSort === "descending"`),
+  )
+  assert.equal(await evaluate(`!!document.querySelector(${JSON.stringify(findCompetition)})`), false)
+  await evaluate(
+    `Array.from(document.querySelectorAll("main button")).find(button => button.textContent === "Neste").click()`,
+  )
+  await waitFor("Bryggetest on the second page", () =>
+    evaluate(`!!document.querySelector(${JSON.stringify(findCompetition)})`),
+  )
+  await evaluate(`document.querySelector(${JSON.stringify(findCompetition)}).click()`)
+  const backLink = 'main a[href="/konkurranser"]'
+  await waitFor("the organiser's competition actions", () =>
+    evaluate(
+      `Array.from(document.querySelectorAll("main button")).some(button => button.textContent === "Slett konkurranse")`,
+    ),
+  )
+  const createButton =
+    'Array.from(document.querySelectorAll("main button")).find(button => button.textContent === "Opprett konkurranse")'
+  assert.equal(await evaluate(`!!(${createButton})`), false)
+  assert.equal(await evaluate(`document.querySelector(${JSON.stringify(search)}).getClientRects().length`), 0)
+  await assertWithinViewport('main section[aria-label="Bryggetest"] > div:first-child :is(button, a)')
+  assert.equal(
+    await evaluate(`document.querySelector(${JSON.stringify(backLink)}).textContent`),
+    "Tilbake til konkurranser",
+  )
+  await evaluate(`document.querySelector(${JSON.stringify(backLink)}).click()`)
+  await waitFor("the competition list with the create action", () => evaluate(`!!(${createButton})`))
+  assert.equal(await evaluate(`document.querySelector(${JSON.stringify(search)}).getClientRects().length`), 1)
+  assert.equal(await evaluate(`document.querySelector(${JSON.stringify(search)}).value`), "Bryggetest")
+  assert.equal(await evaluate(`document.querySelector(${JSON.stringify(sortHeader)}).ariaSort`), "descending")
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("main tbody a"), link => link.textContent)'), [
+    "Bryggetest",
+  ])
+  await assertWithinViewport('main input[type="search"], main > div > button[type="button"]')
+  await evaluate('document.querySelector("header summary").click()')
+  await assertWithinViewport("header nav, header summary, header fieldset button")
+  await evaluate('document.querySelector("header nav button").click()')
+  await waitFor("the organiser to sign out", () =>
+    evaluate(`!!document.querySelector('header nav a[href="/innlogging"]')`),
+  )
+  await signIn("brygger01@bryggetest.example")
+
+  await waitFor("the signed-in menu", () => evaluate(`!!document.querySelector('header nav a[href="/min-konto"]')`))
+  assert.ok(
+    await evaluate(`(() => {
+    const menu = document.querySelector("header details")
+    const language = document.querySelector('header button[aria-label="Norsk"]')
+    return !menu.open && language.getClientRects().length > 0
+  })()`),
+  )
+  const menuIcons = () =>
+    evaluate(`Array.from(document.querySelectorAll("header details summary > span"), icon =>
+      getComputedStyle(icon).display !== "none"
+    )`)
+  assert.deepEqual(await menuIcons(), [true, false])
+  await evaluate('document.querySelector("header details summary").click()')
+  assert.equal(await evaluate('document.querySelector("header details").open'), true)
+  assert.deepEqual(await menuIcons(), [false, true])
+  await evaluate('document.querySelector("main").click()')
+  assert.equal(await evaluate('document.querySelector("header details").open'), false)
+  assert.deepEqual(await menuIcons(), [true, false])
+  await evaluate('document.querySelector("header details summary").click()')
+  await evaluate(`document.querySelector('header nav a[href="/min-konto"]').click()`)
+  await waitFor("the account page with the menu closed", () =>
+    evaluate('location.pathname === "/min-konto" && !document.querySelector("header details").open'),
   )
 
   const entriesEndpoint = `/api/v1/competitions/${competitionId}/entries`
@@ -133,6 +242,11 @@ try {
 
     const result = await evaluate(`fetch(${JSON.stringify(endpoint)}).then(response => response.json())`)
     assert.ok(result.publishedAt)
+    assert.ok(!Object.hasOwn(result, "myResults"))
+    assert.ok(!Object.hasOwn(result, "categoryReviews"))
+    const rankedOwnEntries = result.results.map(({ entryId }) => entryId).filter((id) => ownEntries.has(id))
+    assert.deepEqual(new Set(result.ownEntryIds), new Set(rankedOwnEntries))
+    assert.equal(result.closedRounds?.length ?? 0, 0)
     assert.equal(result.publishedRounds.length, Object.keys(rounds).length)
     const rankings = result.publishedRounds.map(({ id, name, results }) => ({
       id,
@@ -152,6 +266,7 @@ try {
       buttons.find(button => button.textContent.trim() === "Vis alle flights").click()
       buttons.find(button => button.textContent.trim() === "Vis alle bedømminger").click()
     })()`)
+    await assertWithinViewport(`${resultsSelector} button:not(table button)`)
     const displayed = await evaluate(`Array.from(
       document.querySelectorAll(${JSON.stringify(`${resultsSelector} > details`)}), flight => ({
         open: flight.open,

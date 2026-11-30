@@ -1,7 +1,7 @@
 import { getLocale } from "@/i18n/language"
 import { t } from "@/i18n/messages"
+import { dangerButton, secondaryButton } from "@/shared/buttonStyles"
 import { DisqualificationNotice } from "@/shared/DisqualificationNotice"
-import { secondaryButton } from "@/shared/forms/EditDialog"
 import { stageLabels } from "@/shared/judgingStage"
 import type { JudgingEntry, JudgingWorkspace, OrganizerAssignment } from "@/types"
 
@@ -18,7 +18,7 @@ export const JudgingRounds = ({
 }) => {
   const assignments = (entry: JudgingEntry, list: OrganizerAssignment[], editable: boolean) =>
     list.length ? (
-      <ul className="divide-y divide-harbor-100 border-t border-harbor-100">
+      <ul className="divide-y divide-surface-highlight border-t border-surface-highlight">
         {list.map((assignment) => (
           <li key={assignment.id} className="flex flex-wrap items-start justify-between gap-3 py-2">
             <div className="min-w-0">
@@ -32,7 +32,7 @@ export const JudgingRounds = ({
             {editable && (
               <button
                 type="button"
-                className="error px-2 underline"
+                className={dangerButton}
                 onClick={() => setEditor({ kind: "remove", entry, assignment })}
               >
                 {t("removeAssignment")}
@@ -70,7 +70,7 @@ export const JudgingRounds = ({
         return (
           <details
             key={round.id}
-            className="rounded-xl border border-harbor-200 bg-white p-3"
+            className="rounded-xl border border-line-subtle bg-white p-3"
             open={round.closed ? undefined : true}
           >
             <summary className="cursor-pointer font-semibold">
@@ -104,7 +104,7 @@ export const JudgingRounds = ({
                       entry.assignments.some((item) => item.round?.id === round.id && item.review),
                     ) && (
                       <button
-                        className="error px-2 underline"
+                        className={dangerButton}
                         type="button"
                         onClick={() => setEditor({ kind: "deleteRound", round })}
                       >
@@ -120,7 +120,7 @@ export const JudgingRounds = ({
                   assignment.review && !assignment.ineligible ? [assignment.review.score] : [],
                 )
                 return (
-                  <div key={entry.id} className="grid gap-2 border-t border-harbor-100 pt-2">
+                  <div key={entry.id} className="grid gap-2 border-t border-surface-highlight pt-2">
                     <div>
                       <p className="font-semibold">
                         {t("entrySample", { entry: entry.name, code: sampleCode(entry.id) })}
@@ -148,7 +148,7 @@ export const JudgingRounds = ({
         )
       })}
       {workspace.entries.some((entry) => entry.assignments.some((assignment) => !assignment.round)) && (
-        <details className="rounded-xl border border-harbor-200 bg-white p-3">
+        <details className="rounded-xl border border-line-subtle bg-white p-3">
           <summary className="cursor-pointer font-semibold">{t("previousReviewsWithoutARound")}</summary>
           {workspace.entries.map((entry) => {
             const previous = entry.assignments.filter((assignment) => !assignment.round)

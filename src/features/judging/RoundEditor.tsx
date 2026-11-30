@@ -185,7 +185,7 @@ export const RoundEditor = ({ workspace, competition, versions, onSave, onClose 
           {tie && <p className="notice">{t("advancementTieNeedsDecision")}</p>}
           {index === 0 && chosenStage !== "PRELIMINARY" && <p>{t("firstFinalIncludesAllEntries")}</p>}
           <fieldset
-            className="grid gap-2 rounded-lg border border-harbor-200 p-3"
+            className="grid gap-2 rounded-lg border border-line-subtle p-3"
             key={`${chosenStage}-${selectedSite?.id}`}
           >
             <legend className="px-1 font-semibold">

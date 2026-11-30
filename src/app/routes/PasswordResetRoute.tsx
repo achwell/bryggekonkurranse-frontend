@@ -11,6 +11,7 @@ import { useRouteSession } from "@/app/Layout"
 import { paths } from "@/app/paths"
 import { localizedValidationError } from "@/features/auth/localCredentials"
 import { t } from "@/i18n/messages"
+import { primaryButton } from "@/shared/buttonStyles"
 import { FormInput } from "@/shared/forms/FormInput"
 
 const resetPassword = zPasswordResetConfirmation.extend({
@@ -143,7 +144,7 @@ export const Component = () => {
               {errors.root.message}
             </p>
           )}
-          <button className="primary" disabled={isSubmitting}>
+          <button className={`${primaryButton} w-full`} disabled={isSubmitting}>
             {confirming ? t("saveNewPassword") : t("sendPasswordResetLink")}
           </button>
         </form>

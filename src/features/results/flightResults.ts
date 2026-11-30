@@ -6,7 +6,7 @@ import type {
   RankedBeerResult,
 } from "@/types"
 
-type FlightResult = {
+export type FlightResult = {
   id: string
   name: string
   stage?: JudgingStage | null

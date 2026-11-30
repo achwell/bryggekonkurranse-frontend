@@ -50,7 +50,7 @@ const measurements = (form: FormData, isBeer: boolean, required: boolean) => {
 }
 
 const StyleEntryFields = ({ options, saved }: { options: EntryFieldOptions; saved?: EntryFieldValue[] }) => (
-  <fieldset className="grid gap-3 rounded-xl border border-harbor-200 p-3">
+  <fieldset className="grid gap-3 rounded-xl border border-line-subtle p-3">
     <legend className="px-1 font-semibold">{t("styleSpecificFields")}</legend>
     {options.fields.map((field) => {
       const previous = saved?.find(({ field: recorded }) => recorded.id === field.id)
@@ -153,7 +153,7 @@ export const BeerEntryEditor = ({ competitionId, entry, conflictMessage, onSave,
           defaultValue={entry?.description ?? ""}
         />
       </label>
-      <fieldset className="grid gap-3 rounded-xl border border-harbor-200 p-3">
+      <fieldset className="grid gap-3 rounded-xl border border-line-subtle p-3">
         <legend className="px-1 font-semibold">{t("styleLabel")}</legend>
         {options.isFetching && <output>{t("loadingStyles")}</output>}
         {options.isError && <LoadError retry={options.refetch}>{t("couldNotLoadTheStyles")}</LoadError>}
@@ -209,7 +209,7 @@ export const BeerEntryEditor = ({ competitionId, entry, conflictMessage, onSave,
       <fieldset
         disabled={!beverageType}
         className={clsx({
-          "grid items-start gap-3 rounded-xl border border-harbor-200 p-3 sm:grid-cols-2 lg:grid-cols-3": beverageType,
+          "grid items-start gap-3 rounded-xl border border-line-subtle p-3 sm:grid-cols-2 lg:grid-cols-3": beverageType,
           hidden: !beverageType,
         })}
       >

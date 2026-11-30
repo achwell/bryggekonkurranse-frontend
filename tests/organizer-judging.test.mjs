@@ -5,6 +5,7 @@ import { configureStore } from "@reduxjs/toolkit"
 import { JSDOM } from "jsdom"
 import { createElement } from "react"
 import { Provider } from "react-redux"
+import { MemoryRouter, useLocation } from "react-router"
 import { createServer } from "vite"
 
 import { readCatalog } from "../scripts/message-catalogs.mjs"
@@ -122,7 +123,7 @@ const fixture = () => ({
   disqualificationAllowed: true,
 })
 
-const renderWorkspace = (workspace, onWrite) => {
+const renderWorkspace = (workspace, onWrite, refreshSession = async () => {}) => {
   const writes = []
   let reads = 0
   globalThis.fetch = async (request) => {
@@ -153,7 +154,7 @@ const renderWorkspace = (workspace, onWrite) => {
         competitionId: "competition-1",
         versions: [],
         competition: { judgingStages: ["PRELIMINARY"] },
-        refreshSession: async () => {},
+        refreshSession,
       }),
     ),
   )
@@ -272,21 +273,39 @@ test("shows a disqualified entry in its round when organiser disqualification is
   assert.equal(view.queryByRole("button", { name: "Diskvalifiser bidrag" }), null)
 })
 
-test("keeps the panel dialog open and reloads the workspace on conflict", async () => {
-  const workspace = fixture()
-  workspace.panels.push({ id: "panel-1", name: "Panel Nord", judgeIds: ["judge-1", "judge-4"] })
-  const { view, writes, reads } = renderWorkspace(workspace, ({ json }) => json({}, 409))
-  const user = userEvent.setup()
-  await user.click(await view.findByRole("button", { name: "Tildel dommerpanel" }))
-  const dialog = view.getByRole("dialog", { name: "Tildel dommerpanel" })
-  await user.selectOptions(within(dialog).getByRole("combobox"), "panel-1")
-  await user.click(within(dialog).getByRole("button", { name: "Lagre" }))
-  await within(dialog).findByRole("alert")
-  await waitFor(() => assert.ok(reads() >= 2))
-  assert.equal(writes.length, 1)
-  assert.ok(view.getByRole("dialog", { name: "Tildel dommerpanel" }))
-  assert.equal(view.queryByText("Dommerpanelet er lagret."), null)
-})
+for (const [status, message, shouldRefreshSession] of [
+  [401, "Du har ikke lenger tilgang til å gjøre denne endringen.", true],
+  [403, "Du har ikke lenger tilgang til å gjøre denne endringen.", true],
+  [404, "Innholdet finnes ikke lenger. Lukk skjemaet og last inn siden på nytt.", false],
+  [409, /^Flighten kan være lukket, en valgt dommer kan være inhabil/, false],
+]) {
+  test(`handles HTTP ${status} when assigning a judging panel`, async (context) => {
+    const workspace = fixture()
+    workspace.panels.push({ id: "panel-1", name: "Panel Nord", judgeIds: ["judge-1", "judge-4"] })
+    const refreshSession = context.mock.fn(async () => {
+      if (status === 403) throw new Error("Could not refresh session")
+    })
+    const { view, writes, reads } = renderWorkspace(workspace, ({ json }) => json({}, status), refreshSession)
+    const user = userEvent.setup()
+    await user.click(await view.findByRole("button", { name: "Tildel dommerpanel" }))
+    const dialog = view.getByRole("dialog", { name: "Tildel dommerpanel" })
+    await user.selectOptions(within(dialog).getByRole("combobox"), "panel-1")
+    const readsBeforeSave = reads()
+    await user.click(within(dialog).getByRole("button", { name: "Lagre" }))
+    const alert = await within(dialog).findByRole("alert")
+    if (typeof message === "string") assert.equal(alert.textContent, message)
+    else assert.match(alert.textContent, message)
+    if (shouldRefreshSession) {
+      assert.equal(reads(), readsBeforeSave)
+    } else {
+      await waitFor(() => assert.equal(reads(), readsBeforeSave + 1))
+    }
+    assert.equal(refreshSession.mock.callCount(), shouldRefreshSession ? 1 : 0)
+    assert.equal(writes.length, 1)
+    assert.ok(view.getByRole("dialog", { name: "Tildel dommerpanel" }))
+    assert.equal(view.queryByText("Dommerpanelet er lagret."), null)
+  })
+}
 
 test("sends the selected language on generated API requests", async () => {
   const { csrf } = await server.ssrLoadModule("/src/api/generated/index.ts")
@@ -349,8 +368,7 @@ test("published reviews expand below their entry and PDF links use the selected 
     results: entries,
     unscoredEntries: 0,
     hasJudgeSheets: true,
-    myResults,
-    categoryReviews,
+    ownEntryIds: [entry.entryId],
     publishedRounds: [{ id: "final-1", name: "Final", results: entries, myResults, categoryReviews }],
   }
   globalThis.fetch = async (request) => {
@@ -431,6 +449,74 @@ test("published reviews expand below their entry and PDF links use the selected 
   }
 })
 
+test("style links work with either URL key and new selections use a fixed key", async () => {
+  const { StyleGuidelines } = await server.ssrLoadModule("/src/features/style-guidelines/StyleGuidelines.tsx")
+  const version = { id: "version-1", label: "2025" }
+  const guideline = { id: "guideline-1", name: "Testsamling", beverageType: "BEER", versions: [version] }
+  const catalog = {
+    ...version,
+    categories: [
+      {
+        number: 1,
+        name: "Lager",
+        styles: [
+          { code: "A", name: "Stil A" },
+          { code: "B", name: "Stil B" },
+        ],
+      },
+    ],
+  }
+  globalThis.fetch = async (request) => {
+    const path = new URL(request.url).pathname
+    const body = path.endsWith("/versions/version-1")
+      ? catalog
+      : path.endsWith("/guideline-1")
+        ? guideline
+        : [guideline]
+    return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } })
+  }
+  const CurrentSearch = () => createElement("span", { "data-testid": "search" }, useLocation().search)
+  try {
+    for (const [language, link] of [
+      ["nb", "style=1-A"],
+      ["en", "stil=1-A"],
+      ["en", "stil=1-A&style=1-B"],
+    ]) {
+      setLanguage(language)
+      const store = configureStore({
+        reducer: { [authApi.reducerPath]: authApi.reducer },
+        middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(authApi.middleware),
+      })
+      const view = render(
+        createElement(
+          Provider,
+          { store },
+          createElement(
+            MemoryRouter,
+            { initialEntries: [`/typedefinisjoner?samling=guideline-1&versjon=version-1&${link}`] },
+            createElement(StyleGuidelines, { isAdmin: false, refreshSession: async () => {} }),
+            createElement(CurrentSearch),
+          ),
+        ),
+      )
+      try {
+        await view.findByRole("heading", { name: "Stil A" })
+        await userEvent.setup().click(view.getByRole("button", { name: /Stil B/ }))
+        await view.findByRole("heading", { name: "Stil B" })
+        const search = new URLSearchParams(view.getByTestId("search").textContent)
+        assert.equal(search.get("stil"), "1-B")
+        assert.equal(search.has("style"), false)
+        assert.equal(search.get("samling"), "guideline-1")
+        assert.equal(search.get("versjon"), "version-1")
+      } finally {
+        view.unmount()
+      }
+    }
+  } finally {
+    setLanguage("nb")
+  }
+})
+
 test("limits a collection to selected main categories and supports bulk selection", async () => {
   const { CompetitionEditor } = await server.ssrLoadModule("/src/features/competitions/CompetitionEditor.tsx")
   const guideline = {
@@ -502,7 +588,7 @@ test("shows each flight once with published rankings and closed-flight reviews",
     publishedAt: "2026-11-25T12:00:00Z",
     results: finalists,
     unscoredEntries: 0,
-    myResults: [],
+    ownEntryIds: [finalists[0].entryId],
     publishedRounds: [firstFlight, { id: "final", name: "Samlet finale", stage, results: finalists }],
     closedRounds: [
       {
@@ -612,7 +698,7 @@ test("published flights keep the same rankings while sharing controls review row
       publishedAt: "2026-11-25T12:00:00Z",
       results: rounds[1].results,
       unscoredEntries: 0,
-      myResults: [],
+      ownEntryIds: [own.entryId],
       publishedRounds,
       closedRounds: publishedRounds.map(({ id, name, stage, results, myResults, categoryReviews }) => ({
         roundId: id,

@@ -1,7 +1,6 @@
 import { useState } from "react"
 
 import { t } from "@/i18n/messages"
-import { formatDate } from "@/shared/formatDate"
 import { inputBox, InputError, textValue } from "@/shared/forms/EditDialog"
 import { FieldLabel } from "@/shared/forms/FieldLabel"
 import type {
@@ -17,65 +16,15 @@ import type {
   StyleProfileData,
 } from "@/types"
 
-import { qualificationLabels } from "./judgeQualifications"
-
-const containerLabels: Record<SampleContainer, string> = {
-  GLASS_BOTTLE: t("glassBottle"),
-  PET_BOTTLE: t("petBottle"),
-  CAN: t("can"),
-}
-const fillLabels: Record<SampleFill, string> = {
-  LOW: t("lowLevel"),
-  NORMAL: t("normal"),
-  HIGH: t("high"),
-  TO_TOP: t("filledToTheTop"),
-}
-const colorLabels: Record<SampleColor, string> = {
-  LIGHT_STRAW: t("paleStraw"),
-  STRAW: t("straw"),
-  GOLD: t("golden"),
-  AMBER: t("amber"),
-  COPPER: t("copper"),
-  DARK_COPPER: t("darkCopper"),
-  RED_BROWN: t("reddishBrownBrown"),
-  DARK_BROWN: t("darkReddishBrownDarkBrown"),
-  BROWN_BLACK: t("redBlackBrownBlack"),
-  BLACK: t("black"),
-  PINK: t("pink"),
-  RED: t("red"),
-}
-const clarityLabels: Record<SampleClarity, string> = {
-  CLEAR: t("clear"),
-  SLIGHT_HAZE: t("slightHaze"),
-  MODERATE_HAZE: t("moderateHaze"),
-  HEAVY_HAZE: t("heavyHaze"),
-  OPAQUE: t("opaque"),
-}
-const bodyLabels: Record<SampleBody, string> = { LIGHT: t("light"), MEDIUM: t("medium"), FULL: t("full") }
-const carbonationLabels: Record<SampleCarbonation, string> = {
-  FLAT: t("flat"),
-  LOW: t("lowLevel"),
-  MEDIUM: t("mediumLevel"),
-  HIGH: t("high"),
-  OVERCARBONATED: t("overCarbonated"),
-}
-
-const criteria = [
-  {
-    key: "aroma",
-    label: t("aromaBouquet"),
-    maximum: 15,
-    prompt: t("describeMaltHopsEstersPhenolsAndOtherAromas"),
-  },
-  { key: "appearance", label: t("appearance"), maximum: 5, prompt: t("describeTheColorAndTextureOfTheFoam") },
-  { key: "flavor", label: t("flavor"), maximum: 25, prompt: t("describeMaltHopsBalanceAndAftertaste") },
-  {
-    key: "mouthfeel",
-    label: t("mouthfeel"),
-    maximum: 5,
-    prompt: t("commentOnAstringencyAndAlcoholWarmthAmongOtherThings"),
-  },
-] as const
+import {
+  bodyLabels,
+  carbonationLabels,
+  clarityLabels,
+  colorLabels,
+  containerLabels,
+  criteria,
+  fillLabels,
+} from "./judgeSheetOptions"
 
 export const readJudgeSheet = (form: FormData): JudgeSheet => {
   const readCriterion = (key: (typeof criteria)[number]["key"]) => {
@@ -135,12 +84,12 @@ const commentField = (
       <FieldLabel required={required}>{label}</FieldLabel>
     </label>
     {guidance?.trim() && (
-      <details className="mt-3 mb-2 rounded-lg border border-harbor-200 bg-harbor-50/50 px-3 py-2 text-sm">
+      <details className="mt-3 mb-2 rounded-lg border border-line-subtle bg-surface-subtle/50 px-3 py-2 text-sm">
         <summary className="cursor-pointer font-medium text-slate-600" id={`${name}-style-guidance`}>
           {t("beerStyleDescription")}
           {source && ` · ${source}`}
         </summary>
-        <p className="mt-2 break-words whitespace-pre-wrap text-harbor-800">{guidance.trim()}</p>
+        <p className="mt-2 break-words whitespace-pre-wrap text-accent-strong">{guidance.trim()}</p>
       </details>
     )}
     <textarea
@@ -156,7 +105,7 @@ const commentField = (
   </div>
 )
 
-const group = "grid gap-3 rounded-xl border border-harbor-200 p-3"
+const group = "grid gap-3 rounded-xl border border-line-subtle p-3"
 
 export const JudgeSheetGuide = () => (
   <aside
@@ -308,57 +257,5 @@ export const JudgeSheetFields = ({
         {t("totalScoreValue", { score: total === null ? "–" : total, maximum: 50 })}
       </output>
     </>
-  )
-}
-
-export const JudgeSheetSummary = ({ sheet }: { sheet: CompletedJudgeSheet }) => {
-  const s = sheet.assessment
-  return (
-    <details className="mt-2 rounded-lg border border-harbor-200 p-3 text-sm">
-      <summary className="cursor-pointer font-semibold">
-        {t("judgingSheetDate", { date: formatDate(sheet.date) })}
-      </summary>
-      <dl className="mt-2 grid gap-3">
-        <div>
-          <dt className="font-semibold">{t("judgeQualification")}</dt>
-          <dd>{qualificationLabels[s.qualification]}</dd>
-        </div>
-        <div>
-          <dt className="font-semibold">{t("container")}</dt>
-          <dd>
-            {containerLabels[s.container]} · {fillLabels[s.fill]}
-          </dd>
-          {s.containerComment && <dd className="whitespace-pre-wrap">{s.containerComment}</dd>}
-        </div>
-        {criteria.map(({ key, label, maximum }) => (
-          <div key={key}>
-            <dt className="font-semibold">
-              {t("criterionScore", { criterion: label, score: s[key].score ?? "", maximum })}
-            </dt>
-            {key === "appearance" && (
-              <dd>
-                {colorLabels[s.color]} · {clarityLabels[s.clarity]}
-                {s.particles && ` · ${t("particles")}`}
-              </dd>
-            )}
-            {key === "mouthfeel" && (
-              <dd>
-                {t("bodyAndCarbonation", {
-                  body: bodyLabels[s.body].toLowerCase(),
-                  carbonation: carbonationLabels[s.carbonation].toLowerCase(),
-                })}
-              </dd>
-            )}
-            <dd className="break-words whitespace-pre-wrap">{s[key].description}</dd>
-            {(key === "aroma" || key === "flavor") && s[key].deduction && (
-              <dd className="break-words whitespace-pre-wrap">
-                <strong>{t("reasonForDeduction")} </strong>
-                {s[key].deduction}
-              </dd>
-            )}
-          </div>
-        ))}
-      </dl>
-    </details>
   )
 }

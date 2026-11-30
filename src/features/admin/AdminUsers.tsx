@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react"
 
 import { AuthRequestError, deleteUser, listUsers } from "@/api/client"
+import { isSessionError } from "@/features/auth/sessionErrors"
 import { t } from "@/i18n/messages"
+import { dangerButton, primaryButton, secondaryButton } from "@/shared/buttonStyles"
 import type { AdminUser } from "@/types"
 
 import { UserEditor } from "./UserEditor"
@@ -37,7 +39,7 @@ export const AdminUsers = ({
       })
       .catch((failure: unknown) => {
         if (controller.signal.aborted) return
-        const accessLost = failure instanceof AuthRequestError && [401, 403].includes(failure.status)
+        const accessLost = isSessionError(failure)
         setResult({
           request,
           accessLost,
@@ -75,7 +77,7 @@ export const AdminUsers = ({
       await deleteUser({ path: { id: user.id }, throwOnError: true })
       saved(t("userDeleted"))
     } catch (failure) {
-      if (failure instanceof AuthRequestError && [401, 403].includes(failure.status)) {
+      if (isSessionError(failure)) {
         accessLost()
       } else if (failure instanceof AuthRequestError && failure.status === 404) {
         saved(t("thisUserNoLongerExists"))
@@ -113,15 +115,10 @@ export const AdminUsers = ({
           </p>
         )}
         <div className="mt-5 flex flex-wrap gap-3" aria-busy={deleting}>
-          <button
-            type="button"
-            className="primary bg-red-800 hover:not-disabled:bg-red-900 sm:w-auto"
-            disabled={deleting}
-            onClick={() => remove(view.user)}
-          >
+          <button type="button" className={dangerButton} disabled={deleting} onClick={() => remove(view.user)}>
             {t("deleteUser")}
           </button>
-          <button type="button" className="px-3 underline" disabled={deleting} onClick={close}>
+          <button type="button" className={secondaryButton} disabled={deleting} onClick={close}>
             {t("cancel")}
           </button>
         </div>
@@ -133,7 +130,7 @@ export const AdminUsers = ({
     <>
       <h1>{t("userAdministration")}</h1>
       {active?.users && (
-        <button type="button" className="primary mb-4 block w-auto!" onClick={() => setView({ kind: "create" })}>
+        <button type="button" className={`${primaryButton} mb-4 block`} onClick={() => setView({ kind: "create" })}>
           {t("createUser")}
         </button>
       )}

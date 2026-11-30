@@ -19,7 +19,8 @@ import { Link } from "react-router"
 import { paths } from "@/app/paths"
 import { t } from "@/i18n/messages"
 import { formatDate } from "@/shared/formatDate"
-import { secondaryButton } from "@/shared/forms/EditDialog"
+import { SortableHeader } from "@/shared/tables/SortableHeader"
+import { TablePagination } from "@/shared/tables/TablePagination"
 import type { CompetitionDetails } from "@/types"
 
 const features = tableFeatures({
@@ -41,7 +42,7 @@ const columns: ColumnDef<typeof features, CompetitionDetails>[] = [
     header: t("competition"),
     cell: ({ row }) => (
       <Link
-        className="font-semibold text-harbor-700 underline underline-offset-2"
+        className="font-semibold text-accent underline underline-offset-2"
         to={competitionLink(row.original.id)}
         preventScrollReset
       >
@@ -81,7 +82,7 @@ export const CompetitionTable = ({ competitions }: { competitions: CompetitionDe
   const rows = table.getRowModel().rows
 
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-4">
       <label className="sm:max-w-sm">
         {t("searchCompetitions")}{" "}
         <input
@@ -90,37 +91,25 @@ export const CompetitionTable = ({ competitions }: { competitions: CompetitionDe
           onChange={(event) => table.setGlobalFilter(event.target.value)}
         />
       </label>
-      <div className="overflow-x-auto rounded-xl border border-harbor-200">
+      <div className="overflow-x-auto rounded-xl border border-line-subtle">
         <table className="w-full text-left text-sm">
           <caption className="sr-only">{t("competitions")}</caption>
-          <thead className="bg-harbor-50">
+          <thead className="bg-surface-subtle">
             {table.getHeaderGroups().map((group) => (
               <tr key={group.id}>
-                {group.headers.map((header) => {
-                  const sorting = header.column.getIsSorted()
-                  return (
-                    <th
-                      key={header.id}
-                      scope="col"
-                      aria-sort={sorting === "asc" ? "ascending" : sorting === "desc" ? "descending" : undefined}
-                    >
-                      <button
-                        type="button"
-                        className="w-full whitespace-nowrap p-3 text-left hover:bg-harbor-100"
-                        onClick={header.column.getToggleSortingHandler()}
-                      >
-                        {flexRender(header.column.columnDef.header, header.getContext())}
-                        <span className="ml-1" aria-hidden="true">
-                          {sorting === "asc" ? "↑" : sorting === "desc" ? "↓" : "↕"}
-                        </span>
-                      </button>
-                    </th>
-                  )
-                })}
+                {group.headers.map((header) => (
+                  <SortableHeader
+                    key={header.id}
+                    sort={header.column.getIsSorted()}
+                    onSort={header.column.getToggleSortingHandler()}
+                  >
+                    {flexRender(header.column.columnDef.header, header.getContext())}
+                  </SortableHeader>
+                ))}
               </tr>
             ))}
           </thead>
-          <tbody className="divide-y divide-harbor-100">
+          <tbody className="divide-y divide-surface-highlight">
             {rows.map((row) => (
               <tr key={row.id}>
                 {row.getAllCells().map((cell) => (
@@ -141,24 +130,8 @@ export const CompetitionTable = ({ competitions }: { competitions: CompetitionDe
         </table>
       </div>
       {table.getPageCount() > 1 && (
-        <div className="flex items-center justify-end gap-3 text-sm">
-          <button
-            type="button"
-            className={secondaryButton}
-            disabled={!table.getCanPreviousPage()}
-            onClick={() => table.previousPage()}
-          >
-            {t("previous")}
-          </button>
-          <span>{t("pageOf", { page: table.state.pagination.pageIndex + 1, total: table.getPageCount() })}</span>
-          <button
-            type="button"
-            className={secondaryButton}
-            disabled={!table.getCanNextPage()}
-            onClick={() => table.nextPage()}
-          >
-            {t("next")}
-          </button>
+        <div className="flex justify-center sm:justify-end">
+          <TablePagination table={table} />
         </div>
       )}
     </div>

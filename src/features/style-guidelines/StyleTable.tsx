@@ -19,7 +19,9 @@ import { useMemo } from "react"
 
 import { t } from "@/i18n/messages"
 import { formatStyleCode } from "@/shared/formatStyleCode"
-import { inputBox, secondaryButton } from "@/shared/forms/EditDialog"
+import { inputBox } from "@/shared/forms/EditDialog"
+import { SortableHeader } from "@/shared/tables/SortableHeader"
+import { TablePagination } from "@/shared/tables/TablePagination"
 import type { StyleCategoryData, StyleRow } from "@/types"
 
 import { formatRange } from "./styleFields"
@@ -124,39 +126,27 @@ export const StyleTable = ({ categories, category, selected, onCategory, onSelec
           </select>
         </label>
       </div>
-      <div className="overflow-x-auto rounded-xl border border-harbor-200">
+      <div className="overflow-x-auto rounded-xl border border-line-subtle">
         <table className="w-full text-left text-sm">
           <caption className="sr-only">{t("stylesInSelectedVersion")}</caption>
-          <thead className="bg-harbor-50">
+          <thead className="bg-surface-subtle">
             {table.getHeaderGroups().map((group) => (
               <tr key={group.id}>
-                {group.headers.map((header) => {
-                  const sort = header.column.getIsSorted()
-                  return (
-                    <th
-                      key={header.id}
-                      scope="col"
-                      aria-sort={sort === "asc" ? "ascending" : sort === "desc" ? "descending" : undefined}
-                    >
-                      <button
-                        type="button"
-                        className="w-full whitespace-nowrap px-3 py-3 text-left hover:bg-harbor-100"
-                        onClick={header.column.getToggleSortingHandler()}
-                      >
-                        {flexRender(header.column.columnDef.header, header.getContext())}
-                        <span className="ml-1" aria-hidden="true">
-                          {sort === "asc" ? "↑" : sort === "desc" ? "↓" : "↕"}
-                        </span>
-                      </button>
-                    </th>
-                  )
-                })}
+                {group.headers.map((header) => (
+                  <SortableHeader
+                    key={header.id}
+                    sort={header.column.getIsSorted()}
+                    onSort={header.column.getToggleSortingHandler()}
+                  >
+                    {flexRender(header.column.columnDef.header, header.getContext())}
+                  </SortableHeader>
+                ))}
               </tr>
             ))}
           </thead>
-          <tbody className="divide-y divide-harbor-100">
+          <tbody className="divide-y divide-surface-highlight">
             {pageRows.map((row) => (
-              <tr key={row.id} className={clsx({ "bg-harbor-50": selected === row.id })}>
+              <tr key={row.id} className={clsx({ "bg-surface-subtle": selected === row.id })}>
                 {row.getAllCells().map((cell) => (
                   <td
                     key={cell.id}
@@ -171,7 +161,7 @@ export const StyleTable = ({ categories, category, selected, onCategory, onSelec
                         id={`style-row-${row.id}`}
                         aria-controls={selected === row.id ? "style-details" : undefined}
                         aria-expanded={selected === row.id}
-                        className="text-left font-semibold text-harbor-700 underline underline-offset-2"
+                        className="text-left font-semibold text-accent underline underline-offset-2"
                         onClick={() => onSelect(row.original)}
                       >
                         {row.original.style.name}
@@ -195,27 +185,7 @@ export const StyleTable = ({ categories, category, selected, onCategory, onSelec
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
         <output>{t(matchCount === 1 ? "singleStyleCount" : "styleCount", { count: matchCount })}</output>
-        {matchCount > 0 && (
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              className={secondaryButton}
-              disabled={!table.getCanPreviousPage()}
-              onClick={() => table.previousPage()}
-            >
-              {t("previous")}
-            </button>
-            <span>{t("pageOf", { page: table.state.pagination.pageIndex + 1, total: table.getPageCount() })}</span>
-            <button
-              type="button"
-              className={secondaryButton}
-              disabled={!table.getCanNextPage()}
-              onClick={() => table.nextPage()}
-            >
-              {t("next")}
-            </button>
-          </div>
-        )}
+        {matchCount > 0 && <TablePagination table={table} />}
       </div>
     </div>
   )

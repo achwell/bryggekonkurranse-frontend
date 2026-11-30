@@ -1,24 +1,18 @@
-import clsx from "clsx"
 import { useState } from "react"
-import { Link } from "react-router"
 
 import { AuthRequestError, disqualifyAssignedEntry, saveJudgeReview } from "@/api/client"
-import { zJudgeQualification } from "@/api/generated/zod.gen"
-import { paths } from "@/app/paths"
-import { EntryMeasurementsDetails, EntryStyleFieldsDetails } from "@/features/competitions/EntrySubmittedDetails"
+import type { JudgeReviewWrite } from "@/api/generated/types.gen"
+import { refreshSessionOnError } from "@/features/auth/sessionErrors"
 import { t } from "@/i18n/messages"
+import { secondaryButton } from "@/shared/buttonStyles"
 import { DisqualificationNotice } from "@/shared/DisqualificationNotice"
-import { osloDateInputValue } from "@/shared/formatDate"
-import { formatStyleCode } from "@/shared/formatStyleCode"
-import { DateInput } from "@/shared/forms/DateInput"
-import { EditDialog, InputError, inputBox, secondaryButton, textValue } from "@/shared/forms/EditDialog"
+import { EditDialog, InputError, inputBox, textValue } from "@/shared/forms/EditDialog"
 import { FieldLabel } from "@/shared/forms/FieldLabel"
 import { stageLabels } from "@/shared/judgingStage"
 import { LoadError } from "@/shared/LoadError"
 import type { JudgeAssignment } from "@/types"
 
-import { qualificationLabels } from "./judgeQualifications"
-import { JudgeSheetFields, JudgeSheetGuide, readJudgeSheet } from "./JudgeSheet"
+import { JudgeReviewDialog } from "./JudgeReviewDialog"
 import { useJudgeAssignmentsQuery } from "./judgingApi"
 import { JudgingStyle, ReviewSummary, sampleCode } from "./JudgingDetails"
 
@@ -30,34 +24,20 @@ type JudgeAssignmentsProps = {
 
 export const JudgeAssignments = ({ competitionId, competitionName, refreshSession }: JudgeAssignmentsProps) => {
   const query = useJudgeAssignmentsQuery(competitionId)
-  const [editing, setEditing] = useState<{ assignment: JudgeAssignment; date: string }>()
+  const [editing, setEditing] = useState<JudgeAssignment>()
   const [disqualifying, setDisqualifying] = useState<JudgeAssignment>()
-  const editor = editing?.assignment
   const [notice, setNotice] = useState("")
 
-  const qualifications = editor?.judgeQualifications ?? []
-  const savedQualification = editor?.review?.sheet?.assessment.qualification
-  const selectedQualification =
-    savedQualification && qualifications.includes(savedQualification) ? savedQualification : qualifications[0]
-  const customFields = editor?.customFields ?? []
-  const hasCustomFields = customFields.some(({ value }) => value)
-
-  const save = async (assignment: JudgeAssignment, form: FormData) => {
+  const save = async (assignment: JudgeAssignment, review: JudgeReviewWrite) => {
     try {
       await saveJudgeReview({
         path: { competitionId, assignmentId: assignment.id },
-        body: {
-          ...(assignment.beverageType === "BEER"
-            ? { sheet: readJudgeSheet(form) }
-            : { score: Number(textValue(form, "score")) }),
-          feedback: textValue(form, "feedback") || null,
-          date: textValue(form, "date"),
-        },
+        body: review,
         throwOnError: true,
       })
     } catch (failure) {
+      await refreshSessionOnError(failure, refreshSession)
       if (failure instanceof AuthRequestError) {
-        if (failure.status === 401 || failure.status === 403) await refreshSession().catch(() => {})
         if (failure.status === 404) void query.refetch()
       }
       throw failure
@@ -76,8 +56,8 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
         throwOnError: true,
       })
     } catch (failure) {
+      await refreshSessionOnError(failure, refreshSession)
       if (failure instanceof AuthRequestError) {
-        if (failure.status === 401 || failure.status === 403) await refreshSession().catch(() => {})
         if (failure.status === 404) void query.refetch()
       }
       throw failure
@@ -87,7 +67,7 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
   }
 
   return (
-    <section className="grid gap-3 border-t border-harbor-200 pt-4" aria-label={t("myJudgingAssignments")}>
+    <section className="grid gap-3 border-t border-line-subtle pt-4" aria-label={t("myJudgingAssignments")}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="font-serif text-xl">{t("myJudgingAssignments")}</h3>
         {query.data && (
@@ -109,7 +89,7 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
       {!!query.data?.length && (
         <ul className="grid gap-3">
           {query.data.map((assignment) => (
-            <li key={assignment.id} className="grid gap-2 rounded-xl border border-harbor-200 bg-white p-3">
+            <li key={assignment.id} className="grid gap-2 rounded-xl border border-line-subtle bg-white p-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h4 className="font-semibold">{t("sampleCode", { code: sampleCode(assignment.entryId) })}</h4>
@@ -122,17 +102,7 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
                   )}
                 </div>
                 {!assignment.disqualificationComment && !assignment.round?.closed && (
-                  <button
-                    type="button"
-                    className={secondaryButton}
-                    onClick={() =>
-                      setEditing({
-                        assignment,
-                        date:
-                          assignment.review?.date ?? assignment.review?.sheet?.date ?? osloDateInputValue(new Date()),
-                      })
-                    }
-                  >
+                  <button type="button" className={secondaryButton} onClick={() => setEditing(assignment)}>
                     {assignment.review ? t("editReview") : t("reviewEntry")}
                   </button>
                 )}
@@ -150,135 +120,13 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
           ))}
         </ul>
       )}
-      {editing && editor && (
-        <EditDialog
-          title={t("judgingSheet")}
-          ready={editor.beverageType !== "BEER" || qualifications.length > 0}
-          wide={editor.beverageType === "BEER"}
-          conflictMessage={t("theRoundIsClosedOrYouAreParticipatingIn")}
+      {editing && (
+        <JudgeReviewDialog
+          assignment={editing}
+          competitionName={competitionName}
           onClose={() => setEditing(undefined)}
-          onSubmit={(form) => save(editor, form)}
-        >
-          <div className={clsx({ "grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]": editor.beverageType === "BEER" })}>
-            {editor.beverageType === "BEER" && <JudgeSheetGuide />}
-            <div className="grid min-w-0 gap-4">
-              <section
-                aria-label={t("reviewInformation")}
-                className="grid gap-3 rounded-xl border border-harbor-200 bg-harbor-50 p-3"
-              >
-                <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                  {[
-                    [t("competition"), competitionName],
-                    [t("entryCode"), sampleCode(editor.entryId)],
-                    [t("competitionCategory"), editor.style.categoryName],
-                    [
-                      editor.beverageType === "BEER" ? t("beerType") : t("styleLabel"),
-                      `${formatStyleCode(editor.style.categoryNumber, editor.style.code)} · ${editor.style.name}`,
-                    ],
-                    [t("judge"), editor.judgeName],
-                  ].map(([label, value]) => (
-                    <div key={label}>
-                      <dt className="font-semibold">{label}</dt>
-                      <dd>{value}</dd>
-                    </div>
-                  ))}
-                </dl>
-                <DateInput className="max-w-80" label={t("date")} name="date" required defaultValue={editing.date} />
-                {editor.beverageType === "BEER" && (
-                  <fieldset className="grid gap-2">
-                    <legend className="mb-1 text-sm font-semibold">
-                      <FieldLabel required>{t("judgeQualification")}</FieldLabel>
-                    </legend>
-                    <div className="flex flex-wrap gap-x-4 gap-y-2">
-                      {zJudgeQualification.options.map((qualification) => {
-                        const available = qualifications.includes(qualification)
-                        return (
-                          <label
-                            key={qualification}
-                            className="inline-flex! items-center gap-2 has-disabled:opacity-60"
-                          >
-                            <input
-                              type="radio"
-                              name="qualification"
-                              value={qualification}
-                              disabled={!available}
-                              required={available}
-                              defaultChecked={qualification === selectedQualification}
-                              className="size-4! min-h-0! shrink-0 p-0!"
-                            />
-                            {qualificationLabels[qualification]}
-                          </label>
-                        )
-                      })}
-                    </div>
-                    {qualifications.length === 0 && (
-                      <p className="text-sm">
-                        {t("selectAtLeastOneJudgeQualificationUnder")}{" "}
-                        <Link className="underline" to={paths.account} onClick={() => setEditing(undefined)}>
-                          {t("myAccount")}
-                        </Link>{" "}
-                        {t("beforeSavingTheJudgingSheet")}
-                      </p>
-                    )}
-                  </fieldset>
-                )}
-              </section>
-              {(editor.measurements || hasCustomFields) && (
-                <section
-                  className="grid gap-3 rounded-xl border border-harbor-200 bg-harbor-50 p-3"
-                  aria-label={t("entryInformation")}
-                >
-                  {editor.measurements && (
-                    <div>
-                      <h3 className="font-semibold">
-                        {editor.beverageType === "BEER" ? t("brewingDetails") : t("productionDetails")}
-                      </h3>
-                      <EntryMeasurementsDetails measurements={editor.measurements} />
-                    </div>
-                  )}
-                  {hasCustomFields && (
-                    <div>
-                      <h3 className="font-semibold">{t("styleSpecificInformation")}</h3>
-                      <EntryStyleFieldsDetails fields={customFields} />
-                    </div>
-                  )}
-                </section>
-              )}
-              {editor.beverageType === "BEER" ? (
-                <JudgeSheetFields
-                  sheet={editor.review?.sheet}
-                  styleProfile={editor.styleProfile}
-                  styleProfileSource={editor.styleProfileSource}
-                />
-              ) : (
-                <label className="max-w-48">
-                  <FieldLabel required>{t("scoreRange", { maximum: 50 })}</FieldLabel>{" "}
-                  <input
-                    name="score"
-                    type="number"
-                    min="0"
-                    max="50"
-                    step="1"
-                    required
-                    defaultValue={editor.review?.score}
-                  />
-                </label>
-              )}
-              <label>
-                {editor.beverageType === "BEER"
-                  ? t("additionalFeedbackForTheBrewerGeneralAssessmentSuggestionsFor")
-                  : t("feedback")}
-                <textarea
-                  name="feedback"
-                  className={inputBox}
-                  maxLength={8000}
-                  rows={5}
-                  defaultValue={editor.review?.feedback ?? ""}
-                />
-              </label>
-            </div>
-          </div>
-        </EditDialog>
+          onSave={(review) => save(editing, review)}
+        />
       )}
       {disqualifying && (
         <EditDialog

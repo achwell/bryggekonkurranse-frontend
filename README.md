@@ -32,14 +32,14 @@ Importaliaset `@/` peker på `src/`. Bruk det for importer på tvers av mapper, 
 
 ## Sider
 
-| URL | Side |
-| --- | --- |
-| `/` | Forside |
-| `/innlogging` | Logg inn |
-| `/registrering` | Opprett konto |
-| `/min-konto` | Min konto |
-| `/typedefinisjoner` | Samlinger, versjoner og stiler |
-| `/konkurranser` | Konkurranser og valgte typedefinisjoner |
+| URL                 | Side                                    |
+| ------------------- | --------------------------------------- |
+| `/`                 | Forside                                 |
+| `/innlogging`       | Logg inn                                |
+| `/registrering`     | Opprett konto                           |
+| `/min-konto`        | Min konto                               |
+| `/typedefinisjoner` | Samlinger, versjoner og stiler          |
+| `/konkurranser`     | Konkurranser og valgte typedefinisjoner |
 
 Hovedmenyen vises på alle sider med Logg inn og Opprett konto for gjester, og Min konto og Logg ut for innloggede.
 

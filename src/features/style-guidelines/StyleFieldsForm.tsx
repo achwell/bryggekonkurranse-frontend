@@ -2,8 +2,9 @@ import clsx from "clsx"
 import { useState } from "react"
 
 import { t } from "@/i18n/messages"
+import { secondaryButton } from "@/shared/buttonStyles"
 import { DateInput } from "@/shared/forms/DateInput"
-import { inputBox, InputError, nameValue, secondaryButton, textValue } from "@/shared/forms/EditDialog"
+import { inputBox, InputError, nameValue, textValue } from "@/shared/forms/EditDialog"
 import { FieldLabel } from "@/shared/forms/FieldLabel"
 import type {
   BeerStyleData,
@@ -47,7 +48,7 @@ export const StyleFieldsForm = ({ categories, categoryNumber, style }: StyleFiel
     <DateInput label={t("lastUpdated")} name="updated" defaultValue={style?.updated ?? ""} />
     <TextField name="updatedNotes" label={t("changeNotes")} value={style?.updatedNotes} />
     <TextField name="notes" label={t("description")} value={style?.notes} />
-    <fieldset className="grid gap-3 rounded-xl border border-harbor-200 p-3">
+    <fieldset className="grid gap-3 rounded-xl border border-line-subtle p-3">
       <legend className="px-1 font-semibold">{t("keyStatistics")}</legend>
       {vitalFields.map(({ lower, upper, label, unit }) => (
         <div className="grid gap-2 sm:grid-cols-[1fr_1fr_1fr] sm:items-center" key={lower}>
@@ -95,10 +96,10 @@ const EntryFieldDefinitions = ({ style }: { style?: BeerStyleData }) => {
   )
 
   return (
-    <fieldset className="grid gap-3 rounded-xl border border-harbor-200 p-3">
+    <fieldset className="grid gap-3 rounded-xl border border-line-subtle p-3">
       <legend className="px-1 font-semibold">{t("entryFields")}</legend>
       {fields.map((field) => (
-        <div className="grid gap-2 rounded-lg border border-harbor-200 p-3" key={field.id}>
+        <div className="grid gap-2 rounded-lg border border-line-subtle p-3" key={field.id}>
           <input type="hidden" name="entryFieldId" value={field.id} />
           <label>
             <FieldLabel required>{t("fieldName")}</FieldLabel>{" "}

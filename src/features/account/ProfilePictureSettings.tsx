@@ -6,6 +6,7 @@ import { z } from "zod"
 import { AuthRequestError, choosePicture, uploadPicture } from "@/api/client"
 import { localizedValidationError } from "@/features/auth/localCredentials"
 import { t } from "@/i18n/messages"
+import { primaryButton } from "@/shared/buttonStyles"
 import { FieldLabel } from "@/shared/forms/FieldLabel"
 import type { Profile } from "@/types"
 
@@ -76,14 +77,14 @@ export const ProfilePictureSettings: FC<ProfilePictureSettingsProps> = ({
   }
 
   return (
-    <section className="mt-5 grid gap-3 rounded-xl border border-harbor-100 p-4" aria-busy={saving}>
+    <section className="mt-5 grid gap-3 rounded-xl border border-surface-highlight p-4" aria-busy={saving}>
       <label>
         {t("showProfilePicture")}{" "}
         <select
           value={source}
           disabled={busy}
           onChange={(event) => select(event.target.value)}
-          className="min-h-11 rounded-lg border border-harbor-300 bg-harbor-50 px-3"
+          className="min-h-11 rounded-lg border border-line-control bg-surface-subtle px-3"
         >
           <option value="NONE">{t("hideProfilePicture")}</option>
           <option value="CUSTOM" disabled={!customAvailable}>
@@ -101,7 +102,7 @@ export const ProfilePictureSettings: FC<ProfilePictureSettingsProps> = ({
             aria-describedby={helpId}
             disabled={busy}
             required
-            className="file:mr-3 file:rounded-md file:border-0 file:bg-harbor-100 file:px-2 file:py-1 file:text-harbor-800"
+            className="file:mr-3 file:rounded-md file:border-0 file:bg-surface-highlight file:px-2 file:py-1 file:text-accent-strong"
           />
         </label>
         <p className="hint" id={helpId}>
@@ -112,7 +113,7 @@ export const ProfilePictureSettings: FC<ProfilePictureSettingsProps> = ({
             {errors.file.message}
           </p>
         )}
-        <button type="submit" className="primary" disabled={busy}>
+        <button type="submit" className={`${primaryButton} w-full`} disabled={busy}>
           {t("uploadAndShowPicture")}
         </button>
       </form>

@@ -173,7 +173,7 @@ test("flag buttons show the selected language and accessible names", async () =>
     ["en", "Language", "Norwegian", "English"],
   ]) {
     setLanguage(language)
-    const markup = renderToStaticMarkup(createElement(Header, props))
+    const markup = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(Header, props)))
     assert.match(markup, new RegExp(`<fieldset aria-label="${group}"`))
     assert.match(markup, new RegExp(`aria-label="${norwegian}" aria-pressed="${language === "nb"}"`))
     assert.match(markup, new RegExp(`aria-label="${english}" aria-pressed="${language === "en"}"`))
@@ -181,7 +181,7 @@ test("flag buttons show the selected language and accessible names", async () =>
   }
 })
 
-test("language selector follows menu actions for signed-in and anonymous users", async () => {
+test("language stays in the masthead outside the collapsed navigation", async () => {
   const { Header } = await server.ssrLoadModule("/src/app/header/Header.tsx")
   setLanguage("nb")
   for (const [signedIn, lastAction] of [
@@ -202,13 +202,19 @@ test("language selector follows menu actions for signed-in and anonymous users",
         }),
       ),
     )
-    const nav = markup.match(/<nav[^>]*>[\s\S]*?<\/nav>/)?.[0]
-    assert.ok(nav)
-    const selector = nav.indexOf('<fieldset aria-label="Språk"')
+    const selector = markup.indexOf('<fieldset aria-label="Språk"')
     assert.ok(selector >= 0)
+    const menu = markup.match(/<details[^>]*>[\s\S]*?<\/details>/)?.[0]
     if (lastAction) {
-      assert.ok(nav.indexOf(lastAction) >= 0)
-      assert.ok(nav.indexOf(lastAction) < selector)
+      assert.ok(menu)
+      assert.match(menu, /<summary aria-label="Hovedmeny"/)
+      assert.match(menu, /<nav aria-label="Hovedmeny"/)
+      assert.doesNotMatch(menu, /<details[^>]* open/)
+      assert.ok(menu.includes(lastAction))
+      assert.ok(!menu.includes('<fieldset aria-label="Språk"'))
+      assert.ok(selector < markup.indexOf("<details"))
+    } else {
+      assert.equal(menu, undefined)
     }
   }
 })

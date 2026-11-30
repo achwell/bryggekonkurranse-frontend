@@ -1,45 +1,15 @@
 import { skipToken } from "@reduxjs/toolkit/query"
 import { useState } from "react"
-import { useDispatch } from "react-redux"
 import { useSearchParams } from "react-router"
 
-import {
-  AuthRequestError,
-  createStyleGuideline,
-  createStyleGuidelineVersion,
-  deleteStyleGuideline,
-  deleteStyleGuidelineVersion,
-  setDefaultStyleGuideline,
-  setDefaultStyleVersion,
-  updateStyleGuideline,
-} from "@/api/client"
 import { t } from "@/i18n/messages"
-import { EditDialog, inputBox, nameValue, secondaryButton, textValue } from "@/shared/forms/EditDialog"
-import { FieldLabel } from "@/shared/forms/FieldLabel"
+import { dangerButton, primaryButton, secondaryButton } from "@/shared/buttonStyles"
+import { inputBox } from "@/shared/forms/EditDialog"
 import { LoadError } from "@/shared/LoadError"
-import type { BeverageType, StyleGuidelineDetails, StyleVersionSummary, VersionSnapshot } from "@/types"
 
+import { type StyleGuidelineAdminAction, StyleGuidelineAdminDialog } from "./StyleGuidelineAdminDialog"
 import { styleGuidelinesApi } from "./styleGuidelinesApi"
-import { needsVersionRefresh, saveVersion, versionInvalidation } from "./versionChanges"
 import { VersionStyles } from "./VersionStyles"
-
-const BeverageTypeField = ({ value = "BEER" }: { value?: BeverageType }) => (
-  <label>
-    <FieldLabel required>{t("beverageType")}</FieldLabel>{" "}
-    <select className={inputBox} name="beverageType" defaultValue={value} required>
-      <option value="BEER">{t("beer")}</option>
-      <option value="MEAD">{t("mead")}</option>
-      <option value="CIDER">{t("pages")}</option>
-    </select>
-  </label>
-)
-
-type Editor =
-  | { kind: "createGuideline" }
-  | { kind: "editGuideline" | "deleteGuideline" | "setDefault"; guideline: StyleGuidelineDetails }
-  | { kind: "setDefaultVersion"; guideline: StyleGuidelineDetails; version: StyleVersionSummary }
-  | { kind: "createVersion"; guideline: StyleGuidelineDetails; source?: VersionSnapshot }
-  | { kind: "editVersion" | "deleteVersion"; guideline: StyleGuidelineDetails; snapshot: VersionSnapshot }
 
 export const StyleGuidelines = ({
   isAdmin,
@@ -48,10 +18,9 @@ export const StyleGuidelines = ({
   isAdmin: boolean
   refreshSession: () => Promise<void>
 }) => {
-  const [editor, setEditor] = useState<Editor>()
+  const [editor, setEditor] = useState<StyleGuidelineAdminAction>()
   const [notice, setNotice] = useState("")
   const [search, setSearch] = useSearchParams()
-  const dispatch = useDispatch()
   const list = styleGuidelinesApi.useStyleGuidelinesQuery()
   const guidelineId = search.get("samling") ?? list.data?.[0]?.id ?? ""
   const guidelineQuery = styleGuidelinesApi.useStyleGuidelineQuery(guidelineId || skipToken)
@@ -66,245 +35,8 @@ export const StyleGuidelines = ({
   const select = (nextGuideline: string, nextVersion?: string, style?: string) => {
     const params = new URLSearchParams({ samling: nextGuideline })
     if (nextVersion !== undefined) params.set("versjon", nextVersion)
-    if (style) params.set(t("style"), style)
+    if (style) params.set("stil", style)
     setSearch(params, { preventScrollReset: true })
-  }
-
-  const refreshLists = () => dispatch(styleGuidelinesApi.util.invalidateTags(["StyleGuidelines"]))
-
-  const close = () => setEditor(undefined)
-
-  const run = async (action: () => Promise<void>) => {
-    try {
-      await action()
-    } catch (failure) {
-      if (failure instanceof AuthRequestError && (failure.status === 401 || failure.status === 403)) {
-        await refreshSession().catch(() => {})
-      }
-      throw failure
-    }
-  }
-
-  const renderEditor = () => {
-    if (!isAdmin || !editor) return null
-    switch (editor.kind) {
-      case "createGuideline":
-        return (
-          <EditDialog
-            title={t("createCollection")}
-            onClose={close}
-            onSubmit={(form) =>
-              run(async () => {
-                const { data } = await createStyleGuideline({
-                  body: {
-                    name: nameValue(form, "name"),
-                    beverageType: textValue(form, "beverageType") as BeverageType,
-                  },
-                  throwOnError: true,
-                })
-                refreshLists()
-                select(data.id)
-                setNotice(t("collectionCreated"))
-              })
-            }
-          >
-            <label>
-              <FieldLabel required>{t("collectionName")}</FieldLabel> <input name="name" maxLength={160} required />
-            </label>
-            <BeverageTypeField />
-          </EditDialog>
-        )
-      case "setDefault":
-        return (
-          <EditDialog
-            title={t("selectTheDefaultCollection")}
-            submitLabel={t("setAsDefault")}
-            onClose={close}
-            onSubmit={() =>
-              run(async () => {
-                await setDefaultStyleGuideline({
-                  path: { guidelineId: editor.guideline.id },
-                  throwOnError: true,
-                })
-                refreshLists()
-                setNotice(t("defaultCollectionSet", { name: editor.guideline.name }))
-              })
-            }
-          >
-            <p>{t("defaultCollectionDescription", { collection: editor.guideline.name })}</p>
-          </EditDialog>
-        )
-      case "editGuideline":
-        return (
-          <EditDialog
-            title={t("editCollection")}
-            onClose={close}
-            onSubmit={(form) =>
-              run(async () => {
-                await updateStyleGuideline({
-                  path: { guidelineId: editor.guideline.id },
-                  body: {
-                    name: nameValue(form, "name"),
-                    beverageType: textValue(form, "beverageType") as BeverageType,
-                  },
-                  throwOnError: true,
-                })
-                refreshLists()
-                setNotice(t("collectionUpdated"))
-              })
-            }
-          >
-            <label>
-              <FieldLabel required>{t("collectionName")}</FieldLabel>{" "}
-              <input name="name" maxLength={160} required defaultValue={editor.guideline.name} />
-            </label>
-            <BeverageTypeField value={editor.guideline.beverageType} />
-          </EditDialog>
-        )
-      case "deleteGuideline":
-        return (
-          <EditDialog
-            title={t("deleteCollection")}
-            submitLabel={t("deleteCollection")}
-            conflictMessage={t("theCollectionCannotBeDeletedBecauseACompetitionUses")}
-            destructive
-            onClose={close}
-            onSubmit={() =>
-              run(async () => {
-                const id = editor.guideline.id
-                await deleteStyleGuideline({ path: { guidelineId: id }, throwOnError: true })
-                select(list.data?.find((item) => item.id !== id)?.id ?? "")
-                refreshLists()
-                setNotice(t("collectionDeleted"))
-              })
-            }
-          >
-            <p>
-              {t("delete")} <strong>{editor.guideline.name}</strong>{" "}
-              {t("alongWithAllVersionsCategoriesAndStylesInThis")}
-            </p>
-          </EditDialog>
-        )
-      case "createVersion":
-        return (
-          <EditDialog
-            title={t("createVersion")}
-            onClose={close}
-            onSubmit={(form) =>
-              run(async () => {
-                const id = editor.guideline.id
-                const { data } = await createStyleGuidelineVersion({
-                  path: { guidelineId: id },
-                  body: {
-                    label: nameValue(form, "label"),
-                    categories: form.has("copy") ? (editor.source?.version.categories ?? []) : [],
-                  },
-                  throwOnError: true,
-                })
-                refreshLists()
-                select(id, data.id)
-                setNotice(t("versionCreated"))
-              })
-            }
-          >
-            <label>
-              <FieldLabel required>{t("versionName")}</FieldLabel> <input name="label" maxLength={80} required />
-            </label>
-            {editor.source && (
-              <label className="flex items-center gap-2">
-                <input className="size-4! min-h-0! shrink-0 p-0!" type="checkbox" name="copy" />
-                {t("copyCategoriesAndStylesFromVersion", { version: editor.source.version.label })}
-              </label>
-            )}
-          </EditDialog>
-        )
-      case "setDefaultVersion":
-        return (
-          <EditDialog
-            title={t("selectTheDefaultVersion")}
-            submitLabel={t("setAsDefault")}
-            onClose={close}
-            onSubmit={() =>
-              run(async () => {
-                await setDefaultStyleVersion({
-                  path: { guidelineId: editor.guideline.id, versionId: editor.version.id },
-                  throwOnError: true,
-                })
-                refreshLists()
-                setNotice(
-                  t("defaultVersionSet", {
-                    version: editor.version.label,
-                    collection: editor.guideline.name,
-                  }),
-                )
-              })
-            }
-          >
-            <p>
-              {t("defaultVersionDescription", {
-                version: editor.version.label,
-                collection: editor.guideline.name,
-              })}
-            </p>
-          </EditDialog>
-        )
-      case "editVersion":
-        return (
-          <EditDialog
-            title={t("editVersion")}
-            onClose={close}
-            onSubmit={(form) =>
-              run(async () => {
-                const { version } = editor.snapshot
-                try {
-                  await saveVersion(editor.guideline.id, editor.snapshot, {
-                    label: nameValue(form, "label"),
-                    categories: version.categories,
-                  })
-                } catch (failure) {
-                  if (needsVersionRefresh(failure)) dispatch(versionInvalidation(version.id))
-                  throw failure
-                }
-                refreshLists()
-                setNotice(t("versionUpdated"))
-              })
-            }
-          >
-            <label>
-              <FieldLabel required>{t("versionName")}</FieldLabel>{" "}
-              <input name="label" maxLength={80} required defaultValue={editor.snapshot.version.label} />
-            </label>
-          </EditDialog>
-        )
-      case "deleteVersion":
-        return (
-          <EditDialog
-            title={t("deleteVersion")}
-            submitLabel={t("deleteVersion")}
-            conflictMessage={t("theVersionCannotBeDeletedBecauseACompetitionUses")}
-            destructive
-            onClose={close}
-            onSubmit={() =>
-              run(async () => {
-                const { guideline, snapshot } = editor
-                const versionId = snapshot.version.id
-                await deleteStyleGuidelineVersion({
-                  path: { guidelineId: guideline.id, versionId },
-                  throwOnError: true,
-                })
-                select(guideline.id, guideline.versions.find((item) => item.id !== versionId)?.id ?? "")
-                refreshLists()
-                setNotice(t("versionDeleted"))
-              })
-            }
-          >
-            <p>
-              {t("delete")} <strong>{editor.snapshot.version.label}</strong>{" "}
-              {t("andAllCategoriesAndStylesInThisVersion")}
-            </p>
-          </EditDialog>
-        )
-    }
   }
 
   return (
@@ -313,7 +45,7 @@ export const StyleGuidelines = ({
       {isAdmin && (
         <button
           type="button"
-          className="primary mb-4 block w-auto!"
+          className={`${primaryButton} mb-4 block`}
           onClick={() => setEditor({ kind: "createGuideline" })}
         >
           {t("createCollection")}
@@ -328,7 +60,7 @@ export const StyleGuidelines = ({
       )}
       {list.data?.length === 0 && <p>{t("thereAreNoCollectionsYet")}</p>}
       {list.data && list.data.length > 0 && (
-        <div className="grid gap-4 rounded-2xl border border-harbor-200 p-4 sm:grid-cols-2 sm:p-5">
+        <div className="grid gap-4 rounded-lg border border-line-subtle p-4 sm:grid-cols-2 sm:p-5">
           <div className="min-w-0">
             <label>
               {t("collection")}{" "}
@@ -370,7 +102,7 @@ export const StyleGuidelines = ({
                   </button>
                 )}
                 <button
-                  className="error px-2 underline"
+                  className={dangerButton}
                   type="button"
                   onClick={() => setEditor({ kind: "deleteGuideline", guideline })}
                 >
@@ -431,7 +163,7 @@ export const StyleGuidelines = ({
                     </button>
                     <button
                       type="button"
-                      className="error px-2 underline"
+                      className={dangerButton}
                       onClick={() => setEditor({ kind: "deleteVersion", guideline, snapshot })}
                     >
                       {t("deleteVersion")}
@@ -465,13 +197,22 @@ export const StyleGuidelines = ({
           guidelineId={guidelineId}
           snapshot={snapshot}
           isAdmin={isAdmin}
-          selected={search.get(t("style")) ?? ""}
+          selected={search.get("stil") ?? search.get("style") ?? ""}
           onSelection={(style) => select(guidelineId, versionId, style)}
           onSaved={setNotice}
           refreshSession={refreshSession}
         />
       )}
-      {renderEditor()}
+      {isAdmin && editor && (
+        <StyleGuidelineAdminDialog
+          editor={editor}
+          guidelines={list.data}
+          select={select}
+          setNotice={setNotice}
+          close={() => setEditor(undefined)}
+          refreshSession={refreshSession}
+        />
+      )}
     </>
   )
 }

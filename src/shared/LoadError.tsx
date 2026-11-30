@@ -1,7 +1,7 @@
 import type { FC, ReactNode } from "react"
 
 import { t } from "@/i18n/messages"
-import { secondaryButton } from "@/shared/forms/EditDialog"
+import { secondaryButton } from "@/shared/buttonStyles"
 
 interface Props {
   retry: () => void

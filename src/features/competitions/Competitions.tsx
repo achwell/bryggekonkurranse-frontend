@@ -10,13 +10,15 @@ import {
   updateCompetitionOrganizers,
 } from "@/api/client"
 import { paths } from "@/app/paths"
+import { refreshSessionOnError } from "@/features/auth/sessionErrors"
 import { JudgeAssignments } from "@/features/judging/JudgeAssignments"
 import { OrganizerJudging } from "@/features/judging/OrganizerJudging"
 import { CompetitionResults } from "@/features/results/CompetitionResults"
 import { invalidateRanking } from "@/features/results/resultsApi"
 import { t } from "@/i18n/messages"
+import { dangerButton, primaryButton, secondaryButton } from "@/shared/buttonStyles"
 import { formatDate } from "@/shared/formatDate"
-import { EditDialog, secondaryButton } from "@/shared/forms/EditDialog"
+import { EditDialog } from "@/shared/forms/EditDialog"
 import { LoadError } from "@/shared/LoadError"
 import type { CompetitionDetails, Profile } from "@/types"
 
@@ -57,7 +59,7 @@ export const Competitions = ({
   const activeEditor =
     editor &&
     (editor.kind === "create"
-      ? canCreate
+      ? canCreate && !selectedId
       : editor.kind === "organizers"
         ? canManageOrganizers(editor.competition)
         : canManage(editor.competition))
@@ -69,8 +71,8 @@ export const Competitions = ({
     try {
       await action()
     } catch (failure) {
+      await refreshSessionOnError(failure, refreshSession)
       if (failure instanceof AuthRequestError) {
-        if (failure.status === 401 || failure.status === 403) await refreshSession().catch(() => {})
         if (failure.status === 404) void query.refetch()
       }
       throw failure
@@ -80,8 +82,8 @@ export const Competitions = ({
   return (
     <>
       <h1>{t("competitions")}</h1>
-      {canCreate && (
-        <button type="button" className="primary mb-4 block w-auto!" onClick={() => setEditor({ kind: "create" })}>
+      {canCreate && !selectedId && (
+        <button type="button" className={`${primaryButton} mb-4 block`} onClick={() => setEditor({ kind: "create" })}>
           {t("createCompetition")}
         </button>
       )}
@@ -90,19 +92,19 @@ export const Competitions = ({
       {query.isError && <LoadError retry={query.refetch}>{t("couldNotLoadCompetitions")}</LoadError>}
       {selected && (
         <section
-          className="mb-6 grid gap-4 rounded-2xl border border-harbor-200 bg-harbor-50 p-4 sm:p-6"
+          className="mb-6 grid grid-cols-1 gap-4 rounded-lg border border-line-subtle bg-surface-subtle p-4 sm:p-6"
           aria-label={selected.name}
         >
-          <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:flex-wrap">
             <div>
-              <h2 className="font-serif text-2xl">{selected.name}</h2>
+              <h2 className="wrap-anywhere font-serif text-2xl">{selected.name}</h2>
               {selected.eventDate && (
                 <time className="text-sm" dateTime={selected.eventDate}>
                   {formatDate(selected.eventDate)}
                 </time>
               )}
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex w-full flex-wrap gap-2 sm:w-auto">
               {canManage(selected) && (
                 <>
                   <button
@@ -114,7 +116,7 @@ export const Competitions = ({
                   </button>
                   <button
                     type="button"
-                    className="error px-2 underline"
+                    className={dangerButton}
                     onClick={() => setEditor({ kind: "delete", competition: selected })}
                   >
                     {t("deleteCompetition")}
@@ -131,7 +133,7 @@ export const Competitions = ({
                 </button>
               )}
               <Link className={secondaryButton} to={paths.competitions} preventScrollReset>
-                {t("closeDetails")}
+                {t("backToCompetitions")}
               </Link>
             </div>
           </div>
@@ -141,13 +143,13 @@ export const Competitions = ({
               <time dateTime={selected.registrationDeadline}>{formatDate(selected.registrationDeadline)}</time>
             </p>
           )}
-          {selected.description && <p className="whitespace-pre-wrap">{selected.description}</p>}
+          {selected.description && <p className="wrap-anywhere whitespace-pre-wrap">{selected.description}</p>}
           <div>
             <h3 className="font-semibold">{t("styleGuidelines")}</h3>
             {selected.styleVersions.length > 0 ? (
               <ul className="mt-2 flex flex-wrap gap-2">
                 {selected.styleVersions.map((version) => (
-                  <li key={version.versionId}>
+                  <li key={version.versionId} className="max-w-full wrap-anywhere">
                     <Link
                       className={secondaryButton}
                       to={`${paths.styleGuidelines}?samling=${version.guidelineId}&versjon=${version.versionId}`}
@@ -189,8 +191,11 @@ export const Competitions = ({
         </section>
       )}
       {selectedId && query.data && !selected && <p className="notice mb-3">{t("competitionNotFound")}</p>}
-      {query.data &&
-        (query.data.length ? <CompetitionTable competitions={query.data} /> : <p>{t("thereAreNoCompetitionsYet")}</p>)}
+      {query.data && (
+        <div hidden={!!selected}>
+          {query.data.length ? <CompetitionTable competitions={query.data} /> : <p>{t("thereAreNoCompetitionsYet")}</p>}
+        </div>
+      )}
       {activeEditor?.kind === "create" && (
         <CompetitionEditor
           onClose={closeEditor}

@@ -6,6 +6,7 @@ import { AuthRequestError, register as registerAccount } from "@/api/client"
 import { ProfileInputs } from "@/features/profile/ProfileInputs"
 import { profileSchema, profileValues } from "@/features/profile/profileSchema"
 import { t } from "@/i18n/messages"
+import { primaryButton } from "@/shared/buttonStyles"
 import { FormInput } from "@/shared/forms/FormInput"
 
 import { localizedValidationError, passwordSchema } from "./localCredentials"
@@ -111,7 +112,7 @@ export const RegistrationForm = ({ onRegistered, onCancel }: RegistrationFormPro
             {errors.root.message}
           </p>
         )}
-        <button className="primary" disabled={isSubmitting}>
+        <button className={`${primaryButton} w-full`} disabled={isSubmitting}>
           {t("createAccount")}
         </button>
       </form>

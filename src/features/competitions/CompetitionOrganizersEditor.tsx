@@ -1,5 +1,6 @@
 import { t } from "@/i18n/messages"
-import { EditDialog, secondaryButton } from "@/shared/forms/EditDialog"
+import { secondaryButton } from "@/shared/buttonStyles"
+import { EditDialog } from "@/shared/forms/EditDialog"
 import { CheckboxSelectionButtons } from "@/shared/forms/SelectionButtons"
 
 import { useCompetitionOrganizersQuery } from "./competitionsApi"

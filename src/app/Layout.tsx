@@ -32,7 +32,7 @@ export const Layout = () => {
   }
 
   return (
-    <div className="panel w-full min-w-0 rounded-3xl border border-harbor-100 bg-white p-4 shadow-xl shadow-harbor-950/8 sm:p-6 lg:p-8">
+    <div className="min-h-dvh min-w-0">
       <Header
         isAdmin={isAdmin}
         signedIn={profile === undefined ? undefined : profile !== null}
@@ -41,29 +41,32 @@ export const Layout = () => {
         onLogout={() => logout()}
       />
       <main
-        className={clsx({
-          "mx-auto w-full": compactForm,
-          "max-w-4xl": pathname === paths.registration,
-          "max-w-lg": compactForm && pathname !== paths.registration,
-        })}
+        className={clsx("mx-auto w-full min-w-0 px-4 py-7 sm:px-8 sm:py-10", compactForm ? "max-w-4xl" : "max-w-7xl")}
       >
-        {isLoading && <output className="block">{t("checkingYourSignIn")}</output>}
-        {!isLoading && isError && (
-          <p className="error" role="alert">
-            {t("couldNotCheckYourSignIn")}
-          </p>
-        )}
-        {!isLoading && !isError && (
-          <Outlet
-            context={
-              {
-                profile: profile ?? null,
-                checkingSession: isFetching || loggingOut,
-                refreshSession,
-              } satisfies SessionContext
-            }
-          />
-        )}
+        <div
+          className={clsx({
+            "mx-auto rounded-lg border border-line-subtle bg-white p-5 sm:p-8": compactForm,
+            "max-w-lg": compactForm && pathname !== paths.registration,
+          })}
+        >
+          {isLoading && <output className="block">{t("checkingYourSignIn")}</output>}
+          {!isLoading && isError && (
+            <p className="error" role="alert">
+              {t("couldNotCheckYourSignIn")}
+            </p>
+          )}
+          {!isLoading && !isError && (
+            <Outlet
+              context={
+                {
+                  profile: profile ?? null,
+                  checkingSession: isFetching || loggingOut,
+                  refreshSession,
+                } satisfies SessionContext
+              }
+            />
+          )}
+        </div>
       </main>
     </div>
   )

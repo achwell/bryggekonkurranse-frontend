@@ -5,11 +5,12 @@ import { z } from "zod"
 import { AuthRequestError, createUser, updateUser } from "@/api/client"
 import { zAdminUserUpdate, zJudgeQualification, zRole } from "@/api/generated/zod.gen"
 import { localizedValidationError, passwordSchema } from "@/features/auth/localCredentials"
+import { isSessionError } from "@/features/auth/sessionErrors"
 import { JudgeQualificationFields } from "@/features/judging/JudgeQualificationFields"
 import { ProfileInputs } from "@/features/profile/ProfileInputs"
 import { profileSchema, profileValues } from "@/features/profile/profileSchema"
 import { t } from "@/i18n/messages"
-import { secondaryButton } from "@/shared/forms/EditDialog"
+import { primaryButton, secondaryButton } from "@/shared/buttonStyles"
 import { FormInput } from "@/shared/forms/FormInput"
 import type { AdminUser } from "@/types"
 
@@ -77,11 +78,11 @@ export const UserEditor = ({ user, currentUserId, onSaved, onCancel, onAccessLos
       }
       onSaved(user ? t("userUpdated") : t("userCreated"))
     } catch (failure) {
+      if (isSessionError(failure)) {
+        onAccessLost()
+        return
+      }
       if (failure instanceof AuthRequestError) {
-        if (failure.status === 401 || failure.status === 403) {
-          onAccessLost()
-          return
-        }
         if (failure.status === 409) {
           setError("profile.email", { message: t("thisEmailAddressIsAlreadyInUse") }, { shouldFocus: true })
           return
@@ -169,7 +170,7 @@ export const UserEditor = ({ user, currentUserId, onSaved, onCancel, onAccessLos
           </p>
         )}
         <div className="flex flex-wrap gap-3 pt-2">
-          <button type="submit" className="primary w-auto!" disabled={!!user && !isDirty}>
+          <button type="submit" className={primaryButton} disabled={!!user && !isDirty}>
             {user ? t("saveChanges") : t("createUser")}
           </button>
           <button type="button" className={secondaryButton} onClick={onCancel}>

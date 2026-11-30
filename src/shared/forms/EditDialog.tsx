@@ -5,19 +5,19 @@ import { z } from "zod"
 
 import { AuthRequestError } from "@/api/client"
 import { localizedValidationError } from "@/features/auth/localCredentials"
+import { isSessionError } from "@/features/auth/sessionErrors"
 import { t } from "@/i18n/messages"
+import { dangerButton, primaryButton, secondaryButton } from "@/shared/buttonStyles"
 
 export class InputError extends Error {}
 
 const errorMessage = (failure: unknown, conflictMessage?: string) => {
   if (failure instanceof InputError) return failure.message
+  if (isSessionError(failure)) return t("youNoLongerHavePermissionToMakeThisChange")
   if (failure instanceof AuthRequestError) {
     switch (failure.status) {
       case 400:
         return t("checkTheFieldsAndTryAgain")
-      case 401:
-      case 403:
-        return t("youNoLongerHavePermissionToMakeThisChange")
       case 404:
         return t("thisItemNoLongerExistsCloseTheFormAnd")
       case 409:
@@ -29,10 +29,7 @@ const errorMessage = (failure: unknown, conflictMessage?: string) => {
   return t("couldNotSaveTheChangePleaseTryAgain")
 }
 
-export const secondaryButton =
-  "inline-flex min-h-10 items-center justify-center rounded-lg border border-harbor-300 px-3 py-2 text-sm font-semibold text-harbor-800 hover:bg-harbor-50"
-
-export const inputBox = "min-h-11 w-full rounded-lg border border-harbor-300 bg-harbor-50 px-3 py-2 text-base"
+export const inputBox = "min-h-11 w-full rounded-md border border-line-control bg-surface-subtle px-3 py-2 text-base"
 
 type NativeFormValues = Record<string, unknown>
 
@@ -299,7 +296,7 @@ export const EditDialog = ({
       ref={dialog}
       aria-labelledby={titleId}
       className={clsx(
-        "m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-auto rounded-2xl border border-harbor-200 bg-white p-5 text-harbor-950 shadow-xl backdrop:bg-harbor-950/45 sm:p-8",
+        "m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-auto rounded-lg border border-line-subtle bg-white p-5 text-ink shadow-xl backdrop:bg-ink/45 sm:p-8",
         {
           "max-w-6xl": wide,
           "max-w-2xl": !wide,
@@ -322,13 +319,7 @@ export const EditDialog = ({
             </p>
           )}
           <div className="flex flex-wrap gap-3 pt-2">
-            <button
-              disabled={!ready}
-              className={clsx({
-                "rounded-lg bg-red-800 px-4 py-2 font-semibold text-white hover:bg-red-900": destructive,
-                "primary w-auto!": !destructive,
-              })}
-            >
+            <button disabled={!ready} className={destructive ? dangerButton : primaryButton}>
               {submitLabel}
             </button>
             <button type="button" className={secondaryButton} onClick={dismiss}>

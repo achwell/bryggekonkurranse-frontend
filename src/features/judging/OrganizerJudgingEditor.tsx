@@ -83,7 +83,7 @@ export const OrganizerJudgingEditor = ({
             <FieldLabel required>{t("judgingSiteName")}</FieldLabel>{" "}
             <input name="name" defaultValue={editor.site.name} maxLength={160} required />
           </label>
-          <fieldset className="grid gap-2 rounded-lg border border-harbor-200 p-3">
+          <fieldset className="grid gap-2 rounded-lg border border-line-subtle p-3">
             <legend className="px-1 font-semibold">{t("judgesAtThisSite")}</legend>
             {!!workspace.judges.length && <CheckboxSelectionButtons name="judgeId" />}
             {workspace.judges.map((judge) => (
@@ -246,7 +246,7 @@ export const OrganizerJudgingEditor = ({
           <label>
             <FieldLabel required>{t("judgingPanelName")}</FieldLabel> <input name="name" maxLength={160} required />
           </label>
-          <fieldset className="grid gap-2 rounded-lg border border-harbor-200 p-3">
+          <fieldset className="grid gap-2 rounded-lg border border-line-subtle p-3">
             <legend className="px-1 font-semibold">{t("judgingPanelMembers")}</legend>
             <p>{t("judgingPanelNeedsTwoJudges")}</p>
             {!!workspace.judges.length && <CheckboxSelectionButtons name="judgeId" />}

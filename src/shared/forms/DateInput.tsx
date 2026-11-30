@@ -89,7 +89,7 @@ export const DateInput = ({ label, name, defaultValue = "", required, className 
         <button
           ref={buttonRef}
           type="button"
-          className="flex min-h-11 shrink-0 items-center justify-center rounded-lg border border-harbor-300 px-3 text-harbor-800 hover:bg-harbor-50"
+          className="flex min-h-11 shrink-0 items-center justify-center rounded-lg border border-line-control px-3 text-accent-strong hover:bg-surface-subtle"
           aria-label={`${t("datePicker")}: ${label}`}
           aria-expanded={open}
           onClick={() => setOpen(!open)}
@@ -110,7 +110,7 @@ export const DateInput = ({ label, name, defaultValue = "", required, className 
       </div>
       <input type="hidden" name={name} value={selected ? isoDate(selected) : ""} required={required} />
       {open && (
-        <div className="date-picker mt-2 w-fit max-w-full overflow-x-auto rounded-lg border border-harbor-300 bg-white p-2">
+        <div className="date-picker mt-2 w-fit max-w-full overflow-x-auto rounded-lg border border-line-control bg-white p-2">
           <DayPicker
             mode="single"
             locale={language === "nb" ? nb : enGB}

@@ -22,11 +22,11 @@ export const JudgeQualificationFields = ({
 }) => {
   const helpId = useId()
   return (
-    <fieldset className="grid gap-2 rounded-xl border border-harbor-200 p-3" aria-describedby={helpId}>
+    <fieldset className="grid gap-2 rounded-xl border border-line-subtle p-3" aria-describedby={helpId}>
       <legend className="px-1 font-semibold">
         <FieldLabel required>{t("judgeQualification")}</FieldLabel>
       </legend>
-      <p id={helpId} className="text-sm text-harbor-800">
+      <p id={helpId} className="text-sm text-accent-strong">
         {t("selectAtLeastOneQualification")}
       </p>
       {zJudgeQualification.options.map((qualification) => (

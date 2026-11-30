@@ -8,6 +8,7 @@ import { zJudgeQualification } from "@/api/generated/zod.gen"
 import { localizedValidationError } from "@/features/auth/localCredentials"
 import { JudgeQualificationFields } from "@/features/judging/JudgeQualificationFields"
 import { t } from "@/i18n/messages"
+import { primaryButton } from "@/shared/buttonStyles"
 import type { JudgeQualification, ProfileFields, ProfileInput } from "@/types"
 
 import { ProfileInputs } from "./ProfileInputs"
@@ -90,7 +91,7 @@ export const ProfileForm = ({ profile, judgeQualifications, onSaved }: ProfileFo
           </p>
         )}
         {saved && <output className="notice">{t("profileSaved")}</output>}
-        <button className="primary" disabled={!isDirty || isSubmitting}>
+        <button className={`${primaryButton} w-full`} disabled={!isDirty || isSubmitting}>
           {t("saveProfile")}
         </button>
       </form>

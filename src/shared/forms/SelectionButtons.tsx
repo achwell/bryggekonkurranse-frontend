@@ -1,8 +1,7 @@
 import type { MouseEvent } from "react"
 
 import { t } from "@/i18n/messages"
-
-import { secondaryButton } from "./EditDialog"
+import { secondaryButton } from "@/shared/buttonStyles"
 
 export const SelectionButtons = ({
   selectAll,

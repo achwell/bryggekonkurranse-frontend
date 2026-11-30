@@ -16,6 +16,8 @@ import {
 } from "@tanstack/react-table"
 
 import { t } from "@/i18n/messages"
+import { SortableHeader } from "@/shared/tables/SortableHeader"
+import { TablePagination } from "@/shared/tables/TablePagination"
 import type { AdminUser } from "@/types"
 
 import { roleLabels } from "./roleLabels"
@@ -60,7 +62,6 @@ export const UserTable = ({ users, currentUserId, onEdit, onDelete }: UserTableP
   })
   const rows = table.getRowModel().rows
   const matchCount = table.getFilteredRowModel().rows.length
-  const page = table.state.pagination.pageIndex + 1
 
   return (
     <div className="grid gap-4">
@@ -72,40 +73,28 @@ export const UserTable = ({ users, currentUserId, onEdit, onDelete }: UserTableP
           onChange={(event) => table.setGlobalFilter(event.target.value)}
         />
       </label>
-      <div className="overflow-x-auto rounded-xl border border-harbor-200">
+      <div className="overflow-x-auto rounded-xl border border-line-subtle">
         <table className="w-full text-left text-sm">
           <caption className="sr-only">{t("registeredUsers")}</caption>
-          <thead className="bg-harbor-50">
+          <thead className="bg-surface-subtle">
             {table.getHeaderGroups().map((group) => (
               <tr key={group.id}>
-                {group.headers.map((header) => {
-                  const sort = header.column.getIsSorted()
-                  return (
-                    <th
-                      key={header.id}
-                      scope="col"
-                      aria-sort={sort === "asc" ? "ascending" : sort === "desc" ? "descending" : undefined}
-                    >
-                      <button
-                        type="button"
-                        onClick={header.column.getToggleSortingHandler()}
-                        className="w-full px-3 py-3 text-left"
-                      >
-                        {flexRender(header.column.columnDef.header, header.getContext())}
-                        <span aria-hidden="true" className="ml-1">
-                          {sort === "asc" ? "↑" : sort === "desc" ? "↓" : "↕"}
-                        </span>
-                      </button>
-                    </th>
-                  )
-                })}
+                {group.headers.map((header) => (
+                  <SortableHeader
+                    key={header.id}
+                    sort={header.column.getIsSorted()}
+                    onSort={header.column.getToggleSortingHandler()}
+                  >
+                    {flexRender(header.column.columnDef.header, header.getContext())}
+                  </SortableHeader>
+                ))}
                 <th scope="col" className="px-3">
                   {t("actions")}
                 </th>
               </tr>
             ))}
           </thead>
-          <tbody className="divide-y divide-harbor-100">
+          <tbody className="divide-y divide-surface-highlight">
             {rows.map((row) => (
               <tr key={row.id}>
                 {row.getAllCells().map((cell) => (
@@ -153,27 +142,7 @@ export const UserTable = ({ users, currentUserId, onEdit, onDelete }: UserTableP
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
         <span>{t(matchCount === 1 ? "singleUserCount" : "userCount", { count: matchCount })}</span>
-        {matchCount > 0 && (
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              className="rounded-lg border border-harbor-300 px-3 py-2"
-              disabled={!table.getCanPreviousPage()}
-              onClick={() => table.previousPage()}
-            >
-              {t("previous")}
-            </button>
-            <span>{t("pageOf", { page, total: table.getPageCount() })}</span>
-            <button
-              type="button"
-              className="rounded-lg border border-harbor-300 px-3 py-2"
-              disabled={!table.getCanNextPage()}
-              onClick={() => table.nextPage()}
-            >
-              {t("next")}
-            </button>
-          </div>
-        )}
+        {matchCount > 0 && <TablePagination table={table} />}
       </div>
     </div>
   )

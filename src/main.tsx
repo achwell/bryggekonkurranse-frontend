@@ -35,9 +35,7 @@ const start = async () => {
   reactRoot.render(
     <StrictMode>
       <Provider store={store}>
-        <div className="grid min-h-dvh content-start px-2 py-3 sm:px-4 sm:py-5 lg:px-6">
-          <RouterProvider router={router} />
-        </div>
+        <RouterProvider router={router} />
       </Provider>
     </StrictMode>,
   )

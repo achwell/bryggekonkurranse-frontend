@@ -6,14 +6,15 @@ import { t } from "@/i18n/messages"
 
 interface Props {
   linkClass: string
+  onNavigate: () => void
 }
-const AnonymousHeader: FC<Props> = ({ linkClass }) => {
+const AnonymousHeader: FC<Props> = ({ linkClass, onNavigate }) => {
   return (
     <>
-      <NavLink to={paths.login} className={linkClass}>
+      <NavLink to={paths.login} className={linkClass} onClick={onNavigate}>
         {t("signIn")}
       </NavLink>
-      <NavLink to={paths.registration} className={linkClass}>
+      <NavLink to={paths.registration} className={linkClass} onClick={onNavigate}>
         {t("createAccount")}
       </NavLink>
     </>
