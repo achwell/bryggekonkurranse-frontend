@@ -16,6 +16,25 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v7
 
+      - name: Check backend repository configuration
+        shell: bash
+        env:
+          BACKEND_REPOSITORY: ${{ vars.BRYGGETEST_BACKEND_REPOSITORY }}
+        run: |
+          if [[ -z "$BACKEND_REPOSITORY" ]]; then
+            echo "::error::Set BRYGGETEST_BACKEND_REPOSITORY to the backend owner/repository."
+            exit 1
+          fi
+
+      - name: Check out backend catalogs
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ vars.BRYGGETEST_BACKEND_REPOSITORY }}
+          ssh-key: ${{ secrets.BRYGGETEST_REPOSITORY_SSH_KEY }}
+          token: ${{ secrets.BRYGGETEST_REPOSITORY_TOKEN || github.token }}
+          path: backend
+          persist-credentials: false
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -26,6 +45,8 @@ jobs:
         run: npm ci --registry=https://registry.npmjs.org
 
       - name: Build frontend
+        env:
+          CATALOG_DIR: ${{ github.workspace }}/backend/src/main/resources/i18n
         run: npm run build
 
       - name: Package build
