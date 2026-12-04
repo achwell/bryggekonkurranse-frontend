@@ -1,20 +1,21 @@
-import { AuthRequestError, createUser, updateUser } from "@/api/client";
-import { zAdminUserUpdate, zJudgeQualification, zRole } from "@/api/generated/zod.gen";
-import { localizedValidationError, passwordSchema } from "@/features/auth/localCredentials";
-import { isSessionError } from "@/features/auth/sessionErrors";
-import { JudgeQualificationFields } from "@/features/judging/JudgeQualificationFields";
-import { ProfileInputs } from "@/features/profile/ProfileInputs";
-import { profileSchema, profileValues } from "@/features/profile/profileSchema";
-import { t } from "@/i18n/messages";
-import { primaryButton, secondaryButton } from "@/shared/buttonStyles";
-import { FormInput } from "@/shared/forms/FormInput";
-import type { AdminUser } from "@/types";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
-import { Controller, useForm, useWatch } from "react-hook-form";
-import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod"
+import { useEffect } from "react"
+import { Controller, useForm, useWatch } from "react-hook-form"
+import { z } from "zod"
 
-import { roleLabels } from "./roleLabels";
+import { AuthRequestError, createUser, updateUser } from "@/api/client"
+import { zAdminUserUpdate, zJudgeQualification, zRole } from "@/api/generated/zod.gen"
+import { localizedValidationError, passwordSchema } from "@/features/auth/localCredentials"
+import { isSessionError } from "@/features/auth/sessionErrors"
+import { JudgeQualificationFields } from "@/features/judging/JudgeQualificationFields"
+import { ProfileInputs } from "@/features/profile/ProfileInputs"
+import { profileSchema, profileValues } from "@/features/profile/profileSchema"
+import { t } from "@/i18n/messages"
+import { primaryButton, secondaryButton } from "@/shared/buttonStyles"
+import { FormInput } from "@/shared/forms/FormInput"
+import type { AdminUser } from "@/types"
+
+import { roleLabels } from "./roleLabels"
 
 const roles = zRole.options
 const credentials = z.object({ password: z.string() })
@@ -40,8 +41,8 @@ export const UserEditor = ({ user, currentUserId, onSaved, onCancel, onAccessLos
     control,
     handleSubmit,
     setError,
-      setFocus,
-      setValue,
+    setFocus,
+    setValue,
     formState: { errors, isDirty, isSubmitting },
   } = useForm({
     resolver: zodResolver(schema, { error: localizedValidationError }),
@@ -53,9 +54,9 @@ export const UserEditor = ({ user, currentUserId, onSaved, onCancel, onAccessLos
     },
   })
 
-    useEffect(() => {
-        setFocus("profile.first_name");
-    }, [setFocus]);
+  useEffect(() => {
+    setFocus("profile.first_name")
+  }, [setFocus])
 
   const formRoles = useWatch({ control, name: "roles" })
 
@@ -110,7 +111,7 @@ export const UserEditor = ({ user, currentUserId, onSaved, onCancel, onAccessLos
           registerField={(key) => register(`profile.${key}`)}
           errors={errors.profile ?? {}}
           namesInRow={!user}
-            setCity={(city) => setValue("profile.city", city, { shouldDirty: true, shouldValidate: true })}
+          setCity={(city) => setValue("profile.city", city, { shouldDirty: true, shouldValidate: true })}
         />
         {user && (
           <fieldset className="flex flex-wrap gap-4">

@@ -1,14 +1,14 @@
-import assert from 'node:assert/strict';
-import { after, afterEach, before, test } from 'node:test';
+import assert from "node:assert/strict"
+import { after, afterEach, before, test } from "node:test"
 
-import { configureStore } from '@reduxjs/toolkit';
-import { JSDOM } from 'jsdom';
-import { createElement } from 'react';
-import { Provider } from 'react-redux';
-import { MemoryRouter, useLocation } from 'react-router';
-import { createServer } from 'vite';
+import { configureStore } from "@reduxjs/toolkit"
+import { JSDOM } from "jsdom"
+import { createElement } from "react"
+import { Provider } from "react-redux"
+import { MemoryRouter, useLocation } from "react-router"
+import { createServer } from "vite"
 
-import { readCatalog } from '../scripts/message-catalogs.mjs';
+import { readCatalog } from "../scripts/message-catalogs.mjs"
 
 const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost" })
 globalThis.window = dom.window
@@ -802,17 +802,18 @@ test("filters users by any selected role before search and pagination", async ()
     ["Arrangør", ["ORGANIZER"]],
     ["Uten rolle", []],
   ].map(([displayName, roles], index) => ({ id: String(index), displayName, roles, profile: {} }))
-    const view = render(
-        createElement(
-            MemoryRouter,
-            null,
-            createElement(UserTable, {
-                users, currentUserId: '0', onEdit: () => {
-                }, onDelete: () => {
-                }
-            })
-        )
-    );
+  const view = render(
+    createElement(
+      MemoryRouter,
+      null,
+      createElement(UserTable, {
+        users,
+        currentUserId: "0",
+        onEdit: () => {},
+        onDelete: () => {},
+      }),
+    ),
+  )
   const visibleNames = () =>
     Array.from(view.container.querySelectorAll("tbody:last-child tr td:first-child"), (cell) => cell.textContent)
 
@@ -853,7 +854,7 @@ test("keeps user table filters, sorting and current page when cancelling or savi
         address: "Testveien 1",
         zip: "0123",
         city: "Oslo",
-          phone: '+47 999 99 999'
+        phone: "+47 999 99 999",
       },
     }
   })
@@ -873,16 +874,16 @@ test("keeps user table filters, sorting and current page when cancelling or savi
     }
     throw new Error(`Unexpected request: ${request.method} ${path}`)
   }
-    const view = render(
-        createElement(
-            MemoryRouter,
-            null,
-            createElement(AdminUsers, {
-                currentUserId: 'admin', refreshSession: async () => {
-                }
-            })
-        )
-    );
+  const view = render(
+    createElement(
+      MemoryRouter,
+      null,
+      createElement(AdminUsers, {
+        currentUserId: "admin",
+        refreshSession: async () => {},
+      }),
+    ),
+  )
   const table = await view.findByRole("table")
   await user.type(view.getByRole("searchbox"), "Testbruker")
   const sortButton = within(table).getByRole("button", { name: "Navn" })
@@ -917,91 +918,90 @@ test("keeps user table filters, sorting and current page when cancelling or savi
   assert.equal(loads, 2)
 })
 
-test('shows the general error page for an uncaught render error outside a route', async () => {
-    const { AppErrorBoundary } = await server.ssrLoadModule('/src/app/RouteError.tsx');
-    const BrokenApp = () => {
-        throw new Error('Simulated render failure');
-    };
-    const view = render(createElement(AppErrorBoundary, null, createElement(BrokenApp)), {
-        onCaughtError: () => {
-        }
-    });
-    assert.match(view.getByRole('alert').textContent, /Det oppstod en uventet feil/);
-    assert.ok(view.getByRole('button', { name: 'Prøv igjen' }));
-    assert.equal(view.getByRole('link', { name: 'Til forsiden' }).getAttribute('href'), '/');
-    assert.equal(view.queryByText('Simulated render failure'), null);
-});
+test("shows the general error page for an uncaught render error outside a route", async () => {
+  const { AppErrorBoundary } = await server.ssrLoadModule("/src/app/RouteError.tsx")
+  const BrokenApp = () => {
+    throw new Error("Simulated render failure")
+  }
+  const view = render(createElement(AppErrorBoundary, null, createElement(BrokenApp)), {
+    onCaughtError: () => {},
+  })
+  assert.match(view.getByRole("alert").textContent, /Det oppstod en uventet feil/)
+  assert.ok(view.getByRole("button", { name: "Prøv igjen" }))
+  assert.equal(view.getByRole("link", { name: "Til forsiden" }).getAttribute("href"), "/")
+  assert.equal(view.queryByText("Simulated render failure"), null)
+})
 
-test('ignores whitespace-only differences within style text, profiles and category names', async () => {
-    const { StyleVersionChanges } = await server.ssrLoadModule('/src/features/style-guidelines/StyleVersionChanges.tsx');
-    const previous = [
+test("ignores whitespace-only differences within style text, profiles and category names", async () => {
+  const { StyleVersionChanges } = await server.ssrLoadModule("/src/features/style-guidelines/StyleVersionChanges.tsx")
+  const previous = [
+    {
+      number: 1,
+      name: "Test kategori",
+      styles: [
         {
-            number: 1,
-            name: 'Test kategori',
-            styles: [
-                {
-                    code: 'S01',
-                    name: 'Test stil',
-                    notes: 'Lys   og klar',
-                    profile: { aroma: 'Malt\nHumle' },
-                    entryFields: [{ id: 'field', label: 'Navn på stil', type: 'TEXT', required: false }]
-                }
-            ]
-        }
-    ];
-    const changedWhitespace = [
+          code: "S01",
+          name: "Test stil",
+          notes: "Lys   og klar",
+          profile: { aroma: "Malt\nHumle" },
+          entryFields: [{ id: "field", label: "Navn på stil", type: "TEXT", required: false }],
+        },
+      ],
+    },
+  ]
+  const changedWhitespace = [
+    {
+      number: 2,
+      name: "Test\n kategori ",
+      styles: [
         {
-            number: 2,
-            name: 'Test\n kategori ',
-            styles: [
-                {
-                    code: 'S02',
-                    name: ' Test stil ',
-                    notes: 'Lys og klar\n',
-                    profile: { aroma: 'Malt Humle' },
-                    entryFields: [{ id: 'field', label: 'Navn på   stil', type: 'TEXT', required: false }]
-                }
-            ]
-        }
-    ];
-    const view = render(
-        createElement(StyleVersionChanges, {
-            before: previous,
-            after: changedWhitespace,
-            positionalCodes: true
-        })
-    );
-    assert.ok(view.getByText('Ingen endringer i kategorier eller stiler.'));
-    view.rerender(
-        createElement(StyleVersionChanges, {
-            before: previous,
-            after: [
-                {
-                    ...changedWhitespace[ 0 ],
-                    styles: [{ ...changedWhitespace[ 0 ].styles[ 0 ], notes: 'Mørk og klar' }]
-                }
-            ],
-            positionalCodes: true
-        })
-    );
-    assert.ok(view.getByText(/Test\s+kategori\s+· Endret/));
-});
+          code: "S02",
+          name: " Test stil ",
+          notes: "Lys og klar\n",
+          profile: { aroma: "Malt Humle" },
+          entryFields: [{ id: "field", label: "Navn på   stil", type: "TEXT", required: false }],
+        },
+      ],
+    },
+  ]
+  const view = render(
+    createElement(StyleVersionChanges, {
+      before: previous,
+      after: changedWhitespace,
+      positionalCodes: true,
+    }),
+  )
+  assert.ok(view.getByText("Ingen endringer i kategorier eller stiler."))
+  view.rerender(
+    createElement(StyleVersionChanges, {
+      before: previous,
+      after: [
+        {
+          ...changedWhitespace[0],
+          styles: [{ ...changedWhitespace[0].styles[0], notes: "Mørk og klar" }],
+        },
+      ],
+      positionalCodes: true,
+    }),
+  )
+  assert.ok(view.getByText(/Test\s+kategori\s+· Endret/))
+})
 
-test('marks changed words and numbers without including whitespace or shared words', async () => {
-    const { changedText } = await server.ssrLoadModule('/src/features/style-guidelines/styleTextDiff.ts');
-    const before = 'Lys  malt. 1044–1050. Lite humle.';
-    const after = 'Mørk malt. 1044–1055. Mer humle.';
-    const marks = (value, other) =>
-        changedText(value, other)
-            .filter(({ changed }) => changed)
-            .map(({ text }) => text);
-    assert.deepEqual(marks(before, after), ['Lys', '1050', 'Lite']);
-    assert.deepEqual(marks(after, before), ['Mørk', '1055', 'Mer']);
-    assert.deepEqual(marks('Lys\nmalt', ' Lys malt '), []);
-    assert.equal(
-        changedText(before, after)
-            .map(({ text }) => text)
-            .join(''),
-        before
-    );
-});
+test("marks changed words and numbers without including whitespace or shared words", async () => {
+  const { changedText } = await server.ssrLoadModule("/src/features/style-guidelines/styleTextDiff.ts")
+  const before = "Lys  malt. 1044–1050. Lite humle."
+  const after = "Mørk malt. 1044–1055. Mer humle."
+  const marks = (value, other) =>
+    changedText(value, other)
+      .filter(({ changed }) => changed)
+      .map(({ text }) => text)
+  assert.deepEqual(marks(before, after), ["Lys", "1050", "Lite"])
+  assert.deepEqual(marks(after, before), ["Mørk", "1055", "Mer"])
+  assert.deepEqual(marks("Lys\nmalt", " Lys malt "), [])
+  assert.equal(
+    changedText(before, after)
+      .map(({ text }) => text)
+      .join(""),
+    before,
+  )
+})

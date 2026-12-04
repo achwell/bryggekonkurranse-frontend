@@ -1,26 +1,33 @@
-import { AuthRequestError, createCompetition, deleteCompetition, updateCompetition, updateCompetitionOrganizers } from "@/api/client";
-import { paths } from "@/app/paths";
-import { refreshSessionOnError } from "@/features/auth/sessionErrors";
-import { JudgeAssignments } from "@/features/judging/JudgeAssignments";
-import { OrganizerJudging } from "@/features/judging/OrganizerJudging";
-import { CompetitionResults } from "@/features/results/CompetitionResults";
-import { invalidateRanking } from "@/features/results/resultsApi";
-import { t } from "@/i18n/messages";
-import { dangerButton, primaryButton, secondaryButton } from "@/shared/buttonStyles";
-import { formatDate } from "@/shared/formatDate";
-import { EditDialog } from "@/shared/forms/EditDialog";
-import { LoadError } from "@/shared/LoadError";
-import type { CompetitionDetails, Profile } from "@/types";
-import { useEffect, useRef, useState } from "react";
-import { useDispatch } from "react-redux";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { useEffect, useRef, useState } from "react"
+import { useDispatch } from "react-redux"
+import { Link, useNavigate, useSearchParams } from "react-router"
 
-import { BeerEntries } from "./BeerEntries";
-import { useBeerEntriesQuery } from "./beerEntriesApi";
-import { CompetitionEditor } from "./CompetitionEditor";
-import { CompetitionOrganizersEditor } from "./CompetitionOrganizersEditor";
-import { useCompetitionsQuery } from "./competitionsApi";
-import { competitionLink, CompetitionTable } from "./CompetitionTable";
+import {
+  AuthRequestError,
+  createCompetition,
+  deleteCompetition,
+  updateCompetition,
+  updateCompetitionOrganizers,
+} from "@/api/client"
+import { paths } from "@/app/paths"
+import { refreshSessionOnError } from "@/features/auth/sessionErrors"
+import { JudgeAssignments } from "@/features/judging/JudgeAssignments"
+import { OrganizerJudging } from "@/features/judging/OrganizerJudging"
+import { CompetitionResults } from "@/features/results/CompetitionResults"
+import { invalidateRanking } from "@/features/results/resultsApi"
+import { t } from "@/i18n/messages"
+import { dangerButton, primaryButton, secondaryButton } from "@/shared/buttonStyles"
+import { formatDate } from "@/shared/formatDate"
+import { EditDialog } from "@/shared/forms/EditDialog"
+import { LoadError } from "@/shared/LoadError"
+import type { CompetitionDetails, Profile } from "@/types"
+
+import { BeerEntries } from "./BeerEntries"
+import { useBeerEntriesQuery } from "./beerEntriesApi"
+import { CompetitionEditor } from "./CompetitionEditor"
+import { CompetitionOrganizersEditor } from "./CompetitionOrganizersEditor"
+import { useCompetitionsQuery } from "./competitionsApi"
+import { competitionLink, CompetitionTable } from "./CompetitionTable"
 
 type Editor = { kind: "create" } | { kind: "edit" | "delete" | "organizers"; competition: CompetitionDetails }
 
@@ -39,19 +46,19 @@ export const Competitions = ({
   const query = useCompetitionsQuery()
   const selectedId = search.get("konkurranse")
   const selected = query.data?.find((competition) => competition.id === selectedId)
-    const list = useRef<HTMLDivElement>(null);
-    const returnFocus = useRef<string | null>(null);
-    useEffect(() => {
-        if (selectedId || !returnFocus.current) {
-            return;
-        }
-        const links = list.current?.querySelectorAll<HTMLAnchorElement>("a[data-competition-id]");
-        const previous = Array.from(links ?? []).find((link) => link.dataset.competitionId === returnFocus.current);
-        const target = previous ?? list.current?.querySelector<HTMLInputElement>("input[type=\"search\"]");
-        target?.focus();
-        returnFocus.current = null;
-    }, [selectedId])
-    const isBrewer = profile.roles.includes("BREWER")
+  const list = useRef<HTMLDivElement>(null)
+  const returnFocus = useRef<string | null>(null)
+  useEffect(() => {
+    if (selectedId || !returnFocus.current) {
+      return
+    }
+    const links = list.current?.querySelectorAll<HTMLAnchorElement>("a[data-competition-id]")
+    const previous = Array.from(links ?? []).find((link) => link.dataset.competitionId === returnFocus.current)
+    const target = previous ?? list.current?.querySelector<HTMLInputElement>('input[type="search"]')
+    target?.focus()
+    returnFocus.current = null
+  }, [selectedId])
+  const isBrewer = profile.roles.includes("BREWER")
   const ownEntries = useBeerEntriesQuery(selected?.id ?? "", { skip: !selected || !isBrewer })
   const isAdmin = profile.roles.includes("ADMIN")
   const isOrganizer = profile.roles.includes("ORGANIZER")
@@ -137,14 +144,14 @@ export const Competitions = ({
                   {t("manageOrganizers")}
                 </button>
               )}
-                <Link
-                    className={secondaryButton}
-                    to={competitionLink(null, search)}
-                    preventScrollReset
-                    onClick={() => {
-                        returnFocus.current = selected.id;
-                    }}
-                >
+              <Link
+                className={secondaryButton}
+                to={competitionLink(null, search)}
+                preventScrollReset
+                onClick={() => {
+                  returnFocus.current = selected.id
+                }}
+              >
                 {t("backToCompetitions")}
               </Link>
             </div>
@@ -204,7 +211,7 @@ export const Competitions = ({
       )}
       {selectedId && query.data && !selected && <p className="notice mb-3">{t("competitionNotFound")}</p>}
       {query.data && (
-          <div ref={list} hidden={!!selected}>
+        <div ref={list} hidden={!!selected}>
           {query.data.length ? <CompetitionTable competitions={query.data} /> : <p>{t("thereAreNoCompetitionsYet")}</p>}
         </div>
       )}
@@ -215,7 +222,7 @@ export const Competitions = ({
             save(async () => {
               const { data } = await createCompetition({ body, throwOnError: true })
               await query.refetch()
-                void navigate(competitionLink(data.id, search), { preventScrollReset: true });
+              void navigate(competitionLink(data.id, search), { preventScrollReset: true })
               setNotice(t("competitionCreated"))
             })
           }
@@ -263,7 +270,7 @@ export const Competitions = ({
             save(async () => {
               await deleteCompetition({ path: { id: activeEditor.competition.id }, throwOnError: true })
               await query.refetch()
-                void navigate(competitionLink(null, search), { preventScrollReset: true });
+              void navigate(competitionLink(null, search), { preventScrollReset: true })
               setNotice(t("competitionDeleted"))
             })
           }

@@ -1,12 +1,12 @@
-import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
-import { execFileSync, spawn } from 'node:child_process';
-import { once } from 'node:events';
-import { readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { setTimeout as delay } from 'node:timers/promises';
+import assert from "node:assert/strict"
+import { execFileSync, spawn } from "node:child_process"
+import { randomUUID } from "node:crypto"
+import { once } from "node:events"
+import { readFile, writeFile } from "node:fs/promises"
+import { join } from "node:path"
+import { setTimeout as delay } from "node:timers/promises"
 
-import { preview } from 'vite';
+import { preview } from "vite"
 
 const [backendPort, temp, database, competitionId] = process.argv.slice(2)
 const rounds = JSON.parse(await readFile(join(temp, "rounds.json"), "utf8"))
@@ -23,20 +23,20 @@ const waitFor = async (description, probe) => {
   throw new Error(`Timed out waiting for ${description}`)
 }
 
-let blockedModule;
+let blockedModule
 const frontend = await preview({
   configFile: false,
   plugins: [
     {
-      name: 'bryggetest-module-failure',
+      name: "bryggetest-module-failure",
       configurePreviewServer: (server) => {
         server.middlewares.use((request, response, next) => {
-          if (!blockedModule || !request.url?.startsWith(`/assets/${blockedModule}-`)) return next();
-          response.writeHead(503, { 'Cache-Control': 'no-store' });
-          response.end();
-        });
-      }
-    }
+          if (!blockedModule || !request.url?.startsWith(`/assets/${blockedModule}-`)) return next()
+          response.writeHead(503, { "Cache-Control": "no-store" })
+          response.end()
+        })
+      },
+    },
   ],
   preview: {
     host: "127.0.0.1",
@@ -124,42 +124,42 @@ try {
   }
 
   const retryPage = () =>
-      evaluate(
-          `Array.from(document.querySelectorAll("main button")).find(button => button.textContent.trim() === "Prøv igjen").click()`
-      );
+    evaluate(
+      `Array.from(document.querySelectorAll("main button")).find(button => button.textContent.trim() === "Prøv igjen").click()`,
+    )
   const assertRouteRetry = async ({ module, url, message, recovered }) => {
-    blockedModule = module;
-    await send('Page.navigate', { url });
+    blockedModule = module
+    await send("Page.navigate", { url })
     await waitFor(`the error for ${module}`, () =>
-        evaluate(`location.href === ${JSON.stringify(url)} &&
-        document.querySelector('main [role="alert"]')?.textContent.includes(${JSON.stringify(message)})`)
-    );
-    assert.equal(await evaluate('location.href'), url);
-    blockedModule = undefined;
-    await retryPage();
-    await waitFor(`${module} to recover after retry`, recovered);
-    assert.equal(await evaluate('location.href'), url);
-  };
+      evaluate(`location.href === ${JSON.stringify(url)} &&
+        document.querySelector('main [role="alert"]')?.textContent.includes(${JSON.stringify(message)})`),
+    )
+    assert.equal(await evaluate("location.href"), url)
+    blockedModule = undefined
+    await retryPage()
+    await waitFor(`${module} to recover after retry`, recovered)
+    assert.equal(await evaluate("location.href"), url)
+  }
   const menuNavigate = (path) =>
-      evaluate(`(() => {
+    evaluate(`(() => {
       const menu = document.querySelector("header details")
       menu.querySelector("summary").click()
       menu.querySelector(${JSON.stringify(`nav a[href="${path}"]`)}).click()
-    })()`);
+    })()`)
 
   const pressKey = async (key) => {
-    const windowsVirtualKeyCode = { Tab: 9, Enter: 13, Escape: 27 }[ key ];
-    await send('Input.dispatchKeyEvent', {
-      type: key === 'Enter' ? 'keyDown' : 'rawKeyDown',
+    const windowsVirtualKeyCode = { Tab: 9, Enter: 13, Escape: 27 }[key]
+    await send("Input.dispatchKeyEvent", {
+      type: key === "Enter" ? "keyDown" : "rawKeyDown",
       key,
       code: key,
       windowsVirtualKeyCode,
-      text: key === 'Enter' ? '\r' : undefined
-    });
-    await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key, windowsVirtualKeyCode });
-  };
-  const focus = (selector) => evaluate(`document.querySelector(${JSON.stringify(selector)}).focus()`);
-  const isFocused = (selector) => evaluate(`document.activeElement.matches(${JSON.stringify(selector)})`);
+      text: key === "Enter" ? "\r" : undefined,
+    })
+    await send("Input.dispatchKeyEvent", { type: "keyUp", key, code: key, windowsVirtualKeyCode })
+  }
+  const focus = (selector) => evaluate(`document.querySelector(${JSON.stringify(selector)}).focus()`)
+  const isFocused = (selector) => evaluate(`document.activeElement.matches(${JSON.stringify(selector)})`)
 
   const assertWithinViewport = async (selector) => {
     const outside = await evaluate(`Array.from(document.querySelectorAll(${JSON.stringify(selector)}))
@@ -192,71 +192,71 @@ try {
      FROM competitions competition CROSS JOIN competition_judging_stages source
      WHERE competition.name LIKE 'Bryggetest %' AND source.competition_id = '${competitionId}'`,
   ])
-  await send('Network.setCacheDisabled', { cacheDisabled: true });
-  const unknownPage = '/finnes-ikke/ukjent?fra=bryggetest';
+  await send("Network.setCacheDisabled", { cacheDisabled: true })
+  const unknownPage = "/finnes-ikke/ukjent?fra=bryggetest"
   const visitUnknownPage = async () => {
-    await send('Page.navigate', { url: base + unknownPage });
-    await waitFor('the 404 page and its menu', () =>
-        evaluate(`location.pathname + location.search === ${JSON.stringify(unknownPage)} &&
+    await send("Page.navigate", { url: base + unknownPage })
+    await waitFor("the 404 page and its menu", () =>
+      evaluate(`location.pathname + location.search === ${JSON.stringify(unknownPage)} &&
         document.querySelector("main h1")?.textContent === "404 – Siden finnes ikke" &&
-        !!document.querySelector("header details summary")`)
-    );
-  };
-  await visitUnknownPage();
-  await menuNavigate('/registrering');
-  await waitFor('registration from the 404 menu', () =>
-      evaluate('location.pathname === "/registrering" && !!document.querySelector("main form")')
-  );
-  await visitUnknownPage();
-  const homeLink = 'main a[href="/"]';
-  assert.equal(await evaluate(`document.querySelector(${JSON.stringify(homeLink)}).textContent`), 'Til forsiden');
-  await focus(homeLink);
-  await pressKey('Enter');
-  await waitFor('the home route from the 404 page', () =>
-      evaluate('location.pathname === "/innlogging" && !!document.querySelector("main input[type=password]")')
-  );
+        !!document.querySelector("header details summary")`),
+    )
+  }
+  await visitUnknownPage()
+  await menuNavigate("/registrering")
+  await waitFor("registration from the 404 menu", () =>
+    evaluate('location.pathname === "/registrering" && !!document.querySelector("main form")'),
+  )
+  await visitUnknownPage()
+  const homeLink = 'main a[href="/"]'
+  assert.equal(await evaluate(`document.querySelector(${JSON.stringify(homeLink)}).textContent`), "Til forsiden")
+  await focus(homeLink)
+  await pressKey("Enter")
+  await waitFor("the home route from the 404 page", () =>
+    evaluate('location.pathname === "/innlogging" && !!document.querySelector("main input[type=password]")'),
+  )
 
-  blockedModule = 'CompetitionsRoute';
-  await signIn('arrangor01@bryggetest.example');
+  blockedModule = "CompetitionsRoute"
+  await signIn("arrangor01@bryggetest.example")
   const competitionError = () =>
-      evaluate(`document.querySelector('main [role="alert"]')?.textContent.includes("feil på konkurransesiden") &&
-      Array.from(document.querySelectorAll("main button")).some(button => button.textContent.trim() === "Prøv igjen")`);
-  await waitFor('the competitions error and retry action', competitionError).catch(async (error) => {
-    throw new Error(await evaluate('location.pathname + \': \' + document.body.innerText.slice(0, 240)'), {
-      cause: error
-    });
-  });
-  await menuNavigate('/min-konto');
-  await waitFor('the account route from the error page\'s menu', () =>
-      evaluate(`location.pathname === "/min-konto" && !document.querySelector('main [role="alert"]') &&
-      !!document.querySelector("main h1")`)
-  );
-  await menuNavigate('/konkurranser');
-  await waitFor('the competition route to show its error again', competitionError);
-  blockedModule = undefined;
-  await retryPage();
-  await waitFor('the competitions retry to load the table', () =>
-      evaluate(`!!document.querySelector('main input[type="search"]')`)
-  );
+    evaluate(`document.querySelector('main [role="alert"]')?.textContent.includes("feil på konkurransesiden") &&
+      Array.from(document.querySelectorAll("main button")).some(button => button.textContent.trim() === "Prøv igjen")`)
+  await waitFor("the competitions error and retry action", competitionError).catch(async (error) => {
+    throw new Error(await evaluate("location.pathname + ': ' + document.body.innerText.slice(0, 240)"), {
+      cause: error,
+    })
+  })
+  await menuNavigate("/min-konto")
+  await waitFor("the account route from the error page's menu", () =>
+    evaluate(`location.pathname === "/min-konto" && !document.querySelector('main [role="alert"]') &&
+      !!document.querySelector("main h1")`),
+  )
+  await menuNavigate("/konkurranser")
+  await waitFor("the competition route to show its error again", competitionError)
+  blockedModule = undefined
+  await retryPage()
+  await waitFor("the competitions retry to load the table", () =>
+    evaluate(`!!document.querySelector('main input[type="search"]')`),
+  )
 
-  blockedModule = 'router';
+  blockedModule = "router"
   await send("Page.navigate", { url: base + "/konkurranser" })
-  await waitFor('the general startup error with a home link', () =>
-      evaluate(`document.querySelector('main [role="alert"]')?.textContent.includes("uventet feil") &&
-      !!document.querySelector('main a[href="/"]')`)
-  );
-  blockedModule = undefined;
-  await retryPage();
+  await waitFor("the general startup error with a home link", () =>
+    evaluate(`document.querySelector('main [role="alert"]')?.textContent.includes("uventet feil") &&
+      !!document.querySelector('main a[href="/"]')`),
+  )
+  blockedModule = undefined
+  await retryPage()
   const search = 'main input[type="search"]'
-  const findCompetition = `main a[data-competition-id="${competitionId}"]`;
+  const findCompetition = `main a[data-competition-id="${competitionId}"]`
   const sortHeader = "main th[aria-sort]"
   await waitFor("the competition list", () => evaluate(`!!document.querySelector(${JSON.stringify(search)})`))
-  await focus(search);
-  await send('Input.insertText', { text: 'Bryggetest' });
-  await waitFor('the search to be saved in the URL', () =>
-      evaluate('new URL(location.href).searchParams.get("sok") === "Bryggetest"')
-  );
-  await evaluate(`document.querySelector(${JSON.stringify(sortHeader + ' button')}).click()`);
+  await focus(search)
+  await send("Input.insertText", { text: "Bryggetest" })
+  await waitFor("the search to be saved in the URL", () =>
+    evaluate('new URL(location.href).searchParams.get("sok") === "Bryggetest"'),
+  )
+  await evaluate(`document.querySelector(${JSON.stringify(sortHeader + " button")}).click()`)
   await waitFor("descending competition names", () =>
     evaluate(`document.querySelector(${JSON.stringify(sortHeader)})?.ariaSort === "descending"`),
   )
@@ -268,7 +268,7 @@ try {
     evaluate(`!!document.querySelector(${JSON.stringify(findCompetition)})`),
   )
   await evaluate(`document.querySelector(${JSON.stringify(findCompetition)}).click()`)
-  const backLink = 'main a[href^="/konkurranser?"]:not([data-competition-id])';
+  const backLink = 'main a[href^="/konkurranser?"]:not([data-competition-id])'
   await waitFor("the organiser's competition actions", () =>
     evaluate(
       `Array.from(document.querySelectorAll("main button")).some(button => button.textContent === "Slett konkurranse")`,
@@ -283,17 +283,17 @@ try {
     await evaluate(`document.querySelector(${JSON.stringify(backLink)}).textContent`),
     "Tilbake til konkurranser",
   )
-  const editCompetition = 'main section[aria-label="Bryggetest"] > div:first-child button';
-  await focus(editCompetition);
-  assert.ok(await isFocused(editCompetition));
-  await pressKey('Enter');
-  await waitFor('the competition editor to open', () => evaluate('!!document.querySelector("dialog[open]")'));
-  await pressKey('Tab');
-  assert.ok(await isFocused('dialog[open] *'));
-  await pressKey('Escape');
-  await waitFor('the editor to restore focus', () => isFocused(editCompetition));
-  await focus(backLink);
-  await pressKey('Enter');
+  const editCompetition = 'main section[aria-label="Bryggetest"] > div:first-child button'
+  await focus(editCompetition)
+  assert.ok(await isFocused(editCompetition))
+  await pressKey("Enter")
+  await waitFor("the competition editor to open", () => evaluate('!!document.querySelector("dialog[open]")'))
+  await pressKey("Tab")
+  assert.ok(await isFocused("dialog[open] *"))
+  await pressKey("Escape")
+  await waitFor("the editor to restore focus", () => isFocused(editCompetition))
+  await focus(backLink)
+  await pressKey("Enter")
   await waitFor("the competition list with the create action", () => evaluate(`!!(${createButton})`))
   assert.equal(await evaluate(`document.querySelector(${JSON.stringify(search)}).getClientRects().length`), 1)
   assert.equal(await evaluate(`document.querySelector(${JSON.stringify(search)}).value`), "Bryggetest")
@@ -301,145 +301,145 @@ try {
   assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("main tbody a"), link => link.textContent)'), [
     "Bryggetest",
   ])
-  await waitFor('the competition list to restore focus', () => isFocused(findCompetition));
-  const listUrl = await evaluate('location.href');
-  assert.equal(new URL(listUrl).searchParams.get('side'), '2');
-  assert.equal(new URL(listUrl).searchParams.get('sortering'), 'name.desc');
+  await waitFor("the competition list to restore focus", () => isFocused(findCompetition))
+  const listUrl = await evaluate("location.href")
+  assert.equal(new URL(listUrl).searchParams.get("side"), "2")
+  assert.equal(new URL(listUrl).searchParams.get("sortering"), "name.desc")
   await assertRouteRetry({
-    module: 'CompetitionsRoute',
+    module: "CompetitionsRoute",
     url: listUrl,
-    message: 'feil på konkurransesiden',
+    message: "feil på konkurransesiden",
     recovered: () =>
-        evaluate(`document.querySelector(${JSON.stringify(search)})?.value === "Bryggetest" &&
+      evaluate(`document.querySelector(${JSON.stringify(search)})?.value === "Bryggetest" &&
         document.querySelector(${JSON.stringify(sortHeader)})?.ariaSort === "descending" &&
-        !!document.querySelector(${JSON.stringify(findCompetition)})`)
-  });
+        !!document.querySelector(${JSON.stringify(findCompetition)})`),
+  })
   await assertWithinViewport('main input[type="search"], main > div > button[type="button"]')
-  const menuTrigger = 'header summary';
-  await focus('header button[aria-label="Engelsk"]');
-  await pressKey('Tab');
-  assert.ok(await isFocused(menuTrigger));
-  await pressKey('Enter');
+  const menuTrigger = "header summary"
+  await focus('header button[aria-label="Engelsk"]')
+  await pressKey("Tab")
+  assert.ok(await isFocused(menuTrigger))
+  await pressKey("Enter")
   await assertWithinViewport("header nav, header summary, header fieldset button")
-  await pressKey('Tab');
-  assert.ok(await isFocused('header nav a'));
-  await pressKey('Escape');
-  assert.ok(await isFocused(menuTrigger));
-  assert.equal(await evaluate('document.querySelector("header details").open'), false);
+  await pressKey("Tab")
+  assert.ok(await isFocused("header nav a"))
+  await pressKey("Escape")
+  assert.ok(await isFocused(menuTrigger))
+  assert.equal(await evaluate('document.querySelector("header details").open'), false)
 
-  await pressKey('Enter');
-  await evaluate(`document.querySelector('header nav a[href="/brukeradministrasjon"]').click()`);
-  const roleFilter = 'main thead button[aria-expanded]';
-  await waitFor('the user table', () => evaluate(`!!document.querySelector(${JSON.stringify(roleFilter)})`));
-  await focus('main thead th:has(button[aria-expanded]) button:not([aria-expanded])');
-  await pressKey('Tab');
-  assert.ok(await isFocused(roleFilter));
-  await pressKey('Enter');
-  await waitFor('the first role checkbox to receive focus', () => isFocused('main tbody input[type="checkbox"]'));
-  await pressKey('Escape');
-  assert.ok(await isFocused(roleFilter));
+  await pressKey("Enter")
+  await evaluate(`document.querySelector('header nav a[href="/brukeradministrasjon"]').click()`)
+  const roleFilter = "main thead button[aria-expanded]"
+  await waitFor("the user table", () => evaluate(`!!document.querySelector(${JSON.stringify(roleFilter)})`))
+  await focus("main thead th:has(button[aria-expanded]) button:not([aria-expanded])")
+  await pressKey("Tab")
+  assert.ok(await isFocused(roleFilter))
+  await pressKey("Enter")
+  await waitFor("the first role checkbox to receive focus", () => isFocused('main tbody input[type="checkbox"]'))
+  await pressKey("Escape")
+  assert.ok(await isFocused(roleFilter))
   assert.equal(
-      await evaluate(`document.querySelector(${JSON.stringify(roleFilter)}).getAttribute("aria-expanded")`),
-      'false'
-  );
+    await evaluate(`document.querySelector(${JSON.stringify(roleFilter)}).getAttribute("aria-expanded")`),
+    "false",
+  )
 
-  const editUser = 'main tbody button[aria-label^="Rediger"]';
-  await focus(editUser);
-  await pressKey('Enter');
-  await waitFor('the first name field to receive focus', () => isFocused('main input[name="profile.first_name"]'));
-  const cancelUser = 'main form button[type="button"]';
+  const editUser = 'main tbody button[aria-label^="Rediger"]'
+  await focus(editUser)
+  await pressKey("Enter")
+  await waitFor("the first name field to receive focus", () => isFocused('main input[name="profile.first_name"]'))
+  const cancelUser = 'main form button[type="button"]'
   await evaluate(`Array.from(document.querySelectorAll(${JSON.stringify(cancelUser)}))
-    .find(button => button.textContent.trim() === "Avbryt").focus()`);
-  await pressKey('Enter');
-  await waitFor('the user table to restore focus', () => isFocused(editUser));
+    .find(button => button.textContent.trim() === "Avbryt").focus()`)
+  await pressKey("Enter")
+  await waitFor("the user table to restore focus", () => isFocused(editUser))
 
-  await focus(roleFilter);
-  await pressKey('Enter');
+  await focus(roleFilter)
+  await pressKey("Enter")
   await evaluate(`Array.from(document.querySelectorAll("main tbody button"))
-    .find(button => button.textContent.trim() === "Fjern alle valg").click()`);
+    .find(button => button.textContent.trim() === "Fjern alle valg").click()`)
   const hasRoleParam = (value) =>
-      evaluate(`new URL(location.href).searchParams.get("roller") === ${JSON.stringify(value)}`);
-  await waitFor('the empty role selection in the URL', () => hasRoleParam('ingen'));
-  const judgeCheckbox = 'main tbody input[value="JUDGE"]';
-  await evaluate(`document.querySelector(${JSON.stringify(judgeCheckbox)}).click()`);
-  await waitFor('the judge filter in the URL', () => hasRoleParam('JUDGE'));
-  await focus(search);
-  await send('Input.insertText', { text: 'Dommer 01' });
+    evaluate(`new URL(location.href).searchParams.get("roller") === ${JSON.stringify(value)}`)
+  await waitFor("the empty role selection in the URL", () => hasRoleParam("ingen"))
+  const judgeCheckbox = 'main tbody input[value="JUDGE"]'
+  await evaluate(`document.querySelector(${JSON.stringify(judgeCheckbox)}).click()`)
+  await waitFor("the judge filter in the URL", () => hasRoleParam("JUDGE"))
+  await focus(search)
+  await send("Input.insertText", { text: "Dommer 01" })
   const visibleUserNames = () =>
-      evaluate('Array.from(document.querySelectorAll("main tbody:last-child td:first-child"), cell => cell.textContent)');
-  await waitFor('the role filter combined with local search', async () => (await visibleUserNames()).length === 1);
-  assert.deepEqual(await visibleUserNames(), ['Dommer 01']);
-  assert.equal(await evaluate('new URL(location.href).searchParams.has(\'sok\')'), false);
-  assert.equal(await evaluate('decodeURIComponent(location.search).includes(\'Dommer\')'), false);
+    evaluate('Array.from(document.querySelectorAll("main tbody:last-child td:first-child"), cell => cell.textContent)')
+  await waitFor("the role filter combined with local search", async () => (await visibleUserNames()).length === 1)
+  assert.deepEqual(await visibleUserNames(), ["Dommer 01"])
+  assert.equal(await evaluate("new URL(location.href).searchParams.has('sok')"), false)
+  assert.equal(await evaluate("decodeURIComponent(location.search).includes('Dommer')"), false)
 
-  await evaluate('history.back()');
-  const judgeChecked = () => evaluate(`document.querySelector(${JSON.stringify(judgeCheckbox)})?.checked`);
+  await evaluate("history.back()")
+  const judgeChecked = () => evaluate(`document.querySelector(${JSON.stringify(judgeCheckbox)})?.checked`)
   await waitFor(
-      'Back to restore the empty role selection',
-      async () => (await hasRoleParam('ingen')) && (await judgeChecked()) === false
-  );
-  await evaluate('history.forward()');
+    "Back to restore the empty role selection",
+    async () => (await hasRoleParam("ingen")) && (await judgeChecked()) === false,
+  )
+  await evaluate("history.forward()")
   await waitFor(
-      'Forward to restore the judge filter',
-      async () => (await hasRoleParam('JUDGE')) && (await judgeChecked())
-  );
-  assert.equal(await evaluate(`document.querySelector(${JSON.stringify(search)}).value`), 'Dommer 01');
+    "Forward to restore the judge filter",
+    async () => (await hasRoleParam("JUDGE")) && (await judgeChecked()),
+  )
+  assert.equal(await evaluate(`document.querySelector(${JSON.stringify(search)}).value`), "Dommer 01")
 
-  await evaluate('window.__usersBeforeReload = true');
-  await send('Page.reload');
-  await waitFor('the user table to restore the role filter after reload', () =>
-      evaluate(`!window.__usersBeforeReload &&
-      document.querySelector(${JSON.stringify(roleFilter)})?.textContent.includes("(1/4)")`)
-  );
-  assert.equal(await evaluate(`document.querySelector(${JSON.stringify(search)}).value`), '');
+  await evaluate("window.__usersBeforeReload = true")
+  await send("Page.reload")
+  await waitFor("the user table to restore the role filter after reload", () =>
+    evaluate(`!window.__usersBeforeReload &&
+      document.querySelector(${JSON.stringify(roleFilter)})?.textContent.includes("(1/4)")`),
+  )
+  assert.equal(await evaluate(`document.querySelector(${JSON.stringify(search)}).value`), "")
   assert.deepEqual(
-      await visibleUserNames(),
-      Array.from({ length: 6 }, (_, index) => `Dommer 0${index + 1}`)
-  );
+    await visibleUserNames(),
+    Array.from({ length: 6 }, (_, index) => `Dommer 0${index + 1}`),
+  )
 
   const styleKey = execFileSync(
-      'mariadb',
-      [
-        '--no-defaults',
-        `--socket=${join(temp, 'db.sock')}`,
-        '--user=root',
-        '--batch',
-        '--skip-column-names',
-        database,
-        '-e',
-        `SELECT v.guideline_id, v.id, CONCAT(c.category_number, '-', b.style_code)
+    "mariadb",
+    [
+      "--no-defaults",
+      `--socket=${join(temp, "db.sock")}`,
+      "--user=root",
+      "--batch",
+      "--skip-column-names",
+      database,
+      "-e",
+      `SELECT v.guideline_id, v.id, CONCAT(c.category_number, '-', b.style_code)
          FROM beer_entries e
                 JOIN beer_styles b ON b.id = e.style_id
                 JOIN style_categories c ON c.id = b.category_id
                 JOIN style_guideline_versions v ON v.id = b.version_id
          WHERE e.competition_id = '${competitionId}'
          ORDER BY e.id
-         LIMIT 1`
-      ],
-      { encoding: 'utf8' }
+         LIMIT 1`,
+    ],
+    { encoding: "utf8" },
   )
-      .trim()
-      .split('\t');
-  const styleUrl = new URL('/typedefinisjoner', base);
-  styleUrl.search = new URLSearchParams({ samling: styleKey[ 0 ], versjon: styleKey[ 1 ], stil: styleKey[ 2 ] }).toString();
+    .trim()
+    .split("\t")
+  const styleUrl = new URL("/typedefinisjoner", base)
+  styleUrl.search = new URLSearchParams({ samling: styleKey[0], versjon: styleKey[1], stil: styleKey[2] }).toString()
   await assertRouteRetry({
-    module: 'StyleGuidelinesRoute',
+    module: "StyleGuidelinesRoute",
     url: styleUrl.href,
-    message: 'feil på siden for typedefinisjoner',
-    recovered: () => evaluate('!!document.querySelector("#style-details")')
-  });
+    message: "feil på siden for typedefinisjoner",
+    recovered: () => evaluate('!!document.querySelector("#style-details")'),
+  })
 
-  const guidelineApi = `/api/v1/style-guidelines/${styleKey[ 0 ]}`;
+  const guidelineApi = `/api/v1/style-guidelines/${styleKey[0]}`
   const customEntryField = {
-    id: '11919671-4459-45b8-8178-9052727c0d2e',
-    label: 'Tilpasset påmeldingsfelt',
-    type: 'TEXT',
-    required: true
-  };
+    id: "11919671-4459-45b8-8178-9052727c0d2e",
+    label: "Tilpasset påmeldingsfelt",
+    type: "TEXT",
+    required: true,
+  }
   assert.equal(
-      await evaluate(`(async () => {
+    await evaluate(`(async () => {
       const csrf = await fetch("/api/v1/auth/csrf").then(response => response.json())
-      const response = await fetch(${JSON.stringify(guidelineApi + '/versions')}, {
+      const response = await fetch(${JSON.stringify(guidelineApi + "/versions")}, {
         method: "POST",
         headers: { "Content-Type": "application/json", [csrf.headerName]: csrf.token },
         body: JSON.stringify({
@@ -453,8 +453,8 @@ try {
       })
       return response.status
     })()`),
-      201
-  );
+    201,
+  )
 
   const submitStyleFile = async (contents) => {
     await evaluate(`(() => {
@@ -464,17 +464,17 @@ try {
       input.files = transfer.files
       input.dispatchEvent(new Event("change", { bubbles: true }))
       input.form.requestSubmit()
-    })()`);
-  };
+    })()`)
+  }
   const clickButton = (scope, text) =>
-      evaluate(`Array.from(document.querySelectorAll(${JSON.stringify(scope + ' button')}))
-      .find(button => button.textContent.trim() === ${JSON.stringify(text)}).click()`);
-  await clickButton('main', 'Importer versjon');
-  await waitFor('the style import dialog', () => evaluate('!!document.querySelector("dialog[open]")'));
-  await submitStyleFile('<unrecognized/>');
-  await waitFor('the unrecognized file to be rejected', () =>
-      evaluate(`document.querySelector('dialog[open] [role="alert"]')?.textContent.includes("Filen ble avvist")`)
-  );
+    evaluate(`Array.from(document.querySelectorAll(${JSON.stringify(scope + " button")}))
+      .find(button => button.textContent.trim() === ${JSON.stringify(text)}).click()`)
+  await clickButton("main", "Importer versjon")
+  await waitFor("the style import dialog", () => evaluate('!!document.querySelector("dialog[open]")'))
+  await submitStyleFile("<unrecognized/>")
+  await waitFor("the unrecognized file to be rejected", () =>
+    evaluate(`document.querySelector('dialog[open] [role="alert"]')?.textContent.includes("Filen ble avvist")`),
+  )
   const stylesToImport = `<styles xmlns="https://norbrygg.no/typedefinisjoner">
     <version>2099-01-01</version>
     <type><type_number>1</type_number><type_name>Importtest</type_name>
@@ -486,151 +486,151 @@ try {
     <type><type_number>2</type_number><type_name>Andre testkategori</type_name>
       <style><name>Tredje teststil</name><style_letter>A</style_letter></style>
     </type>
-  </styles>`;
-  await submitStyleFile(stylesToImport);
-  await waitFor('the style import preview', () => evaluate(`!!document.querySelector("dialog[open] dl")`));
+  </styles>`
+  await submitStyleFile(stylesToImport)
+  await waitFor("the style import preview", () => evaluate(`!!document.querySelector("dialog[open] dl")`))
   assert.deepEqual(
-      await evaluate('Array.from(document.querySelectorAll("dialog[open] dl dd"), element => element.textContent)'),
-      ['Norbrygg XML', '2099-01-01', '2099-01-01', '2', '3']
-  );
+    await evaluate('Array.from(document.querySelectorAll("dialog[open] dl dd"), element => element.textContent)'),
+    ["Norbrygg XML", "2099-01-01", "2099-01-01", "2", "3"],
+  )
   const guidelineVersions = () =>
-      evaluate(
-          `fetch(${JSON.stringify(guidelineApi)}).then(response => response.json()).then(guideline => guideline.versions)`
-      );
+    evaluate(
+      `fetch(${JSON.stringify(guidelineApi)}).then(response => response.json()).then(guideline => guideline.versions)`,
+    )
   assert.equal(
-      (await guidelineVersions()).some((version) => version.label === '2099-01-01'),
-      false
-  );
-  const expandPreview = (title, scope = 'dialog[open]') =>
-      waitFor(`the preview block ${title}`, () =>
-          evaluate(`(() => {
-        const summary = Array.from(document.querySelectorAll(${JSON.stringify(scope + ' summary')}))
+    (await guidelineVersions()).some((version) => version.label === "2099-01-01"),
+    false,
+  )
+  const expandPreview = (title, scope = "dialog[open]") =>
+    waitFor(`the preview block ${title}`, () =>
+      evaluate(`(() => {
+        const summary = Array.from(document.querySelectorAll(${JSON.stringify(scope + " summary")}))
           .find(element => element.textContent.includes(${JSON.stringify(title)}))
         if (!summary) return false
         summary.click()
         return true
-      })()`)
-      );
-  await expandPreview('Kategorier og stiler');
-  await expandPreview('1. Importtest (2)');
-  await expandPreview('Importert teststil');
-  await waitFor('the imported style description', () =>
-      evaluate(`document.querySelector("dialog[open]").textContent.includes("Notat fra testfilen") &&
-      document.querySelector("dialog[open]").textContent.includes("Tilpasset påmeldingsfelt")`)
-  );
-  await expandPreview('Vis endringer fra forrige versjon');
-  await expandPreview('1. Importtest · Endret');
-  await expandPreview('Importert teststil · Endret');
-  await waitFor('the old and new style descriptions', () =>
-      evaluate(`document.querySelector("dialog[open]").textContent.includes("Forrige versjon · Internasjonal lager") &&
-      document.querySelector("dialog[open]").textContent.includes("Ny versjon · Importert teststil")`)
-  );
+      })()`),
+    )
+  await expandPreview("Kategorier og stiler")
+  await expandPreview("1. Importtest (2)")
+  await expandPreview("Importert teststil")
+  await waitFor("the imported style description", () =>
+    evaluate(`document.querySelector("dialog[open]").textContent.includes("Notat fra testfilen") &&
+      document.querySelector("dialog[open]").textContent.includes("Tilpasset påmeldingsfelt")`),
+  )
+  await expandPreview("Vis endringer fra forrige versjon")
+  await expandPreview("1. Importtest · Endret")
+  await expandPreview("Importert teststil · Endret")
+  await waitFor("the old and new style descriptions", () =>
+    evaluate(`document.querySelector("dialog[open]").textContent.includes("Forrige versjon · Internasjonal lager") &&
+      document.querySelector("dialog[open]").textContent.includes("Ny versjon · Importert teststil")`),
+  )
   const markedChanges = await evaluate(
-      `Array.from(document.querySelectorAll("dialog[open] mark"), mark => mark.textContent)`
-  );
-  for (const change of ['kilden', 'testfilen', '1050', '1055']) assert.ok(markedChanges.includes(change));
-  for (const same of ['Notat', 'fra', '1044', 'Tilpasset']) assert.ok(!markedChanges.includes(same));
-  await clickButton('dialog[open]', 'Bekreft og lagre');
-  await waitFor('the imported version and its style', () =>
-      evaluate(`!document.querySelector("dialog[open]") &&
+    `Array.from(document.querySelectorAll("dialog[open] mark"), mark => mark.textContent)`,
+  )
+  for (const change of ["kilden", "testfilen", "1050", "1055"]) assert.ok(markedChanges.includes(change))
+  for (const same of ["Notat", "fra", "1044", "Tilpasset"]) assert.ok(!markedChanges.includes(same))
+  await clickButton("dialog[open]", "Bekreft og lagre")
+  await waitFor("the imported version and its style", () =>
+    evaluate(`!document.querySelector("dialog[open]") &&
       document.querySelector("main").textContent.includes("Versjonen er importert.") &&
-      document.querySelector("main").textContent.includes("Importert teststil")`)
-  );
-  const importedVersionId = await evaluate('new URLSearchParams(location.search).get("versjon")');
+      document.querySelector("main").textContent.includes("Importert teststil")`),
+  )
+  const importedVersionId = await evaluate('new URLSearchParams(location.search).get("versjon")')
   const importedVersion = await evaluate(
-      `fetch(${JSON.stringify(guidelineApi + '/versions/' + importedVersionId)}).then(response => response.json())`
-  );
-  assert.deepEqual(importedVersion.categories[ 0 ].styles[ 0 ].entryFields, [customEntryField]);
-  assert.deepEqual(importedVersion.categories[ 0 ].styles[ 1 ].entryFields, []);
-  assert.equal((await guidelineVersions()).find((version) => version.isDefault)?.id, importedVersionId);
+    `fetch(${JSON.stringify(guidelineApi + "/versions/" + importedVersionId)}).then(response => response.json())`,
+  )
+  assert.deepEqual(importedVersion.categories[0].styles[0].entryFields, [customEntryField])
+  assert.deepEqual(importedVersion.categories[0].styles[1].entryFields, [])
+  assert.equal((await guidelineVersions()).find((version) => version.isDefault)?.id, importedVersionId)
 
-  await clickButton('main', 'Importer versjon');
-  await waitFor('the second style import dialog', () => evaluate('!!document.querySelector("dialog[open]")'));
-  await submitStyleFile(stylesToImport);
-  await waitFor('the duplicate version warning and disabled confirmation', () =>
-      evaluate(`document.querySelector('dialog[open] [role="alert"]')?.textContent.includes("Versjonsnavnet finnes allerede") &&
+  await clickButton("main", "Importer versjon")
+  await waitFor("the second style import dialog", () => evaluate('!!document.querySelector("dialog[open]")'))
+  await submitStyleFile(stylesToImport)
+  await waitFor("the duplicate version warning and disabled confirmation", () =>
+    evaluate(`document.querySelector('dialog[open] [role="alert"]')?.textContent.includes("Versjonsnavnet finnes allerede") &&
       Array.from(document.querySelectorAll("dialog[open] button")).some(button =>
-        button.textContent.trim() === "Bekreft og lagre" && button.disabled)`)
-  );
-  await clickButton('dialog[open]', 'Endre importvalg');
-  const versionLabel = 'dialog[open] input[name="label"]';
-  await waitFor('the import options to reopen', () =>
-      evaluate(`!!document.querySelector(${JSON.stringify(versionLabel)})`)
-  );
-  await focus(versionLabel);
-  await send('Input.insertText', { text: '2099-01-02' });
-  await clickButton('dialog[open]', 'Forhåndsvisning');
-  await waitFor('confirmation to be enabled for the new name', () =>
-      evaluate(`Array.from(document.querySelectorAll("dialog[open] button")).some(button =>
-      button.textContent.trim() === "Bekreft og lagre" && !button.disabled)`)
-  );
-  await clickButton('dialog[open]', 'Avbryt');
-  await clickButton('main', 'Opprett versjon');
-  await waitFor('the create version form', () => evaluate(`!!document.querySelector(${JSON.stringify(versionLabel)})`));
-  await focus(versionLabel);
-  await send('Input.insertText', { text: '2099-01-02' });
-  await clickButton('dialog[open]', 'Lagre');
+        button.textContent.trim() === "Bekreft og lagre" && button.disabled)`),
+  )
+  await clickButton("dialog[open]", "Endre importvalg")
+  const versionLabel = 'dialog[open] input[name="label"]'
+  await waitFor("the import options to reopen", () =>
+    evaluate(`!!document.querySelector(${JSON.stringify(versionLabel)})`),
+  )
+  await focus(versionLabel)
+  await send("Input.insertText", { text: "2099-01-02" })
+  await clickButton("dialog[open]", "Forhåndsvisning")
+  await waitFor("confirmation to be enabled for the new name", () =>
+    evaluate(`Array.from(document.querySelectorAll("dialog[open] button")).some(button =>
+      button.textContent.trim() === "Bekreft og lagre" && !button.disabled)`),
+  )
+  await clickButton("dialog[open]", "Avbryt")
+  await clickButton("main", "Opprett versjon")
+  await waitFor("the create version form", () => evaluate(`!!document.querySelector(${JSON.stringify(versionLabel)})`))
+  await focus(versionLabel)
+  await send("Input.insertText", { text: "2099-01-02" })
+  await clickButton("dialog[open]", "Lagre")
   await waitFor(
-      'the manually created version to become the default',
-      async () => (await guidelineVersions()).find((version) => version.isDefault)?.label === '2099-01-02'
-  );
+    "the manually created version to become the default",
+    async () => (await guidelineVersions()).find((version) => version.isDefault)?.label === "2099-01-02",
+  )
 
-  await expandPreview('Sammenlign versjoner', 'main');
+  await expandPreview("Sammenlign versjoner", "main")
   const chooseComparisonVersion = (label, versionId) =>
-      waitFor(`the comparison selector for ${label}`, () =>
-          evaluate(`(() => {
+    waitFor(`the comparison selector for ${label}`, () =>
+      evaluate(`(() => {
         const field = Array.from(document.querySelectorAll("main details label"))
           .find(element => element.firstChild.textContent.trim() === ${JSON.stringify(label)})?.querySelector("select")
         if (!field || !Array.from(field.options).some(option => option.value === ${JSON.stringify(versionId)})) return false
         field.value = ${JSON.stringify(versionId)}
         field.dispatchEvent(new Event("change", { bubbles: true }))
         return true
-      })()`)
-      );
-  const manualVersionId = (await guidelineVersions()).find((version) => version.label === '2099-01-02').id;
-  await chooseComparisonVersion('Fra versjon', manualVersionId);
-  await chooseComparisonVersion('Til versjon', importedVersionId);
-  await expandPreview('1. Importtest · Lagt til', 'main');
-  await expandPreview('Importert teststil · Lagt til', 'main');
-  await clickButton('main', 'Bytt om versjonene');
-  await expandPreview('1. Importtest · Fjernet', 'main');
-  await chooseComparisonVersion('Fra versjon', styleKey[ 1 ]);
-  await chooseComparisonVersion('Til versjon', importedVersionId);
-  await expandPreview('1. Importtest · Endret', 'main');
-  await expandPreview('Importert teststil · Endret', 'main');
-  await waitFor('the saved version comparison', () =>
-      evaluate(`document.querySelector("main").textContent.includes("Fra versjon · Internasjonal lager") &&
-      document.querySelector("main").textContent.includes("Til versjon · Importert teststil")`)
-  );
-  await send('Emulation.setDeviceMetricsOverride', { width: 1024, height: 768, deviceScaleFactor: 1, mobile: false });
+      })()`),
+    )
+  const manualVersionId = (await guidelineVersions()).find((version) => version.label === "2099-01-02").id
+  await chooseComparisonVersion("Fra versjon", manualVersionId)
+  await chooseComparisonVersion("Til versjon", importedVersionId)
+  await expandPreview("1. Importtest · Lagt til", "main")
+  await expandPreview("Importert teststil · Lagt til", "main")
+  await clickButton("main", "Bytt om versjonene")
+  await expandPreview("1. Importtest · Fjernet", "main")
+  await chooseComparisonVersion("Fra versjon", styleKey[1])
+  await chooseComparisonVersion("Til versjon", importedVersionId)
+  await expandPreview("1. Importtest · Endret", "main")
+  await expandPreview("Importert teststil · Endret", "main")
+  await waitFor("the saved version comparison", () =>
+    evaluate(`document.querySelector("main").textContent.includes("Fra versjon · Internasjonal lager") &&
+      document.querySelector("main").textContent.includes("Til versjon · Importert teststil")`),
+  )
+  await send("Emulation.setDeviceMetricsOverride", { width: 1024, height: 768, deviceScaleFactor: 1, mobile: false })
   assert.ok(
-      await evaluate(`(() => {
+    await evaluate(`(() => {
     const before = Array.from(document.querySelectorAll("main h4"))
       .find(heading => heading.textContent.includes("Fra versjon · Internasjonal lager"))
     const columns = Array.from(before.closest("section").parentElement.children, column => column.getBoundingClientRect())
     return columns.length === 2 && columns[0].top === columns[1].top && columns[0].right < columns[1].left
-  })()`)
-  );
-  await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 568, deviceScaleFactor: 2, mobile: true });
+  })()`),
+  )
+  await send("Emulation.setDeviceMetricsOverride", { width: 320, height: 568, deviceScaleFactor: 2, mobile: true })
 
-  const comparisonUrl = new URL(await evaluate('location.href'));
-  assert.equal(comparisonUrl.searchParams.get('samling'), styleKey[ 0 ]);
-  assert.equal(comparisonUrl.searchParams.get('fra'), styleKey[ 1 ]);
-  assert.equal(comparisonUrl.searchParams.get('til'), importedVersionId);
-  await evaluate('window.__comparisonBeforeReload = true');
-  await send('Page.reload');
-  await waitFor('the comparison to reopen with both saved URL selections', () =>
-      evaluate(`!window.__comparisonBeforeReload &&
+  const comparisonUrl = new URL(await evaluate("location.href"))
+  assert.equal(comparisonUrl.searchParams.get("samling"), styleKey[0])
+  assert.equal(comparisonUrl.searchParams.get("fra"), styleKey[1])
+  assert.equal(comparisonUrl.searchParams.get("til"), importedVersionId)
+  await evaluate("window.__comparisonBeforeReload = true")
+  await send("Page.reload")
+  await waitFor("the comparison to reopen with both saved URL selections", () =>
+    evaluate(`!window.__comparisonBeforeReload &&
       Array.from(document.querySelectorAll("main details[open] select"))
-        .map(select => select.value).join(",") === ${JSON.stringify([styleKey[ 1 ], importedVersionId].join(','))}`)
-  );
-  assert.equal(await evaluate('location.href'), comparisonUrl.href);
+        .map(select => select.value).join(",") === ${JSON.stringify([styleKey[1], importedVersionId].join(","))}`),
+  )
+  assert.equal(await evaluate("location.href"), comparisonUrl.href)
 
-  const originalImportedApi = guidelineApi + '/versions/' + importedVersionId;
-  assert.equal((await guidelineVersions()).find((version) => version.id === importedVersionId)?.hasOriginalSource, true);
-  assert.equal((await guidelineVersions()).find((version) => version.id === manualVersionId)?.hasOriginalSource, false);
+  const originalImportedApi = guidelineApi + "/versions/" + importedVersionId
+  assert.equal((await guidelineVersions()).find((version) => version.id === importedVersionId)?.hasOriginalSource, true)
+  assert.equal((await guidelineVersions()).find((version) => version.id === manualVersionId)?.hasOriginalSource, false)
   assert.deepEqual(
-      await evaluate(`(async () => {
+    await evaluate(`(async () => {
       const csrf = await fetch("/api/v1/auth/csrf").then(response => response.json())
       const headers = { "Content-Type": "application/json", [csrf.headerName]: csrf.token }
       const url = ${JSON.stringify(originalImportedApi)}
@@ -645,130 +645,130 @@ try {
       const selected = await fetch(url + "/default", { method: "PUT", headers })
       return [updated.status, selected.status]
     })()`),
-      [200, 204]
-  );
-  assert.match(importedVersionId, /^[0-9a-f-]{36}$/);
-  execFileSync('mariadb', [
-    '--no-defaults',
-    `--socket=${join(temp, 'db.sock')}`,
-    '--user=root',
+    [200, 204],
+  )
+  assert.match(importedVersionId, /^[0-9a-f-]{36}$/)
+  execFileSync("mariadb", [
+    "--no-defaults",
+    `--socket=${join(temp, "db.sock")}`,
+    "--user=root",
     database,
-    '-e',
+    "-e",
     `UPDATE style_version_sources
      SET original_file = FALSE
-     WHERE version_id = '${importedVersionId}'`
-  ]);
+     WHERE version_id = '${importedVersionId}'`,
+  ])
   const readOriginalVersion = () =>
-      evaluate(`fetch(${JSON.stringify(originalImportedApi)}).then(async response =>
-    ({ etag: response.headers.get("ETag"), body: await response.json() }))`);
-  const beforeSourceUpload = await readOriginalVersion();
-  const sourcePage = new URL(styleUrl);
-  sourcePage.search = new URLSearchParams({ samling: styleKey[ 0 ], versjon: importedVersionId }).toString();
-  await send('Page.navigate', { url: sourcePage.href });
-  await waitFor('the original source upload action', () =>
-      evaluate(
-          `Array.from(document.querySelectorAll("main button")).some(button => button.textContent.trim() === "Last opp originalfil")`
-      )
-  );
-  await clickButton('main', 'Last opp originalfil');
-  await waitFor('the original source dialog', () =>
-      evaluate('!!document.querySelector("dialog[open] input[type=file]")')
-  );
+    evaluate(`fetch(${JSON.stringify(originalImportedApi)}).then(async response =>
+    ({ etag: response.headers.get("ETag"), body: await response.json() }))`)
+  const beforeSourceUpload = await readOriginalVersion()
+  const sourcePage = new URL(styleUrl)
+  sourcePage.search = new URLSearchParams({ samling: styleKey[0], versjon: importedVersionId }).toString()
+  await send("Page.navigate", { url: sourcePage.href })
+  await waitFor("the original source upload action", () =>
+    evaluate(
+      `Array.from(document.querySelectorAll("main button")).some(button => button.textContent.trim() === "Last opp originalfil")`,
+    ),
+  )
+  await clickButton("main", "Last opp originalfil")
+  await waitFor("the original source dialog", () =>
+    evaluate('!!document.querySelector("dialog[open] input[type=file]")'),
+  )
   await submitStyleFile(
-      stylesToImport.replace('<type_number>1', '<type_number>81').replace('<type_number>2', '<type_number>82')
-  );
-  await waitFor('the file with no matching styles to be rejected', () =>
-      evaluate(
-          `document.querySelector('dialog[open] [role="alert"]')?.textContent.includes("ingen stiler som kan matches")`
-      )
-  );
-  await submitStyleFile(stylesToImport);
-  await waitFor('the source to be saved without replacing the version', () =>
-      evaluate(
-          `!document.querySelector("dialog[open]") && document.querySelector("main").textContent.includes("Originalfilen er lagret som kildegrunnlag.")`
-      )
-  );
-  assert.deepEqual(await readOriginalVersion(), beforeSourceUpload);
-  assert.equal((await guidelineVersions()).find((version) => version.isDefault)?.id, importedVersionId);
-  assert.equal((await guidelineVersions()).find((version) => version.id === importedVersionId)?.hasOriginalSource, true);
-  await waitFor('the upload action to be hidden once an original is saved', () =>
-      evaluate(
-          `!Array.from(document.querySelectorAll("main button")).some(button => button.textContent.trim() === "Last opp originalfil")`
-      )
-  );
+    stylesToImport.replace("<type_number>1", "<type_number>81").replace("<type_number>2", "<type_number>82"),
+  )
+  await waitFor("the file with no matching styles to be rejected", () =>
+    evaluate(
+      `document.querySelector('dialog[open] [role="alert"]')?.textContent.includes("ingen stiler som kan matches")`,
+    ),
+  )
+  await submitStyleFile(stylesToImport)
+  await waitFor("the source to be saved without replacing the version", () =>
+    evaluate(
+      `!document.querySelector("dialog[open]") && document.querySelector("main").textContent.includes("Originalfilen er lagret som kildegrunnlag.")`,
+    ),
+  )
+  assert.deepEqual(await readOriginalVersion(), beforeSourceUpload)
+  assert.equal((await guidelineVersions()).find((version) => version.isDefault)?.id, importedVersionId)
+  assert.equal((await guidelineVersions()).find((version) => version.id === importedVersionId)?.hasOriginalSource, true)
+  await waitFor("the upload action to be hidden once an original is saved", () =>
+    evaluate(
+      `!Array.from(document.querySelectorAll("main button")).some(button => button.textContent.trim() === "Last opp originalfil")`,
+    ),
+  )
   assert.equal(
-      await evaluate(`(async () => {
+    await evaluate(`(async () => {
       const csrf = await fetch("/api/v1/auth/csrf").then(response => response.json())
       const body = new FormData()
       body.set("file", new File([${JSON.stringify(stylesToImport)}], "styles.xml", { type: "application/xml" }))
-      return (await fetch(${JSON.stringify(originalImportedApi + '/source')}, {
+      return (await fetch(${JSON.stringify(originalImportedApi + "/source")}, {
         method: "PUT", headers: { [csrf.headerName]: csrf.token }, body,
       })).status
     })()`),
-      409
-  );
+    409,
+  )
 
   const revisedStyles = stylesToImport
-      .replace('2099-01-01', '2099-01-03')
-      .replace('Notat fra testfilen', 'Ny beskrivelse fra kilden')
-      .replace('1055', '1060');
+    .replace("2099-01-01", "2099-01-03")
+    .replace("Notat fra testfilen", "Ny beskrivelse fra kilden")
+    .replace("1055", "1060")
   assert.equal(
-      await evaluate(`(async () => {
+    await evaluate(`(async () => {
       const csrf = await fetch("/api/v1/auth/csrf").then(response => response.json())
       const body = new FormData()
       body.set("file", new File([${JSON.stringify(revisedStyles)}], "styles.xml", { type: "application/xml" }))
-      return (await fetch(${JSON.stringify(guidelineApi + '/versions/import')}, {
+      return (await fetch(${JSON.stringify(guidelineApi + "/versions/import")}, {
         method: "POST", headers: { [csrf.headerName]: csrf.token }, body,
       })).status
     })()`),
-      422
-  );
-  await clickButton('main', 'Importer versjon');
-  await waitFor('the import dialog for the revised file', () =>
-      evaluate('!!document.querySelector("dialog[open] input[type=file]")')
-  );
-  await submitStyleFile(revisedStyles);
+    422,
+  )
+  await clickButton("main", "Importer versjon")
+  await waitFor("the import dialog for the revised file", () =>
+    evaluate('!!document.querySelector("dialog[open] input[type=file]")'),
+  )
+  await submitStyleFile(revisedStyles)
   const confirmationEnabled = () =>
-      evaluate(`Array.from(document.querySelectorAll("dialog[open] button"))
-    .some(button => button.textContent.trim() === "Bekreft og lagre" && !button.disabled)`);
-  await waitFor('both import conflicts', () =>
-      evaluate('document.querySelectorAll("dialog[open] input[type=radio]").length === 4')
-  );
-  assert.equal(await confirmationEnabled(), false);
-  await evaluate('document.querySelector(\'dialog[open] input[name="import-1:A:notes"][value="LOCAL"]\').click()');
-  assert.equal(await confirmationEnabled(), false);
-  await evaluate('document.querySelector(\'dialog[open] input[name="import-1:A:og"][value="IMPORT"]\').click()');
-  await waitFor('confirmation after choosing both conflict values', confirmationEnabled);
-  await clickButton('dialog[open]', 'Bekreft og lagre');
+    evaluate(`Array.from(document.querySelectorAll("dialog[open] button"))
+    .some(button => button.textContent.trim() === "Bekreft og lagre" && !button.disabled)`)
+  await waitFor("both import conflicts", () =>
+    evaluate('document.querySelectorAll("dialog[open] input[type=radio]").length === 4'),
+  )
+  assert.equal(await confirmationEnabled(), false)
+  await evaluate('document.querySelector(\'dialog[open] input[name="import-1:A:notes"][value="LOCAL"]\').click()')
+  assert.equal(await confirmationEnabled(), false)
+  await evaluate('document.querySelector(\'dialog[open] input[name="import-1:A:og"][value="IMPORT"]\').click()')
+  await waitFor("confirmation after choosing both conflict values", confirmationEnabled)
+  await clickButton("dialog[open]", "Bekreft og lagre")
   await waitFor(
-      'the revised import to become default',
-      async () => (await guidelineVersions()).find((version) => version.isDefault)?.label === '2099-01-03'
-  );
-  const revisedVersionId = (await guidelineVersions()).find((version) => version.label === '2099-01-03').id;
-  const revisedVersion = await evaluate(`fetch(${JSON.stringify(guidelineApi + '/versions/' + revisedVersionId)})
-    .then(response => response.json())`);
-  const revisedStyle = revisedVersion.categories[ 0 ].styles[ 0 ];
-  assert.equal(revisedStyle.notes, 'Manuell beskrivelse');
-  assert.equal(revisedStyle.vitals.ogMax, 1060);
-  assert.equal(revisedStyle.profile.flavor, 'Manuelt smaksnotat');
+    "the revised import to become default",
+    async () => (await guidelineVersions()).find((version) => version.isDefault)?.label === "2099-01-03",
+  )
+  const revisedVersionId = (await guidelineVersions()).find((version) => version.label === "2099-01-03").id
+  const revisedVersion = await evaluate(`fetch(${JSON.stringify(guidelineApi + "/versions/" + revisedVersionId)})
+    .then(response => response.json())`)
+  const revisedStyle = revisedVersion.categories[0].styles[0]
+  assert.equal(revisedStyle.notes, "Manuell beskrivelse")
+  assert.equal(revisedStyle.vitals.ogMax, 1060)
+  assert.equal(revisedStyle.profile.flavor, "Manuelt smaksnotat")
 
-  const adminUrl = new URL('/brukeradministrasjon?roller=BREWER%2CJUDGE&sortering=displayName.desc&side=2', base);
+  const adminUrl = new URL("/brukeradministrasjon?roller=BREWER%2CJUDGE&sortering=displayName.desc&side=2", base)
   await assertRouteRetry({
-    module: 'AdminUsersRoute',
+    module: "AdminUsersRoute",
     url: adminUrl.href,
-    message: 'feil i brukeradministrasjonen',
+    message: "feil i brukeradministrasjonen",
     recovered: () =>
-        evaluate(`document.querySelector("main th[aria-sort]")?.ariaSort === "descending" &&
+      evaluate(`document.querySelector("main th[aria-sort]")?.ariaSort === "descending" &&
       document.querySelector(${JSON.stringify(roleFilter)})?.textContent.includes("(2/4)") &&
-      document.querySelector("main").textContent.includes("Side 2 av 2")`)
-  });
+      document.querySelector("main").textContent.includes("Side 2 av 2")`),
+  })
   assert.deepEqual(await visibleUserNames(), [
     ...Array.from({ length: 6 }, (_, index) => `Brygger 0${6 - index}`),
-    'Axel Wulff'
-  ]);
+    "Axel Wulff",
+  ])
 
-  await focus(menuTrigger);
-  await pressKey('Enter');
+  await focus(menuTrigger)
+  await pressKey("Enter")
   await evaluate('document.querySelector("header nav button").click()')
   await waitFor("the organiser to sign out", () =>
     evaluate(`!!document.querySelector('header nav a[href="/innlogging"]')`),
@@ -795,29 +795,29 @@ try {
     ]
     return Promise.all(calls.map(([method, url, body]) => fetch(url, { method, headers, body })
       .then(response => response.status)))
-  })()`);
-  assert.deepEqual(styleWriteStatuses, Array(9).fill(403));
+  })()`)
+  assert.deepEqual(styleWriteStatuses, Array(9).fill(403))
 
   const visitForbiddenPage = async () => {
-    await send('Page.navigate', { url: base + '/brukeradministrasjon' });
-    await waitFor('the forbidden page with its menu', () =>
-        evaluate(`location.pathname === "/brukeradministrasjon" &&
+    await send("Page.navigate", { url: base + "/brukeradministrasjon" })
+    await waitFor("the forbidden page with its menu", () =>
+      evaluate(`location.pathname === "/brukeradministrasjon" &&
         document.querySelector("main h1")?.textContent === "403 – Ingen tilgang" &&
-        !!document.querySelector("header details summary")`)
-    );
-    assert.equal(await evaluate(`!!document.querySelector('header nav a[href="/brukeradministrasjon"]')`), false);
-  };
-  await visitForbiddenPage();
-  await menuNavigate('/min-konto');
-  await waitFor('the account page from the forbidden page\'s menu', () =>
-      evaluate('location.pathname === "/min-konto" && !!document.querySelector("main h1")')
-  );
-  await visitForbiddenPage();
-  await focus(homeLink);
-  await pressKey('Enter');
-  await waitFor('the signed-in home route from the forbidden page', () =>
-      evaluate('location.pathname === "/konkurranser" && !!document.querySelector("main input[type=search]")')
-  );
+        !!document.querySelector("header details summary")`),
+    )
+    assert.equal(await evaluate(`!!document.querySelector('header nav a[href="/brukeradministrasjon"]')`), false)
+  }
+  await visitForbiddenPage()
+  await menuNavigate("/min-konto")
+  await waitFor("the account page from the forbidden page's menu", () =>
+    evaluate('location.pathname === "/min-konto" && !!document.querySelector("main h1")'),
+  )
+  await visitForbiddenPage()
+  await focus(homeLink)
+  await pressKey("Enter")
+  await waitFor("the signed-in home route from the forbidden page", () =>
+    evaluate('location.pathname === "/konkurranser" && !!document.querySelector("main input[type=search]")'),
+  )
 
   await waitFor("the signed-in menu", () => evaluate(`!!document.querySelector('header nav a[href="/min-konto"]')`))
   assert.ok(
@@ -858,22 +858,32 @@ try {
   // is submitted through the same API used by the judge UI.
   const scenarioRoundId = randomUUID()
   const scenarioEntryId = execFileSync(
-    'mariadb',
+    "mariadb",
     [
-      '--no-defaults', `--socket=${join(temp, 'db.sock')}`, '--user=root', '--batch', '--skip-column-names', database,
-      '-e', `SELECT e.id
+      "--no-defaults",
+      `--socket=${join(temp, "db.sock")}`,
+      "--user=root",
+      "--batch",
+      "--skip-column-names",
+      database,
+      "-e",
+      `SELECT e.id
              FROM beer_entries e
              WHERE e.competition_id = '${competitionId}'
                AND e.brewer_id = 'e1000000-0000-4000-8000-000000000001'
                AND e.disqualification_comment IS NULL
              ORDER BY e.id LIMIT 1`,
     ],
-    { encoding: 'utf8' },
+    { encoding: "utf8" },
   ).trim()
-  execFileSync('mariadb', [
-    '--no-defaults', `--socket=${join(temp, 'db.sock')}`, '--user=root', database, '-e',
-    `INSERT INTO judging_rounds (id, site_id, stage, name, panel_id, panel_managed)
-     SELECT '${scenarioRoundId}', s.id, 'PRELIMINARY', 'Bryggetest E2E åpen flight', p.id, TRUE
+  execFileSync("mariadb", [
+    "--no-defaults",
+    `--socket=${join(temp, "db.sock")}`,
+    "--user=root",
+    database,
+    "-e",
+    `INSERT INTO judging_rounds (id, competition_id, site_id, stage, name, panel_id, panel_managed)
+     SELECT '${scenarioRoundId}', s.competition_id, s.id, 'PRELIMINARY', 'Bryggetest E2E åpen flight', p.id, TRUE
      FROM judging_sites s JOIN judging_panels p ON p.id = 'e6000000-0000-4000-8000-000000000001'
      WHERE s.competition_id = '${competitionId}'
        AND s.category_number = (
@@ -884,7 +894,8 @@ try {
      INSERT INTO judging_round_panel_members (round_id, judge_id, member_position)
      SELECT '${scenarioRoundId}', judge_id, member_position FROM judging_panel_members
      WHERE panel_id = 'e6000000-0000-4000-8000-000000000001';
-     INSERT INTO judging_round_entries (round_id, entry_id) VALUES ('${scenarioRoundId}', '${scenarioEntryId}');
+     INSERT INTO judging_round_entries (competition_id, round_id, entry_id)
+     VALUES ('${competitionId}', '${scenarioRoundId}', '${scenarioEntryId}');
      INSERT INTO judging_assignments (id, round_id, entry_id, judge_id)
      SELECT UUID(), '${scenarioRoundId}', '${scenarioEntryId}', judge_id FROM judging_panel_members
      WHERE panel_id = 'e6000000-0000-4000-8000-000000000001';
@@ -893,33 +904,45 @@ try {
      VALUES (UUID(), '${scenarioRoundId}', '${scenarioEntryId}', 'e1000000-0000-4000-8000-000000000001')`,
   ])
   const assignedPairs = execFileSync(
-    'mariadb',
+    "mariadb",
     [
-      '--no-defaults', `--socket=${join(temp, 'db.sock')}`, '--user=root', '--batch', '--skip-column-names', database,
-      '-e', `SELECT a.judge_id, a.id FROM judging_assignments a
+      "--no-defaults",
+      `--socket=${join(temp, "db.sock")}`,
+      "--user=root",
+      "--batch",
+      "--skip-column-names",
+      database,
+      "-e",
+      `SELECT a.judge_id, a.id FROM judging_assignments a
              JOIN judging_rounds r ON r.id = a.round_id
              JOIN judging_sites s ON s.id = r.site_id
              WHERE s.competition_id = '${competitionId}' AND r.id = '${scenarioRoundId}'
              ORDER BY a.judge_id, a.id`,
     ],
-    { encoding: 'utf8' },
-  ).trim().split('\n').map((line) => line.split('\t'))
+    { encoding: "utf8" },
+  )
+    .trim()
+    .split("\n")
+    .map((line) => line.split("\t"))
   const judgeIds = [...new Set(assignedPairs.map(([judgeId]) => judgeId))]
-  const targetJudge = 'e1000000-0000-4000-8000-000000000011'
+  const targetJudge = "e1000000-0000-4000-8000-000000000011"
   const ownAssignmentId = assignedPairs.find(([judgeId]) => judgeId === targetJudge)[1]
   const otherAssignmentId = assignedPairs.find(([judgeId]) => judgeId !== targetJudge)[1]
-  const selfAssignmentId = assignedPairs.find(([judgeId]) => judgeId === 'e1000000-0000-4000-8000-000000000001')[1]
+  const selfAssignmentId = assignedPairs.find(([judgeId]) => judgeId === "e1000000-0000-4000-8000-000000000001")[1]
 
-  const logout = async () => evaluate(`(async () => {
+  const logout = async () =>
+    evaluate(`(async () => {
     const csrf = await fetch('/api/v1/auth/csrf').then(response => response.json())
     return fetch('/api/v1/auth/logout', { method: 'POST', headers: { [csrf.headerName]: csrf.token } }).then(response => response.status)
   })()`)
   await logout()
-  await signIn('dommer01@bryggetest.example')
-  const myAssignments = await evaluate(`fetch('/api/v1/competitions/${competitionId}/judge-assignments').then(response => response.json())`)
+  await signIn("dommer01@bryggetest.example")
+  const myAssignments = await evaluate(
+    `fetch('/api/v1/competitions/${competitionId}/judge-assignments').then(response => response.json())`,
+  )
   const myAssignmentIds = myAssignments.map(({ id }) => id)
-  assert.ok(myAssignmentIds.length > 0, 'assigned judge should see panel assignments')
-  assert.ok(myAssignmentIds.includes(ownAssignmentId), 'judge should see the open panel assignment')
+  assert.ok(myAssignmentIds.length > 0, "assigned judge should see panel assignments")
+  assert.ok(myAssignmentIds.includes(ownAssignmentId), "judge should see the open panel assignment")
   assert.equal(
     await evaluate(`(async () => {
       const csrf = await fetch('/api/v1/auth/csrf').then(response => response.json())
@@ -929,7 +952,7 @@ try {
       }).then(response => response.status)
     })()`),
     404,
-    'judge must not write another judge\'s assignment',
+    "judge must not write another judge's assignment",
   )
   const reviewStatus = await evaluate(`(async () => {
     const csrf = await fetch('/api/v1/auth/csrf').then(response => response.json())
@@ -953,12 +976,17 @@ try {
   assert.equal(
     await evaluate(`fetch('/api/v1/competitions/${competitionId}/judging').then(response => response.status)`),
     403,
-    'judge must not access organizer judging workspace',
+    "judge must not access organizer judging workspace",
   )
   assert.equal(await logout(), 204)
-  await signIn('brygger01@bryggetest.example')
-  const selfAssignments = await evaluate(`fetch('/api/v1/competitions/${competitionId}/judge-assignments').then(response => response.json())`)
-  assert.ok(!selfAssignments.some(({ id }) => id === selfAssignmentId), 'judge must not see an assignment for their own entry')
+  await signIn("brygger01@bryggetest.example")
+  const selfAssignments = await evaluate(
+    `fetch('/api/v1/competitions/${competitionId}/judge-assignments').then(response => response.json())`,
+  )
+  assert.ok(
+    !selfAssignments.some(({ id }) => id === selfAssignmentId),
+    "judge must not see an assignment for their own entry",
+  )
   assert.equal(
     await evaluate(`(async () => {
       const csrf = await fetch('/api/v1/auth/csrf').then(response => response.json())
@@ -973,45 +1001,55 @@ try {
       }).then(response => response.status)
     })()`),
     409,
-    'judge must not submit a review for their own entry',
+    "judge must not submit a review for their own entry",
   )
-  execFileSync('mariadb', [
-    '--no-defaults', `--socket=${join(temp, 'db.sock')}`, '--user=root', database, '-e',
+  execFileSync("mariadb", [
+    "--no-defaults",
+    `--socket=${join(temp, "db.sock")}`,
+    "--user=root",
+    database,
+    "-e",
     `UPDATE judging_rounds SET closed = TRUE WHERE id = '${scenarioRoundId}'`,
   ])
   assert.equal(await logout(), 204)
-  await signIn('brygger02@bryggetest.example')
+  await signIn("brygger02@bryggetest.example")
   assert.equal(
     await evaluate(`fetch('/api/v1/competitions/${competitionId}/judging').then(response => response.status)`),
     403,
-    'brewer must not access the organizer judging workspace',
+    "brewer must not access the organizer judging workspace",
   )
   assert.equal(
-    await evaluate(`fetch('/api/v1/competitions/${competitionId}/judge-assignments').then(response => response.status)`),
+    await evaluate(
+      `fetch('/api/v1/competitions/${competitionId}/judge-assignments').then(response => response.status)`,
+    ),
     403,
-    'brewer must not access judge assignments',
+    "brewer must not access judge assignments",
   )
   await logout()
-  execFileSync('mariadb', [
-    '--no-defaults', `--socket=${join(temp, 'db.sock')}`, '--user=root', database, '-e',
+  execFileSync("mariadb", [
+    "--no-defaults",
+    `--socket=${join(temp, "db.sock")}`,
+    "--user=root",
+    database,
+    "-e",
     `DELETE FROM competition_organizers
      WHERE competition_id = '${competitionId}'
        AND user_id = 'e1000000-0000-4000-8000-000000000018'`,
   ])
-  await signIn('arrangor02@bryggetest.example')
+  await signIn("arrangor02@bryggetest.example")
   assert.equal(
     await evaluate(`fetch('/api/v1/competitions/${competitionId}/judging').then(response => response.status)`),
     403,
-    'unrelated organizer must not access the judging plan',
+    "unrelated organizer must not access the judging plan",
   )
   assert.equal(
     await evaluate(`fetch('/api/v1/competitions/${competitionId}/results/preview').then(response => response.status)`),
     403,
-    'unrelated organizer must not access unpublished review results',
+    "unrelated organizer must not access unpublished review results",
   )
   await logout()
-  await signIn('brygger01@bryggetest.example')
-  console.log('Dommerflyt: paneloppdrag, vurdering og tilgangskontroller bestått')
+  await signIn("brygger01@bryggetest.example")
+  console.log("Dommerflyt: paneloppdrag, vurdering og tilgangskontroller bestått")
 
   let sharedRankings
   let peerLinks

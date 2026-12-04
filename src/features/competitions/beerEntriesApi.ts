@@ -1,6 +1,6 @@
-import { getEntryStyleFields, listBeerEntries, listEntryStyles } from "@/api/client";
-import { authApi, queryError } from "@/features/auth/sessionApi";
-import type { BeerEntryDetails, EntryFieldOptions, EntryStyleOption } from "@/types";
+import { getEntryStyleFields, listBeerEntries, listEntryStyles } from "@/api/client"
+import { authApi, queryError } from "@/features/auth/sessionApi"
+import type { BeerEntryDetails, EntryFieldOptions, EntryStyleOption } from "@/types"
 
 const beerEntriesApi = authApi.injectEndpoints({
   endpoints: (build) => ({

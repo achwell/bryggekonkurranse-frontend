@@ -1,17 +1,25 @@
-import {
-    AuthRequestError, createStyleGuideline, createStyleGuidelineVersion, deleteStyleGuideline, deleteStyleGuidelineVersion, setDefaultStyleGuideline, setDefaultStyleVersion, updateStyleGuideline,
-    uploadStyleGuidelineVersionSource
-} from "@/api/client";
-import { refreshSessionOnError } from "@/features/auth/sessionErrors";
-import { t } from "@/i18n/messages";
-import { EditDialog, inputBox, InputError, nameValue, textValue } from "@/shared/forms/EditDialog";
-import { FieldLabel } from "@/shared/forms/FieldLabel";
-import type { BeverageType, StyleGuidelineDetails, StyleVersionSummary, VersionSnapshot } from "@/types";
-import { useDispatch } from "react-redux";
+import { useDispatch } from "react-redux"
 
-import { styleGuidelinesApi } from "./styleGuidelinesApi";
-import { StyleImportDialog } from "./StyleImportDialog";
-import { needsVersionRefresh, saveVersion, versionInvalidation } from "./versionChanges";
+import {
+  AuthRequestError,
+  createStyleGuideline,
+  createStyleGuidelineVersion,
+  deleteStyleGuideline,
+  deleteStyleGuidelineVersion,
+  setDefaultStyleGuideline,
+  setDefaultStyleVersion,
+  updateStyleGuideline,
+  uploadStyleGuidelineVersionSource,
+} from "@/api/client"
+import { refreshSessionOnError } from "@/features/auth/sessionErrors"
+import { t } from "@/i18n/messages"
+import { EditDialog, inputBox, InputError, nameValue, textValue } from "@/shared/forms/EditDialog"
+import { FieldLabel } from "@/shared/forms/FieldLabel"
+import type { BeverageType, StyleGuidelineDetails, StyleVersionSummary, VersionSnapshot } from "@/types"
+
+import { styleGuidelinesApi } from "./styleGuidelinesApi"
+import { StyleImportDialog } from "./StyleImportDialog"
+import { needsVersionRefresh, saveVersion, versionInvalidation } from "./versionChanges"
 
 const BeverageTypeField = ({ value = "BEER" }: { value?: BeverageType }) => (
   <label>
@@ -29,8 +37,8 @@ export type StyleGuidelineAdminAction =
   | { kind: "editGuideline" | "deleteGuideline" | "setDefault"; guideline: StyleGuidelineDetails }
   | { kind: "setDefaultVersion"; guideline: StyleGuidelineDetails; version: StyleVersionSummary }
   | { kind: "createVersion"; guideline: StyleGuidelineDetails; source?: VersionSnapshot }
-    | {kind: "importVersion"; guideline: StyleGuidelineDetails}
-    | {kind: "uploadSource"; guideline: StyleGuidelineDetails; snapshot: VersionSnapshot}
+  | { kind: "importVersion"; guideline: StyleGuidelineDetails }
+  | { kind: "uploadSource"; guideline: StyleGuidelineDetails; snapshot: VersionSnapshot }
   | { kind: "editVersion" | "deleteVersion"; guideline: StyleGuidelineDetails; snapshot: VersionSnapshot }
 
 type StyleGuidelineAdminDialogProps = {
@@ -192,75 +200,75 @@ export const StyleGuidelineAdminDialog = ({
           )}
         </EditDialog>
       )
-      case "importVersion":
-          return (
-              <StyleImportDialog
-                  guidelineId={editor.guideline.id}
-                  refreshSession={refreshSession}
-                  onClose={close}
-                  onImported={(versionId) => {
-                      refreshLists();
-                      select(editor.guideline.id, versionId);
-                      setNotice(t("styleImportSuccess"));
-                  }}
-              />
-          );
-      case "uploadSource":
-          return (
-              <EditDialog
-                  title={t("styleSourceUpload")}
-                  submitLabel={t("styleSourceSave")}
-                  conflictMessage={t("styleSourceAlreadyExists")}
-                  onClose={close}
-                  onSubmit={(form) =>
-                      run(async () => {
-                          const file = form.get("file");
-                          if (!(file instanceof File) || !file.size) {
-                              throw new InputError(t("styleImportUnrecognized"));
-                          }
-                          if (file.size > 12 * 1024 * 1024) {
-                              throw new InputError(t("styleImportTooLarge"));
-                          }
-                          try {
-                              await uploadStyleGuidelineVersionSource({
-                                  path: { guidelineId: editor.guideline.id, versionId: editor.snapshot.version.id },
-                                  body: { file, edition: textValue(form, "edition") || undefined },
-                                  throwOnError: true
-                              });
-                          } catch (failure) {
-                              if (failure instanceof AuthRequestError) {
-                                  if (failure.status === 409) {
-                                      refreshLists();
-                                  }
-                                  if (failure.status === 422) {
-                                      throw new InputError(t("styleSourceDoesNotMatch"));
-                                  }
-                                  if ([400, 415].includes(failure.status)) {
-                                      throw new InputError(t("styleImportUnrecognized"));
-                                  }
-                                  if (failure.status === 413) {
-                                      throw new InputError(t("styleImportTooLarge"));
-                                  }
-                              }
-                              throw failure;
-                          }
-                          refreshLists();
-                          setNotice(t("styleSourceSaved"));
-                      })
+    case "importVersion":
+      return (
+        <StyleImportDialog
+          guidelineId={editor.guideline.id}
+          refreshSession={refreshSession}
+          onClose={close}
+          onImported={(versionId) => {
+            refreshLists()
+            select(editor.guideline.id, versionId)
+            setNotice(t("styleImportSuccess"))
+          }}
+        />
+      )
+    case "uploadSource":
+      return (
+        <EditDialog
+          title={t("styleSourceUpload")}
+          submitLabel={t("styleSourceSave")}
+          conflictMessage={t("styleSourceAlreadyExists")}
+          onClose={close}
+          onSubmit={(form) =>
+            run(async () => {
+              const file = form.get("file")
+              if (!(file instanceof File) || !file.size) {
+                throw new InputError(t("styleImportUnrecognized"))
+              }
+              if (file.size > 12 * 1024 * 1024) {
+                throw new InputError(t("styleImportTooLarge"))
+              }
+              try {
+                await uploadStyleGuidelineVersionSource({
+                  path: { guidelineId: editor.guideline.id, versionId: editor.snapshot.version.id },
+                  body: { file, edition: textValue(form, "edition") || undefined },
+                  throwOnError: true,
+                })
+              } catch (failure) {
+                if (failure instanceof AuthRequestError) {
+                  if (failure.status === 409) {
+                    refreshLists()
                   }
-              >
-                  <p>{t("styleSourceUploadHelp", { version: editor.snapshot.version.label })}</p>
-                  <p>{t("styleImportHelp")}</p>
-                  <label>
-                      <FieldLabel required>{t("styleImportFile")}</FieldLabel>
-                      <input type="file" name="file" accept=".xml,.pdf,application/xml,application/pdf" required />
-                  </label>
-                  <label>
-                      {t("styleImportEdition")}
-                      <input name="edition" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} />
-                  </label>
-                  <p className="hint">{t("styleSourceEditionHelp")}</p>
-              </EditDialog>
+                  if (failure.status === 422) {
+                    throw new InputError(t("styleSourceDoesNotMatch"))
+                  }
+                  if ([400, 415].includes(failure.status)) {
+                    throw new InputError(t("styleImportUnrecognized"))
+                  }
+                  if (failure.status === 413) {
+                    throw new InputError(t("styleImportTooLarge"))
+                  }
+                }
+                throw failure
+              }
+              refreshLists()
+              setNotice(t("styleSourceSaved"))
+            })
+          }
+        >
+          <p>{t("styleSourceUploadHelp", { version: editor.snapshot.version.label })}</p>
+          <p>{t("styleImportHelp")}</p>
+          <label>
+            <FieldLabel required>{t("styleImportFile")}</FieldLabel>
+            <input type="file" name="file" accept=".xml,.pdf,application/xml,application/pdf" required />
+          </label>
+          <label>
+            {t("styleImportEdition")}
+            <input name="edition" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} />
+          </label>
+          <p className="hint">{t("styleSourceEditionHelp")}</p>
+        </EditDialog>
       )
     case "setDefaultVersion":
       return (

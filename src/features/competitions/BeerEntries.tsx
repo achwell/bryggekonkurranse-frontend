@@ -1,20 +1,21 @@
-import { AuthRequestError, createBeerEntry, deleteBeerEntry, updateBeerEntry } from "@/api/client";
-import { refreshSessionOnError } from "@/features/auth/sessionErrors";
-import { t } from "@/i18n/messages";
-import { dangerButton, primaryButton, secondaryButton } from "@/shared/buttonStyles";
-import { DisqualificationNotice } from "@/shared/DisqualificationNotice";
-import { osloDateInputValue } from "@/shared/formatDate";
-import { formatStyleCode } from "@/shared/formatStyleCode";
-import { EditDialog, InputError } from "@/shared/forms/EditDialog";
-import { LoadError } from "@/shared/LoadError";
-import type { BeerEntryDetails, CompetitionDetails } from "@/types";
-import { useState } from "react";
-import { useDispatch } from "react-redux";
+import { useState } from "react"
+import { useDispatch } from "react-redux"
 
-import { useBeerEntriesQuery } from "./beerEntriesApi";
-import { BeerEntryEditor } from "./BeerEntryEditor";
-import { invalidateEntryChange } from "./competitionChanges";
-import { EntryMeasurementsDetails, EntryStyleFieldsDetails } from "./EntrySubmittedDetails";
+import { AuthRequestError, createBeerEntry, deleteBeerEntry, updateBeerEntry } from "@/api/client"
+import { refreshSessionOnError } from "@/features/auth/sessionErrors"
+import { t } from "@/i18n/messages"
+import { dangerButton, primaryButton, secondaryButton } from "@/shared/buttonStyles"
+import { DisqualificationNotice } from "@/shared/DisqualificationNotice"
+import { osloDateInputValue } from "@/shared/formatDate"
+import { formatStyleCode } from "@/shared/formatStyleCode"
+import { EditDialog, InputError } from "@/shared/forms/EditDialog"
+import { LoadError } from "@/shared/LoadError"
+import type { BeerEntryDetails, CompetitionDetails } from "@/types"
+
+import { useBeerEntriesQuery } from "./beerEntriesApi"
+import { BeerEntryEditor } from "./BeerEntryEditor"
+import { invalidateEntryChange } from "./competitionChanges"
+import { EntryMeasurementsDetails, EntryStyleFieldsDetails } from "./EntrySubmittedDetails"
 
 type Editor = { kind: "create" } | { kind: "edit" | "delete"; entry: BeerEntryDetails }
 
@@ -47,7 +48,7 @@ export const BeerEntries = ({
       }
       throw failure
     }
-      dispatch(invalidateEntryChange(competitionId));
+    dispatch(invalidateEntryChange(competitionId))
     setNotice(message)
   }
 

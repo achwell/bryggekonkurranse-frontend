@@ -1,12 +1,13 @@
-import type { BeerStyleData } from "@/api/generated/types.gen";
-import { t } from "@/i18n/messages";
-import { dangerButton, secondaryButton } from "@/shared/buttonStyles";
-import { formatDate } from "@/shared/formatDate";
-import { formatStyleCode } from "@/shared/formatStyleCode";
-import type { StyleRow } from "@/types";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react"
 
-import { formatRange, profileFields, vitalFields } from "./styleFields";
+import type { BeerStyleData } from "@/api/generated/types.gen"
+import { t } from "@/i18n/messages"
+import { dangerButton, secondaryButton } from "@/shared/buttonStyles"
+import { formatDate } from "@/shared/formatDate"
+import { formatStyleCode } from "@/shared/formatStyleCode"
+import type { StyleRow } from "@/types"
+
+import { formatRange, profileFields, vitalFields } from "./styleFields"
 
 export const StyleDetails = ({
   row,
@@ -59,7 +60,7 @@ export const StyleDetails = ({
           </button>
         </div>
       </div>
-        <StyleDescription style={style} />
+      <StyleDescription style={style} />
     </section>
   )
 }
@@ -67,49 +68,49 @@ export const StyleDetails = ({
 export type StyleValueRenderer = (value: string, other?: string | null) => ReactNode
 
 export const StyleDescription = ({
-                                     style,
-                                     other,
-                                     renderValue = (value) => value
-                                 }: {
-    style: BeerStyleData
-    other?: BeerStyleData
-    renderValue?: StyleValueRenderer
+  style,
+  other,
+  renderValue = (value) => value,
+}: {
+  style: BeerStyleData
+  other?: BeerStyleData
+  renderValue?: StyleValueRenderer
 }) => (
-    <>
-        {style.notes && <p className="whitespace-pre-line">{renderValue(style.notes, other?.notes)}</p>}
-        {style.vitals && (
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl border border-line-subtle bg-white p-3 text-sm lg:grid-cols-3 xl:grid-cols-5">
-                {vitalFields.map(({ lower, upper, label, unit }) => (
-                    <div key={lower}>
-                        <dt className="font-semibold">{label}</dt>
-                        <dd>
-                            {renderValue(
-                                formatRange(style.vitals?.[lower], style.vitals?.[upper], unit),
-                                formatRange(other?.vitals?.[lower], other?.vitals?.[upper], unit)
-                            )}
-                        </dd>
-                    </div>
-                ))}
-            </dl>
-        )}
-        <dl className="grid gap-3">
-            {profileFields.map(({ key, label }) => {
-                const value = style.profile?.[key];
-                return (
-                    value && (
-                        <div key={key}>
-                            <dt className="font-semibold">{label}</dt>
-                            <dd className="whitespace-pre-line">{renderValue(value, other?.profile?.[key])}</dd>
-                        </div>
-                    )
-                );
-            })}
-            {style.updatedNotes && (
-                <div>
-                    <dt className="font-semibold">{t("changeNotes")}</dt>
-                    <dd className="whitespace-pre-line">{renderValue(style.updatedNotes, other?.updatedNotes)}</dd>
-                </div>
-            )}
-        </dl>
-    </>
-);
+  <>
+    {style.notes && <p className="whitespace-pre-line">{renderValue(style.notes, other?.notes)}</p>}
+    {style.vitals && (
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl border border-line-subtle bg-white p-3 text-sm lg:grid-cols-3 xl:grid-cols-5">
+        {vitalFields.map(({ lower, upper, label, unit }) => (
+          <div key={lower}>
+            <dt className="font-semibold">{label}</dt>
+            <dd>
+              {renderValue(
+                formatRange(style.vitals?.[lower], style.vitals?.[upper], unit),
+                formatRange(other?.vitals?.[lower], other?.vitals?.[upper], unit),
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    )}
+    <dl className="grid gap-3">
+      {profileFields.map(({ key, label }) => {
+        const value = style.profile?.[key]
+        return (
+          value && (
+            <div key={key}>
+              <dt className="font-semibold">{label}</dt>
+              <dd className="whitespace-pre-line">{renderValue(value, other?.profile?.[key])}</dd>
+            </div>
+          )
+        )
+      })}
+      {style.updatedNotes && (
+        <div>
+          <dt className="font-semibold">{t("changeNotes")}</dt>
+          <dd className="whitespace-pre-line">{renderValue(style.updatedNotes, other?.updatedNotes)}</dd>
+        </div>
+      )}
+    </dl>
+  </>
+)

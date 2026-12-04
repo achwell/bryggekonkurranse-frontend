@@ -1,21 +1,22 @@
-import { AuthRequestError } from "@/api/client";
-import { refreshSessionOnError } from "@/features/auth/sessionErrors";
-import { invalidateJudgingChange } from "@/features/competitions/competitionChanges";
-import { t } from "@/i18n/messages";
-import { secondaryButton } from "@/shared/buttonStyles";
-import { DisqualificationNotice } from "@/shared/DisqualificationNotice";
-import { inputBox, InputError } from "@/shared/forms/EditDialog";
-import { LoadError } from "@/shared/LoadError";
-import type { CompetitionDetails, CompetitionStyleVersion } from "@/types";
-import clsx from "clsx";
-import { useState } from "react";
-import { useDispatch } from "react-redux";
+import clsx from "clsx"
+import { useState } from "react"
+import { useDispatch } from "react-redux"
 
-import { useJudgingWorkspaceQuery } from "./judgingApi";
-import { JudgingStyle, sampleCode, siteLabel } from "./JudgingDetails";
-import { JudgingRounds } from "./JudgingRounds";
-import { judgeDisplayName } from "./judgingWorkspace";
-import { type OrganizerEditorState, OrganizerJudgingEditor } from "./OrganizerJudgingEditor";
+import { AuthRequestError } from "@/api/client"
+import { refreshSessionOnError } from "@/features/auth/sessionErrors"
+import { invalidateJudgingChange } from "@/features/competitions/competitionChanges"
+import { t } from "@/i18n/messages"
+import { secondaryButton } from "@/shared/buttonStyles"
+import { DisqualificationNotice } from "@/shared/DisqualificationNotice"
+import { inputBox, InputError } from "@/shared/forms/EditDialog"
+import { LoadError } from "@/shared/LoadError"
+import type { CompetitionDetails, CompetitionStyleVersion } from "@/types"
+
+import { useJudgingWorkspaceQuery } from "./judgingApi"
+import { JudgingStyle, sampleCode, siteLabel } from "./JudgingDetails"
+import { JudgingRounds } from "./JudgingRounds"
+import { judgeDisplayName } from "./judgingWorkspace"
+import { type OrganizerEditorState, OrganizerJudgingEditor } from "./OrganizerJudgingEditor"
 
 export const OrganizerJudging = ({
   competitionId,
@@ -37,11 +38,11 @@ export const OrganizerJudging = ({
   const workspace = query.data
   const selectedSite = workspace?.sites.find((site) => site.id === siteId) ?? workspace?.sites[0]
 
-    const save = async (
-        action: () => Promise<unknown>,
-        message: string,
-        changes?: {entries?: boolean; ranking?: boolean}
-    ) => {
+  const save = async (
+    action: () => Promise<unknown>,
+    message: string,
+    changes?: { entries?: boolean; ranking?: boolean },
+  ) => {
     try {
       await action()
     } catch (failure) {
@@ -52,7 +53,7 @@ export const OrganizerJudging = ({
       }
       throw failure
     }
-        dispatch(invalidateJudgingChange(competitionId, changes));
+    dispatch(invalidateJudgingChange(competitionId, changes))
     setNotice(message)
   }
 

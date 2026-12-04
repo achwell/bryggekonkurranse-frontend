@@ -1,7 +1,8 @@
-import { getJudgingWorkspace, listJudgeAssignments } from "@/api/client";
-import { authApi, queryError } from "@/features/auth/sessionApi";
-import type { JudgeAssignment, JudgingWorkspace } from "@/types";
-import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
+import type { FetchBaseQueryError } from "@reduxjs/toolkit/query"
+
+import { getJudgingWorkspace, listJudgeAssignments } from "@/api/client"
+import { authApi, queryError } from "@/features/auth/sessionApi"
+import type { JudgeAssignment, JudgingWorkspace } from "@/types"
 
 const read = async <T>(request: () => Promise<{ data: T }>): Promise<{ data: T } | { error: FetchBaseQueryError }> => {
   try {
@@ -23,7 +24,7 @@ const judgingApi = authApi.injectEndpoints({
       queryFn: (competitionId, { signal }) =>
         read(() => listJudgeAssignments({ path: { competitionId }, cache: "no-store", signal, throwOnError: true })),
       keepUnusedDataFor: 0,
-        providesTags: (_result, _error, id) => [{ type: "JudgeAssignments", id }]
+      providesTags: (_result, _error, id) => [{ type: "JudgeAssignments", id }],
     }),
   }),
 })

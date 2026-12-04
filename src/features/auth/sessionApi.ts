@@ -1,8 +1,9 @@
-import { AuthRequestError, logout, profile } from "@/api/client";
-import { t } from "@/i18n/messages";
-import type { Profile } from "@/types";
-import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
-import { createApi, fakeBaseQuery } from "@reduxjs/toolkit/query/react";
+import type { FetchBaseQueryError } from "@reduxjs/toolkit/query"
+import { createApi, fakeBaseQuery } from "@reduxjs/toolkit/query/react"
+
+import { AuthRequestError, logout, profile } from "@/api/client"
+import { t } from "@/i18n/messages"
+import type { Profile } from "@/types"
 
 export const queryError = (failure: unknown): FetchBaseQueryError => {
   if (failure instanceof AuthRequestError) {
@@ -14,7 +15,7 @@ export const queryError = (failure: unknown): FetchBaseQueryError => {
 export const authApi = createApi({
   reducerPath: "authApi",
   baseQuery: fakeBaseQuery<FetchBaseQueryError>(),
-    tagTypes: ["Session", "BeerEntries", "JudgingWorkspace", "JudgeAssignments", "CompetitionRanking"],
+  tagTypes: ["Session", "BeerEntries", "JudgingWorkspace", "JudgeAssignments", "CompetitionRanking"],
   endpoints: (build) => ({
     profile: build.query<Profile | null, void>({
       queryFn: async (_arg, { signal }) => {

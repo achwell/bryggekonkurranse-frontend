@@ -1,20 +1,27 @@
-import { NotFound } from "@/app/routes/NotFound";
-import { t } from "@/i18n/messages";
-import { type ComponentType, lazy, Suspense } from "react";
-import { createBrowserRouter, Navigate } from "react-router";
+import { type ComponentType, lazy, Suspense } from "react"
+import { createBrowserRouter, Navigate } from "react-router"
 
-import { Layout } from "./Layout";
-import { paths } from "./paths";
-import { AdminUsersRouteError, AppErrorPage, CompetitionRouteError, RouteError, StyleGuidelinesRouteError } from "./RouteError";
+import { NotFound } from "@/app/routes/NotFound"
+import { t } from "@/i18n/messages"
 
-const page = (load: () => Promise<{Component: ComponentType}>) => {
-  const Page = lazy(async () => ({ default: (await load()).Component }));
+import { Layout } from "./Layout"
+import { paths } from "./paths"
+import {
+  AdminUsersRouteError,
+  AppErrorPage,
+  CompetitionRouteError,
+  RouteError,
+  StyleGuidelinesRouteError,
+} from "./RouteError"
+
+const page = (load: () => Promise<{ Component: ComponentType }>) => {
+  const Page = lazy(async () => ({ default: (await load()).Component }))
   return (
-      <Suspense fallback={<output className="block">{t("loadingPage")}</output>}>
-        <Page />
-      </Suspense>
-  );
-};
+    <Suspense fallback={<output className="block">{t("loadingPage")}</output>}>
+      <Page />
+    </Suspense>
+  )
+}
 
 export const router = createBrowserRouter([
   {
@@ -27,35 +34,35 @@ export const router = createBrowserRouter([
       {
         path: paths.forgotPassword,
         ErrorBoundary: RouteError,
-        element: page(() => import("@/app/routes/PasswordResetRoute"))
+        element: page(() => import("@/app/routes/PasswordResetRoute")),
       },
       {
         path: paths.resetPassword,
         ErrorBoundary: RouteError,
-        element: page(() => import("@/app/routes/PasswordResetRoute"))
+        element: page(() => import("@/app/routes/PasswordResetRoute")),
       },
       {
         path: paths.registration,
         ErrorBoundary: RouteError,
-        element: page(() => import("@/app/routes/RegistrationRoute"))
+        element: page(() => import("@/app/routes/RegistrationRoute")),
       },
       { path: paths.account, ErrorBoundary: RouteError, element: page(() => import("@/app/routes/AccountRoute")) },
       {
         path: paths.competitions,
         ErrorBoundary: CompetitionRouteError,
-        element: page(() => import("@/app/routes/CompetitionsRoute"))
+        element: page(() => import("@/app/routes/CompetitionsRoute")),
       },
       {
         path: paths.styleGuidelines,
         ErrorBoundary: StyleGuidelinesRouteError,
-        element: page(() => import("@/app/routes/StyleGuidelinesRoute"))
+        element: page(() => import("@/app/routes/StyleGuidelinesRoute")),
       },
       {
         path: paths.adminUsers,
         ErrorBoundary: AdminUsersRouteError,
-        element: page(() => import("@/app/routes/AdminUsersRoute"))
+        element: page(() => import("@/app/routes/AdminUsersRoute")),
       },
-      { path: "*", Component: NotFound, ErrorBoundary: RouteError }
+      { path: "*", Component: NotFound, ErrorBoundary: RouteError },
     ],
   },
 ])

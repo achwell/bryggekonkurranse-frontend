@@ -1,13 +1,15 @@
-import { AppErrorBoundary, AppErrorPage } from "@/app/RouteError";
-import { getLanguage } from "@/i18n/language";
-import { loadMessages, t } from "@/i18n/messages";
+import { StrictMode } from "react"
+import { createRoot } from "react-dom/client"
+import { Provider } from "react-redux"
 
-import "@/styles/tailwind.css";
-import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
-import { Provider } from "react-redux";
-import { RouterProvider } from "react-router/dom";
-import "@/styles/styles.scss";
+import "@/styles/tailwind.css"
+import { RouterProvider } from "react-router/dom"
+
+import { AppErrorBoundary, AppErrorPage } from "@/app/RouteError"
+import { getLanguage } from "@/i18n/language"
+import { loadMessages, t } from "@/i18n/messages"
+
+import "@/styles/styles.scss"
 
 const root = document.getElementById("root")
 if (!root) throw new Error("Missing root element")
@@ -30,21 +32,21 @@ const start = async () => {
     )
     return
   }
-    try {
-        const [{ router }, { store }] = await Promise.all([import("@/app/router"), import("@/app/store")]);
-        document.title = t("appTitle");
-        reactRoot.render(
-            <StrictMode>
-                <AppErrorBoundary>
-                    <Provider store={store}>
-                        <RouterProvider router={router} />
-                    </Provider>
-                </AppErrorBoundary>
-            </StrictMode>
-        );
-    } catch (error) {
-        console.error("Could not start the app", error);
-        reactRoot.render(<AppErrorPage />);
-    }
+  try {
+    const [{ router }, { store }] = await Promise.all([import("@/app/router"), import("@/app/store")])
+    document.title = t("appTitle")
+    reactRoot.render(
+      <StrictMode>
+        <AppErrorBoundary>
+          <Provider store={store}>
+            <RouterProvider router={router} />
+          </Provider>
+        </AppErrorBoundary>
+      </StrictMode>,
+    )
+  } catch (error) {
+    console.error("Could not start the app", error)
+    reactRoot.render(<AppErrorPage />)
+  }
 }
 void start()

@@ -1,8 +1,9 @@
-import { zProfileFields } from "@/api/generated/zod.gen";
-import { t } from "@/i18n/messages";
-import type { ProfileFields, ProfileInput } from "@/types";
-import { parsePhoneNumberFromString } from "libphonenumber-js";
-import { z } from "zod";
+import { parsePhoneNumberFromString } from "libphonenumber-js"
+import { z } from "zod"
+
+import { zProfileFields } from "@/api/generated/zod.gen"
+import { t } from "@/i18n/messages"
+import type { ProfileFields, ProfileInput } from "@/types"
 
 const fields = zProfileFields.shape
 const requiredText = <T extends z.ZodType<string, string>>(schema: T, label: string) =>
@@ -28,14 +29,14 @@ export const profileSchema = zProfileFields.extend({
     .string()
     .trim()
     .min(1, t("requiredField", { field: t("phoneNumber").toLocaleLowerCase() }))
-      .transform((value) => value.replace(/\s+/g, "").replace(/^00/, "+"))
-      .refine((value) => {
-          const parsed = parsePhoneNumberFromString(value, "NO");
-          return parsed?.isValid() ?? false;
-      }, t("phoneNumberEightDigits"))
-      .transform((value) => {
-          return parsePhoneNumberFromString(value, "NO")?.formatInternational() ?? value;
-      }),
+    .transform((value) => value.replace(/\s+/g, "").replace(/^00/, "+"))
+    .refine((value) => {
+      const parsed = parsePhoneNumberFromString(value, "NO")
+      return parsed?.isValid() ?? false
+    }, t("phoneNumberEightDigits"))
+    .transform((value) => {
+      return parsePhoneNumberFromString(value, "NO")?.formatInternational() ?? value
+    }),
   email: requiredText(fields.email.unwrap(), t("emailAddress")),
   brewery_name: z.string().trim().max(160).optional(),
 })

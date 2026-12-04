@@ -1,12 +1,13 @@
-import { AuthRequestError } from "@/api/client";
-import { localizedValidationError } from "@/features/auth/localCredentials";
-import { isSessionError } from "@/features/auth/sessionErrors";
-import { t } from "@/i18n/messages";
-import { dangerButton, primaryButton, secondaryButton } from "@/shared/buttonStyles";
-import clsx from "clsx";
-import { type ReactNode, type SubmitEvent, useEffect, useId, useRef, useState } from "react";
-import { useForm } from "react-hook-form";
-import { z } from "zod";
+import clsx from "clsx"
+import { type ReactNode, type SubmitEvent, useEffect, useId, useRef, useState } from "react"
+import { useForm } from "react-hook-form"
+import { z } from "zod"
+
+import { AuthRequestError } from "@/api/client"
+import { localizedValidationError } from "@/features/auth/localCredentials"
+import { isSessionError } from "@/features/auth/sessionErrors"
+import { t } from "@/i18n/messages"
+import { dangerButton, primaryButton, secondaryButton } from "@/shared/buttonStyles"
 
 export class InputError extends Error {}
 
@@ -99,7 +100,7 @@ const schemaForForm = (form: HTMLFormElement) => {
     let field: z.ZodType = z.string()
     const element = elements[0]
     if (element instanceof HTMLInputElement && element.type === "email") {
-      field = required ? z.email() : z.email().or(z.literal(""));
+      field = required ? z.email() : z.email().or(z.literal(""))
     } else if (element instanceof HTMLInputElement && element.type === "number") {
       const min = element.min === "" ? undefined : Number(element.min)
       const max = element.max === "" ? undefined : Number(element.max)
@@ -282,8 +283,8 @@ export const EditDialog = ({
     setSubmitting(true)
     try {
       if ((await onSubmit(data)) === false) {
-        setSubmitting(false);
-        return;
+        setSubmitting(false)
+        return
       }
       currentForm.closest("dialog")?.close()
       onClose()

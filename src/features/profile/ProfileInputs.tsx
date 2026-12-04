@@ -1,9 +1,10 @@
-import { t } from "@/i18n/messages";
-import { FormInput } from "@/shared/forms/FormInput";
-import type { ProfileInput } from "@/types";
-import clsx from "clsx";
-import { AsYouType } from "libphonenumber-js";
-import type { UseFormRegisterReturn } from "react-hook-form";
+import clsx from "clsx"
+import { AsYouType } from "libphonenumber-js"
+import type { UseFormRegisterReturn } from "react-hook-form"
+
+import { t } from "@/i18n/messages"
+import { FormInput } from "@/shared/forms/FormInput"
+import type { ProfileInput } from "@/types"
 
 type Field = {
   key: keyof ProfileInput
@@ -35,7 +36,7 @@ export const ProfileInputs = ({ registerField, errors, namesInRow = false, setCi
   return (
     <div className={clsx("grid gap-4", { "sm:grid-cols-6": namesInRow, "sm:grid-cols-2": !namesInRow })}>
       {fields.map(({ key, label, autoComplete, type }) => {
-        const registration = registerField(key);
+        const registration = registerField(key)
         const isWideField = key === "address" || key === "email"
         const isNameField = key === "first_name" || key === "middle_name" || key === "last_name"
         return (
@@ -50,48 +51,52 @@ export const ProfileInputs = ({ registerField, errors, namesInRow = false, setCi
             <FormInput
               label={label}
               error={errors[key]?.message}
-                registration={
-                  key === "phone"
+              registration={
+                key === "phone"
                   ? {
-                        ...registration,
-                        onChange: async (event) => {
-                          const input = event.target;
-                          const cursor = input.selectionStart ?? input.value.length;
-                          const beforeCursor = input.value.slice(0, cursor);
-                          const formattedBeforeCursor = new AsYouType("NO").input(beforeCursor);
-                          input.value = new AsYouType("NO").input(input.value);
-                          const nextCursor = formattedBeforeCursor.length;
-                          await registration.onChange(event);
-                          input.setSelectionRange(nextCursor, nextCursor);
-                        }
-                      }
+                      ...registration,
+                      onChange: async (event) => {
+                        const input = event.target
+                        const cursor = input.selectionStart ?? input.value.length
+                        const beforeCursor = input.value.slice(0, cursor)
+                        const formattedBeforeCursor = new AsYouType("NO").input(beforeCursor)
+                        input.value = new AsYouType("NO").input(input.value)
+                        const nextCursor = formattedBeforeCursor.length
+                        await registration.onChange(event)
+                        input.setSelectionRange(nextCursor, nextCursor)
+                      },
+                    }
                   : key === "zip" && setCity
                     ? {
                         ...registration,
                         onChange: async (event) => {
-                          const zip = event.target.value;
-                          await registration.onChange(event);
+                          const zip = event.target.value
+                          await registration.onChange(event)
                           if (!/^\d{4}$/.test(zip)) {
-                            return;
+                            return
                           }
                           try {
-                            const response = await fetch(`https://webapi.no/api/v1/zipcode/${zip}`);
+                            const response = await fetch(`https://webapi.no/api/v1/zipcode/${zip}`)
                             if (!response.ok) {
-                              return;
+                              return
                             }
-                            const result: unknown = await response.json();
+                            const result: unknown = await response.json()
                             if (
-                                typeof result === "object" &&
-                                result !== null &&
-                                "data" in result &&
-                                typeof result.data === "object" &&
-                                result.data !== null &&
-                                "zipCode" in result.data &&
-                                result.data.zipCode === zip &&
-                                "city" in result.data &&
-                                typeof result.data.city === "string"
+                              typeof result === "object" &&
+                              result !== null &&
+                              "data" in result &&
+                              typeof result.data === "object" &&
+                              result.data !== null &&
+                              "zipCode" in result.data &&
+                              result.data.zipCode === zip &&
+                              "city" in result.data &&
+                              typeof result.data.city === "string"
                             ) {
-                              setCity(result.data.city.toLocaleLowerCase("nb-NO").replace(/^\p{L}/u, (letter) => letter.toLocaleUpperCase("nb-NO")));
+                              setCity(
+                                result.data.city
+                                  .toLocaleLowerCase("nb-NO")
+                                  .replace(/^\p{L}/u, (letter) => letter.toLocaleUpperCase("nb-NO")),
+                              )
                             }
                           } catch {
                             // Keep the city editable if the public lookup is unavailable.
@@ -99,12 +104,12 @@ export const ProfileInputs = ({ registerField, errors, namesInRow = false, setCi
                         },
                       }
                     : registration
-                }
-                autoComplete={autoComplete}
+              }
+              autoComplete={autoComplete}
               type={type}
-                inputMode={key === "phone" ? "tel" : key === "zip" ? "numeric" : undefined}
-                maxLength={key === "brewery_name" ? 160 : undefined}
-                pattern={key === "zip" ? "[0-9]{4}" : undefined}
+              inputMode={key === "phone" ? "tel" : key === "zip" ? "numeric" : undefined}
+              maxLength={key === "brewery_name" ? 160 : undefined}
+              pattern={key === "zip" ? "[0-9]{4}" : undefined}
               required={key !== "middle_name" && key !== "brewery_name"}
               aria-describedby={key === "brewery_name" ? "brewery-name-help" : undefined}
             />

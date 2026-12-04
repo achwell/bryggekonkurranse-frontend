@@ -1,17 +1,30 @@
-import { zRole } from "@/api/generated/zod.gen";
-import { t } from "@/i18n/messages";
-import { SelectionButtons } from "@/shared/forms/SelectionButtons";
-import { SortableHeader } from "@/shared/tables/SortableHeader";
-import { TablePagination } from "@/shared/tables/TablePagination";
-import { useListLocation } from "@/shared/tables/useListLocation";
-import type { AdminUser, Role } from "@/types";
 import {
-  type ColumnDef, columnFilteringFeature, createFilteredRowModel, createPaginatedRowModel, createSortedRowModel, filterFn_includesString, flexRender, globalFilteringFeature, rowPaginationFeature,
-  rowSortingFeature, sortFn_alphanumeric, sortFn_text, tableFeatures, useTable
-} from "@tanstack/react-table";
-import { RefObject, useEffect, useId, useRef, useState } from "react";
+  type ColumnDef,
+  columnFilteringFeature,
+  createFilteredRowModel,
+  createPaginatedRowModel,
+  createSortedRowModel,
+  filterFn_includesString,
+  flexRender,
+  globalFilteringFeature,
+  rowPaginationFeature,
+  rowSortingFeature,
+  sortFn_alphanumeric,
+  sortFn_text,
+  tableFeatures,
+  useTable,
+} from "@tanstack/react-table"
+import { RefObject, useEffect, useId, useRef, useState } from "react"
 
-import { roleLabels } from "./roleLabels";
+import { zRole } from "@/api/generated/zod.gen"
+import { t } from "@/i18n/messages"
+import { SelectionButtons } from "@/shared/forms/SelectionButtons"
+import { SortableHeader } from "@/shared/tables/SortableHeader"
+import { TablePagination } from "@/shared/tables/TablePagination"
+import { useListLocation } from "@/shared/tables/useListLocation"
+import type { AdminUser, Role } from "@/types"
+
+import { roleLabels } from "./roleLabels"
 
 const features = tableFeatures({
   columnFilteringFeature,
@@ -39,29 +52,29 @@ const columns: ColumnDef<typeof features, AdminUser>[] = [
 const roleOptions = zRole.options
 const rolesFromSearch = (value: string | null): Role[] => {
   if (value === "ingen") {
-    return [];
+    return []
   }
-  const values = value?.split(",") ?? [];
-  const roles = roleOptions.filter((role) => values.includes(role));
+  const values = value?.split(",") ?? []
+  const roles = roleOptions.filter((role) => values.includes(role))
   return roles.length ? roles : roleOptions
 }
 
 const RoleFilter = ({
-                      selected,
-                      onChange,
-                      firstRole
-                    }: {
+  selected,
+  onChange,
+  firstRole,
+}: {
   selected: Role[]
   onChange: (roles: Role[]) => void
   firstRole: RefObject<HTMLInputElement | null>
 }) => (
-    <fieldset aria-label={t("filterByRole")} className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      {roleOptions.map((role, index) => (
+  <fieldset aria-label={t("filterByRole")} className="flex flex-wrap items-center gap-x-4 gap-y-2">
+    {roleOptions.map((role, index) => (
       <label key={role}>
         <input
           type="checkbox"
-            value={role}
-            ref={index === 0 ? firstRole : undefined}
+          value={role}
+          ref={index === 0 ? firstRole : undefined}
           checked={selected.includes(role)}
           onChange={(event) =>
             onChange(event.target.checked ? [...selected, role] : selected.filter((value) => value !== role))
@@ -71,7 +84,7 @@ const RoleFilter = ({
       </label>
     ))}
     <SelectionButtons selectAll={() => onChange(roleOptions)} clearAll={() => onChange([])} />
-    </fieldset>
+  </fieldset>
 )
 
 type UserTableProps = {
@@ -84,33 +97,33 @@ type UserTableProps = {
 export const UserTable = ({ users, currentUserId, onEdit, onDelete }: UserTableProps) => {
   const [filterOpen, setFilterOpen] = useState(false)
   const filterId = useId()
-  const filterTrigger = useRef<HTMLButtonElement>(null);
-  const firstRole = useRef<HTMLInputElement>(null);
-  const filterPanel = useRef<HTMLTableSectionElement>(null);
+  const filterTrigger = useRef<HTMLButtonElement>(null)
+  const firstRole = useRef<HTMLInputElement>(null)
+  const filterPanel = useRef<HTMLTableSectionElement>(null)
   useEffect(() => {
     if (!filterOpen) {
-      return;
+      return
     }
-    firstRole.current?.focus();
+    firstRole.current?.focus()
     const dismiss = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || !(event.target instanceof Node)) {
-        return;
+        return
       }
       if (event.target !== filterTrigger.current && !filterPanel.current?.contains(event.target)) {
-        return;
+        return
       }
-      event.preventDefault();
-      setFilterOpen(false);
-      filterTrigger.current?.focus();
-    };
-    document.addEventListener("keydown", dismiss);
-    return () => document.removeEventListener("keydown", dismiss);
-  }, [filterOpen]);
+      event.preventDefault()
+      setFilterOpen(false)
+      filterTrigger.current?.focus()
+    }
+    document.addEventListener("keydown", dismiss)
+    return () => document.removeEventListener("keydown", dismiss)
+  }, [filterOpen])
   const { params, sorting, pagination, update, onSortingChange, onPaginationChange } = useListLocation("displayName", [
     "displayName",
     "email",
-    "roles"
-  ]);
+    "roles",
+  ])
   const selectedRoles = rolesFromSearch(params.get("roller"))
   const table = useTable({
     features,
@@ -123,16 +136,16 @@ export const UserTable = ({ users, currentUserId, onEdit, onDelete }: UserTableP
     state: {
       sorting,
       pagination,
-      columnFilters: selectedRoles.length === roleOptions.length ? [] : [{ id: "roles", value: selectedRoles }]
+      columnFilters: selectedRoles.length === roleOptions.length ? [] : [{ id: "roles", value: selectedRoles }],
     },
     onSortingChange,
-    onPaginationChange
+    onPaginationChange,
   })
   const pageIndex = table.state.pagination.pageIndex
   const lastPageIndex = Math.max(0, table.getPageCount() - 1)
   useEffect(() => {
     if (pageIndex > lastPageIndex) {
-      update({ side: lastPageIndex ? String(lastPageIndex + 1) : undefined }, true);
+      update({ side: lastPageIndex ? String(lastPageIndex + 1) : undefined }, true)
     }
   }, [lastPageIndex, pageIndex, update])
   const rows = table.getRowModel().rows
@@ -147,7 +160,7 @@ export const UserTable = ({ users, currentUserId, onEdit, onDelete }: UserTableP
           value={table.state.globalFilter ?? ""}
           onChange={(event) => {
             table.setGlobalFilter(event.target.value)
-            update({ side: undefined }, true);
+            update({ side: undefined }, true)
           }}
         />
       </label>
@@ -161,13 +174,13 @@ export const UserTable = ({ users, currentUserId, onEdit, onDelete }: UserTableP
                   <SortableHeader
                     key={header.id}
                     sort={header.column.getIsSorted()}
-                      onSort={header.column.getToggleSortingHandler()}
+                    onSort={header.column.getToggleSortingHandler()}
                     controls={
                       header.column.id === "roles" && (
                         <button
                           type="button"
                           className="mr-3 shrink-0 whitespace-nowrap text-accent-strong underline underline-offset-2"
-                            ref={filterTrigger}
+                          ref={filterTrigger}
                           aria-expanded={filterOpen}
                           aria-controls={filterOpen ? filterId : undefined}
                           onClick={() => setFilterOpen(!filterOpen)}
@@ -189,21 +202,21 @@ export const UserTable = ({ users, currentUserId, onEdit, onDelete }: UserTableP
             ))}
           </thead>
           {filterOpen && (
-              <tbody ref={filterPanel} id={filterId} className="border-b border-line-subtle bg-surface-subtle">
+            <tbody ref={filterPanel} id={filterId} className="border-b border-line-subtle bg-surface-subtle">
               <tr>
                 <td colSpan={columns.length + 1} className="p-3">
                   <RoleFilter
                     selected={selectedRoles}
-                      firstRole={firstRole}
-                      onChange={(roles) =>
-                          update({
-                            roller:
-                                roles.length === roleOptions.length
-                                ? undefined
-                                : roleOptions.filter((role) => roles.includes(role)).join(",") || "ingen",
-                            side: undefined
-                          })
-                      }
+                    firstRole={firstRole}
+                    onChange={(roles) =>
+                      update({
+                        roller:
+                          roles.length === roleOptions.length
+                            ? undefined
+                            : roleOptions.filter((role) => roles.includes(role)).join(",") || "ingen",
+                        side: undefined,
+                      })
+                    }
                   />
                 </td>
               </tr>

@@ -1,14 +1,30 @@
-import { closeJudgingRound, createJudgingRound, deleteJudgingRound, disqualifyEntry, reinstateEntry, removeJudgeAssignment, updateJudgingSite } from "@/api/client";
-import { t } from "@/i18n/messages";
-import { EditDialog, inputBox, InputError, nameValue, textValue } from "@/shared/forms/EditDialog";
-import { FieldLabel } from "@/shared/forms/FieldLabel";
-import { CheckboxSelectionButtons } from "@/shared/forms/SelectionButtons";
-import type { CompetitionDetails, CompetitionStyleVersion, JudgingEntry, JudgingRound, JudgingSite, JudgingWorkspace, OrganizerAssignment } from "@/types";
+import {
+  closeJudgingRound,
+  createJudgingRound,
+  deleteJudgingRound,
+  disqualifyEntry,
+  reinstateEntry,
+  removeJudgeAssignment,
+  updateJudgingSite,
+} from "@/api/client"
+import { t } from "@/i18n/messages"
+import { EditDialog, inputBox, InputError, nameValue, textValue } from "@/shared/forms/EditDialog"
+import { FieldLabel } from "@/shared/forms/FieldLabel"
+import { CheckboxSelectionButtons } from "@/shared/forms/SelectionButtons"
+import type {
+  CompetitionDetails,
+  CompetitionStyleVersion,
+  JudgingEntry,
+  JudgingRound,
+  JudgingSite,
+  JudgingWorkspace,
+  OrganizerAssignment,
+} from "@/types"
 
-import { sampleCode } from "./JudgingDetails";
-import { AssignJudgingPanelDialog, CreateJudgingPanelDialog } from "./JudgingPanelDialogs";
-import { judgeDisplayName } from "./judgingWorkspace";
-import { RoundEditor } from "./RoundEditor";
+import { sampleCode } from "./JudgingDetails"
+import { AssignJudgingPanelDialog, CreateJudgingPanelDialog } from "./JudgingPanelDialogs"
+import { judgeDisplayName } from "./judgingWorkspace"
+import { RoundEditor } from "./RoundEditor"
 
 export type OrganizerEditorState =
   | { kind: "site"; site: JudgingSite }
@@ -26,11 +42,11 @@ type Props = {
   competition: CompetitionDetails
   versions: CompetitionStyleVersion[]
   close: () => void
-    save: (
-        action: () => Promise<unknown>,
-        message: string,
-        changes?: {entries?: boolean; ranking?: boolean}
-    ) => Promise<void>
+  save: (
+    action: () => Promise<unknown>,
+    message: string,
+    changes?: { entries?: boolean; ranking?: boolean },
+  ) => Promise<void>
 }
 
 export const OrganizerJudgingEditor = ({
@@ -107,14 +123,14 @@ export const OrganizerJudgingEditor = ({
             const comment = textValue(form, "comment")
             if (!comment) throw new InputError(t("disqualificationCommentRequired"))
             return save(
-                () =>
-                    disqualifyEntry({
+              () =>
+                disqualifyEntry({
                   path: { ...path, entryId: editor.entry.id },
                   body: { comment },
                   throwOnError: true,
-                    }),
+                }),
               t("entryDisqualified"),
-                { entries: true, ranking: true }
+              { entries: true, ranking: true },
             )
           }}
         >
@@ -142,9 +158,9 @@ export const OrganizerJudgingEditor = ({
           conflictMessage={t("disqualificationLocked")}
           onSubmit={() =>
             save(
-                () => reinstateEntry({ path: { ...path, entryId: editor.entry.id }, throwOnError: true }),
+              () => reinstateEntry({ path: { ...path, entryId: editor.entry.id }, throwOnError: true }),
               t("entryReinstated"),
-                { entries: true, ranking: true }
+              { entries: true, ranking: true },
             )
           }
         >
@@ -170,7 +186,7 @@ export const OrganizerJudgingEditor = ({
                   throwOnError: true,
                 }),
               t("roundClosed"),
-                { ranking: true }
+              { ranking: true },
             )
           }
         >
@@ -205,16 +221,16 @@ export const OrganizerJudgingEditor = ({
         </EditDialog>
       )
     case "createPanel":
-        return <CreateJudgingPanelDialog competitionId={competitionId} workspace={workspace} close={close} save={save} />;
-      case "panel":
+      return <CreateJudgingPanelDialog competitionId={competitionId} workspace={workspace} close={close} save={save} />
+    case "panel":
       return (
-          <AssignJudgingPanelDialog
-              competitionId={competitionId}
-              workspace={workspace}
-              selectedRound={editor.round}
-              close={close}
-              save={save}
-          />
+        <AssignJudgingPanelDialog
+          competitionId={competitionId}
+          workspace={workspace}
+          selectedRound={editor.round}
+          close={close}
+          save={save}
+        />
       )
     case "remove":
       return (

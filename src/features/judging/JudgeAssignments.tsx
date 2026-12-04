@@ -1,21 +1,22 @@
-import { AuthRequestError, disqualifyAssignedEntry, saveJudgeReview } from "@/api/client";
-import type { JudgeReviewWrite } from "@/api/generated/types.gen";
-import { refreshSessionOnError } from "@/features/auth/sessionErrors";
-import { invalidateJudgingChange } from "@/features/competitions/competitionChanges";
-import { t } from "@/i18n/messages";
-import { secondaryButton } from "@/shared/buttonStyles";
-import { DisqualificationNotice } from "@/shared/DisqualificationNotice";
-import { EditDialog, inputBox, InputError, textValue } from "@/shared/forms/EditDialog";
-import { FieldLabel } from "@/shared/forms/FieldLabel";
-import { stageLabels } from "@/shared/judgingStage";
-import { LoadError } from "@/shared/LoadError";
-import type { JudgeAssignment } from "@/types";
-import { useState } from "react";
-import { useDispatch } from "react-redux";
+import { useState } from "react"
+import { useDispatch } from "react-redux"
 
-import { JudgeReviewDialog } from "./JudgeReviewDialog";
-import { useJudgeAssignmentsQuery } from "./judgingApi";
-import { JudgingStyle, ReviewSummary, sampleCode } from "./JudgingDetails";
+import { AuthRequestError, disqualifyAssignedEntry, saveJudgeReview } from "@/api/client"
+import type { JudgeReviewWrite } from "@/api/generated/types.gen"
+import { refreshSessionOnError } from "@/features/auth/sessionErrors"
+import { invalidateJudgingChange } from "@/features/competitions/competitionChanges"
+import { t } from "@/i18n/messages"
+import { secondaryButton } from "@/shared/buttonStyles"
+import { DisqualificationNotice } from "@/shared/DisqualificationNotice"
+import { EditDialog, inputBox, InputError, textValue } from "@/shared/forms/EditDialog"
+import { FieldLabel } from "@/shared/forms/FieldLabel"
+import { stageLabels } from "@/shared/judgingStage"
+import { LoadError } from "@/shared/LoadError"
+import type { JudgeAssignment } from "@/types"
+
+import { JudgeReviewDialog } from "./JudgeReviewDialog"
+import { useJudgeAssignmentsQuery } from "./judgingApi"
+import { JudgingStyle, ReviewSummary, sampleCode } from "./JudgingDetails"
 
 type JudgeAssignmentsProps = {
   competitionId: string
@@ -24,7 +25,7 @@ type JudgeAssignmentsProps = {
 }
 
 export const JudgeAssignments = ({ competitionId, competitionName, refreshSession }: JudgeAssignmentsProps) => {
-    const dispatch = useDispatch();
+  const dispatch = useDispatch()
   const query = useJudgeAssignmentsQuery(competitionId)
   const [editing, setEditing] = useState<JudgeAssignment>()
   const [disqualifying, setDisqualifying] = useState<JudgeAssignment>()
@@ -44,7 +45,7 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
       }
       throw failure
     }
-      dispatch(invalidateJudgingChange(competitionId, { ranking: true }));
+    dispatch(invalidateJudgingChange(competitionId, { ranking: true }))
     setNotice(t("reviewSaved"))
   }
 
@@ -64,7 +65,7 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
       }
       throw failure
     }
-      dispatch(invalidateJudgingChange(competitionId, { entries: true, ranking: true }));
+    dispatch(invalidateJudgingChange(competitionId, { entries: true, ranking: true }))
     setNotice(t("entryDisqualified"))
   }
 

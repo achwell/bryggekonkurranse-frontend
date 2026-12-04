@@ -1,5 +1,5 @@
-import { t } from "@/i18n/messages";
+import { t } from "@/i18n/messages"
 
-import { StatusPage } from "./StatusPage";
+import { StatusPage } from "./StatusPage"
 
-export const NotFound = () => <StatusPage title={t("notFoundPageTitle")} message={t("notFoundPageMessage")} />;
+export const NotFound = () => <StatusPage title={t("notFoundPageTitle")} message={t("notFoundPageMessage")} />
