@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -852,6 +853,166 @@ try {
   assert.equal(ownEntries.size, 3)
 
   const downloads = []
+  // Exercise the existing panel-managed judging setup as a judge and brewer.
+  // Assignment data is seeded by the Bryggetest SQL scripts; the review itself
+  // is submitted through the same API used by the judge UI.
+  const scenarioRoundId = randomUUID()
+  const scenarioEntryId = execFileSync(
+    'mariadb',
+    [
+      '--no-defaults', `--socket=${join(temp, 'db.sock')}`, '--user=root', '--batch', '--skip-column-names', database,
+      '-e', `SELECT e.id
+             FROM beer_entries e
+             WHERE e.competition_id = '${competitionId}'
+               AND e.brewer_id = 'e1000000-0000-4000-8000-000000000001'
+               AND e.disqualification_comment IS NULL
+             ORDER BY e.id LIMIT 1`,
+    ],
+    { encoding: 'utf8' },
+  ).trim()
+  execFileSync('mariadb', [
+    '--no-defaults', `--socket=${join(temp, 'db.sock')}`, '--user=root', database, '-e',
+    `INSERT INTO judging_rounds (id, site_id, stage, name, panel_id, panel_managed)
+     SELECT '${scenarioRoundId}', s.id, 'PRELIMINARY', 'Bryggetest E2E åpen flight', p.id, TRUE
+     FROM judging_sites s JOIN judging_panels p ON p.id = 'e6000000-0000-4000-8000-000000000001'
+     WHERE s.competition_id = '${competitionId}'
+       AND s.category_number = (
+         SELECT c.category_number FROM beer_entries e
+         JOIN beer_styles b ON b.id = e.style_id
+         JOIN style_categories c ON c.id = b.category_id WHERE e.id = '${scenarioEntryId}'
+       );
+     INSERT INTO judging_round_panel_members (round_id, judge_id, member_position)
+     SELECT '${scenarioRoundId}', judge_id, member_position FROM judging_panel_members
+     WHERE panel_id = 'e6000000-0000-4000-8000-000000000001';
+     INSERT INTO judging_round_entries (round_id, entry_id) VALUES ('${scenarioRoundId}', '${scenarioEntryId}');
+     INSERT INTO judging_assignments (id, round_id, entry_id, judge_id)
+     SELECT UUID(), '${scenarioRoundId}', '${scenarioEntryId}', judge_id FROM judging_panel_members
+     WHERE panel_id = 'e6000000-0000-4000-8000-000000000001';
+     INSERT INTO user_roles (user_id, role) VALUES ('e1000000-0000-4000-8000-000000000001', 'JUDGE');
+     INSERT INTO judging_assignments (id, round_id, entry_id, judge_id)
+     VALUES (UUID(), '${scenarioRoundId}', '${scenarioEntryId}', 'e1000000-0000-4000-8000-000000000001')`,
+  ])
+  const assignedPairs = execFileSync(
+    'mariadb',
+    [
+      '--no-defaults', `--socket=${join(temp, 'db.sock')}`, '--user=root', '--batch', '--skip-column-names', database,
+      '-e', `SELECT a.judge_id, a.id FROM judging_assignments a
+             JOIN judging_rounds r ON r.id = a.round_id
+             JOIN judging_sites s ON s.id = r.site_id
+             WHERE s.competition_id = '${competitionId}' AND r.id = '${scenarioRoundId}'
+             ORDER BY a.judge_id, a.id`,
+    ],
+    { encoding: 'utf8' },
+  ).trim().split('\n').map((line) => line.split('\t'))
+  const judgeIds = [...new Set(assignedPairs.map(([judgeId]) => judgeId))]
+  const targetJudge = 'e1000000-0000-4000-8000-000000000011'
+  const ownAssignmentId = assignedPairs.find(([judgeId]) => judgeId === targetJudge)[1]
+  const otherAssignmentId = assignedPairs.find(([judgeId]) => judgeId !== targetJudge)[1]
+  const selfAssignmentId = assignedPairs.find(([judgeId]) => judgeId === 'e1000000-0000-4000-8000-000000000001')[1]
+
+  const logout = async () => evaluate(`(async () => {
+    const csrf = await fetch('/api/v1/auth/csrf').then(response => response.json())
+    return fetch('/api/v1/auth/logout', { method: 'POST', headers: { [csrf.headerName]: csrf.token } }).then(response => response.status)
+  })()`)
+  await logout()
+  await signIn('dommer01@bryggetest.example')
+  const myAssignments = await evaluate(`fetch('/api/v1/competitions/${competitionId}/judge-assignments').then(response => response.json())`)
+  const myAssignmentIds = myAssignments.map(({ id }) => id)
+  assert.ok(myAssignmentIds.length > 0, 'assigned judge should see panel assignments')
+  assert.ok(myAssignmentIds.includes(ownAssignmentId), 'judge should see the open panel assignment')
+  assert.equal(
+    await evaluate(`(async () => {
+      const csrf = await fetch('/api/v1/auth/csrf').then(response => response.json())
+      return fetch('/api/v1/competitions/${competitionId}/judge-assignments/${otherAssignmentId}', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json', [csrf.headerName]: csrf.token },
+        body: JSON.stringify({ score: 31, feedback: 'Uautorisert' }),
+      }).then(response => response.status)
+    })()`),
+    404,
+    'judge must not write another judge\'s assignment',
+  )
+  const reviewStatus = await evaluate(`(async () => {
+    const csrf = await fetch('/api/v1/auth/csrf').then(response => response.json())
+    return fetch('/api/v1/competitions/${competitionId}/judge-assignments/${ownAssignmentId}', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json', [csrf.headerName]: csrf.token },
+      body: JSON.stringify({
+        feedback: 'Bryggetest E2E vurdering',
+        sheet: {
+          qualification: 'NORBRYGG', container: 'GLASS_BOTTLE', fill: 'NORMAL',
+          aroma: { score: 15, description: 'Ren aroma' },
+          appearance: { score: 5, description: 'Godt utseende' },
+          color: 'GOLD', clarity: 'CLEAR', particles: false,
+          flavor: { score: 25, description: 'God smak' },
+          mouthfeel: { score: 5, description: 'God munnfølelse' },
+          body: 'MEDIUM', carbonation: 'MEDIUM',
+        },
+      }),
+    }).then(async response => ({ status: response.status, body: await response.text() }))
+  })()`)
+  assert.equal(reviewStatus.status, 200, `assigned judge should be able to submit a review: ${reviewStatus.body}`)
+  assert.equal(
+    await evaluate(`fetch('/api/v1/competitions/${competitionId}/judging').then(response => response.status)`),
+    403,
+    'judge must not access organizer judging workspace',
+  )
+  assert.equal(await logout(), 204)
+  await signIn('brygger01@bryggetest.example')
+  const selfAssignments = await evaluate(`fetch('/api/v1/competitions/${competitionId}/judge-assignments').then(response => response.json())`)
+  assert.ok(!selfAssignments.some(({ id }) => id === selfAssignmentId), 'judge must not see an assignment for their own entry')
+  assert.equal(
+    await evaluate(`(async () => {
+      const csrf = await fetch('/api/v1/auth/csrf').then(response => response.json())
+      return fetch('/api/v1/competitions/${competitionId}/judge-assignments/${selfAssignmentId}', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json', [csrf.headerName]: csrf.token },
+        body: JSON.stringify({ feedback: 'Egen påmelding', sheet: {
+          qualification: 'NORBRYGG', container: 'GLASS_BOTTLE', fill: 'NORMAL',
+          aroma: { score: 15, description: 'Aroma' }, appearance: { score: 5, description: 'Utseende' },
+          color: 'GOLD', clarity: 'CLEAR', particles: false, flavor: { score: 25, description: 'Smak' },
+          mouthfeel: { score: 5, description: 'Munnfølelse' }, body: 'MEDIUM', carbonation: 'MEDIUM',
+        } }),
+      }).then(response => response.status)
+    })()`),
+    409,
+    'judge must not submit a review for their own entry',
+  )
+  execFileSync('mariadb', [
+    '--no-defaults', `--socket=${join(temp, 'db.sock')}`, '--user=root', database, '-e',
+    `UPDATE judging_rounds SET closed = TRUE WHERE id = '${scenarioRoundId}'`,
+  ])
+  assert.equal(await logout(), 204)
+  await signIn('brygger02@bryggetest.example')
+  assert.equal(
+    await evaluate(`fetch('/api/v1/competitions/${competitionId}/judging').then(response => response.status)`),
+    403,
+    'brewer must not access the organizer judging workspace',
+  )
+  assert.equal(
+    await evaluate(`fetch('/api/v1/competitions/${competitionId}/judge-assignments').then(response => response.status)`),
+    403,
+    'brewer must not access judge assignments',
+  )
+  await logout()
+  execFileSync('mariadb', [
+    '--no-defaults', `--socket=${join(temp, 'db.sock')}`, '--user=root', database, '-e',
+    `DELETE FROM competition_organizers
+     WHERE competition_id = '${competitionId}'
+       AND user_id = 'e1000000-0000-4000-8000-000000000018'`,
+  ])
+  await signIn('arrangor02@bryggetest.example')
+  assert.equal(
+    await evaluate(`fetch('/api/v1/competitions/${competitionId}/judging').then(response => response.status)`),
+    403,
+    'unrelated organizer must not access the judging plan',
+  )
+  assert.equal(
+    await evaluate(`fetch('/api/v1/competitions/${competitionId}/results/preview').then(response => response.status)`),
+    403,
+    'unrelated organizer must not access unpublished review results',
+  )
+  await logout()
+  await signIn('brygger01@bryggetest.example')
+  console.log('Dommerflyt: paneloppdrag, vurdering og tilgangskontroller bestått')
+
   let sharedRankings
   let peerLinks
   for (const sharing of [true, false]) {
@@ -873,7 +1034,7 @@ try {
     assert.ok(!Object.hasOwn(result, "categoryReviews"))
     const rankedOwnEntries = result.results.map(({ entryId }) => entryId).filter((id) => ownEntries.has(id))
     assert.deepEqual(new Set(result.ownEntryIds), new Set(rankedOwnEntries))
-    assert.equal(result.closedRounds?.length ?? 0, 0)
+    assert.equal(result.closedRounds?.length ?? 0, 1)
     assert.equal(result.publishedRounds.length, Object.keys(rounds).length)
     const rankings = result.publishedRounds.map(({ id, name, results }) => ({
       id,
@@ -910,7 +1071,7 @@ try {
         }),
       })
     )`)
-    assert.equal(displayed.length, Object.keys(rounds).length)
+    assert.equal(displayed.length, Object.keys(rounds).length + 1)
     const links = []
     const otherLinks = []
     for (const round of result.publishedRounds) {
