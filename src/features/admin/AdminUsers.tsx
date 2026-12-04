@@ -1,13 +1,12 @@
-import { useEffect, useState } from "react"
+import { AuthRequestError, deleteUser, listUsers } from "@/api/client";
+import { isSessionError } from "@/features/auth/sessionErrors";
+import { t } from "@/i18n/messages";
+import { dangerButton, primaryButton, secondaryButton } from "@/shared/buttonStyles";
+import type { AdminUser } from "@/types";
+import { useEffect, useRef, useState } from "react";
 
-import { AuthRequestError, deleteUser, listUsers } from "@/api/client"
-import { isSessionError } from "@/features/auth/sessionErrors"
-import { t } from "@/i18n/messages"
-import { dangerButton, primaryButton, secondaryButton } from "@/shared/buttonStyles"
-import type { AdminUser } from "@/types"
-
-import { UserEditor } from "./UserEditor"
-import { UserTable } from "./UserTable"
+import { UserEditor } from "./UserEditor";
+import { UserTable } from "./UserTable";
 
 type View = { kind: "list" } | { kind: "create" } | { kind: "edit" | "delete"; user: AdminUser }
 
@@ -29,6 +28,8 @@ export const AdminUsers = ({
   const [notice, setNotice] = useState("")
   const [deleteError, setDeleteError] = useState("")
   const [deleting, setDeleting] = useState(false)
+  const list = useRef<HTMLDivElement>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
   const active = result?.request === request ? result : undefined
 
   useEffect(() => {
@@ -48,6 +49,19 @@ export const AdminUsers = ({
       })
     return () => controller.abort()
   }, [request])
+
+  useEffect(() => {
+    if (view.kind !== "list" || !active || !returnFocus.current) {
+      return;
+    }
+    const previous = returnFocus.current;
+    returnFocus.current = null;
+    if (active.users && previous.isConnected) {
+      previous.focus();
+    } else {
+      list.current?.querySelector<HTMLElement>("input[type=\"search\"], button")?.focus();
+    }
+  }, [active, view.kind])
 
   const close = () => {
     setView({ kind: "list" })
@@ -89,6 +103,11 @@ export const AdminUsers = ({
     }
   }
 
+  const open = (next: View) => {
+    returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setView(next);
+  };
+
   const tableUsers = result?.users
   return (
     <>
@@ -123,10 +142,10 @@ export const AdminUsers = ({
           </div>
         </>
       )}
-      <div hidden={view.kind !== "list"}>
+      <div ref={list} hidden={view.kind !== "list"}>
         <h1>{t("userAdministration")}</h1>
         {active?.users && (
-          <button type="button" className={`${primaryButton} mb-4 block`} onClick={() => setView({ kind: "create" })}>
+            <button type="button" className={`${primaryButton} mb-4 block`} onClick={() => open({ kind: "create" })}>
             {t("createUser")}
           </button>
         )}
@@ -149,8 +168,8 @@ export const AdminUsers = ({
             <UserTable
               users={tableUsers}
               currentUserId={currentUserId}
-              onEdit={(user) => setView({ kind: "edit", user })}
-              onDelete={(user) => setView({ kind: "delete", user })}
+                onEdit={(user) => open({ kind: "edit", user })}
+                onDelete={(user) => open({ kind: "delete", user })}
             />
           </div>
         )}

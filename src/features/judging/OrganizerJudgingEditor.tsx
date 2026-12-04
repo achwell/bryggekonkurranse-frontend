@@ -1,34 +1,14 @@
-import { useDispatch } from "react-redux"
+import { closeJudgingRound, createJudgingRound, deleteJudgingRound, disqualifyEntry, reinstateEntry, removeJudgeAssignment, updateJudgingSite } from "@/api/client";
+import { t } from "@/i18n/messages";
+import { EditDialog, inputBox, InputError, nameValue, textValue } from "@/shared/forms/EditDialog";
+import { FieldLabel } from "@/shared/forms/FieldLabel";
+import { CheckboxSelectionButtons } from "@/shared/forms/SelectionButtons";
+import type { CompetitionDetails, CompetitionStyleVersion, JudgingEntry, JudgingRound, JudgingSite, JudgingWorkspace, OrganizerAssignment } from "@/types";
 
-import {
-  closeJudgingRound,
-  createJudgingPanel,
-  createJudgingRound,
-  deleteJudgingRound,
-  disqualifyEntry,
-  reinstateEntry,
-  removeJudgeAssignment,
-  updateJudgingPanel,
-  updateJudgingSite,
-} from "@/api/client"
-import { invalidateBeerEntries } from "@/features/competitions/beerEntriesApi"
-import { t } from "@/i18n/messages"
-import { EditDialog, inputBox, InputError, nameValue, textValue } from "@/shared/forms/EditDialog"
-import { FieldLabel } from "@/shared/forms/FieldLabel"
-import { CheckboxSelectionButtons } from "@/shared/forms/SelectionButtons"
-import type {
-  CompetitionDetails,
-  CompetitionStyleVersion,
-  JudgingEntry,
-  JudgingRound,
-  JudgingSite,
-  JudgingWorkspace,
-  OrganizerAssignment,
-} from "@/types"
-
-import { sampleCode } from "./JudgingDetails"
-import { availablePanelJudges, judgeDisplayName } from "./judgingWorkspace"
-import { RoundEditor } from "./RoundEditor"
+import { sampleCode } from "./JudgingDetails";
+import { AssignJudgingPanelDialog, CreateJudgingPanelDialog } from "./JudgingPanelDialogs";
+import { judgeDisplayName } from "./judgingWorkspace";
+import { RoundEditor } from "./RoundEditor";
 
 export type OrganizerEditorState =
   | { kind: "site"; site: JudgingSite }
@@ -46,7 +26,11 @@ type Props = {
   competition: CompetitionDetails
   versions: CompetitionStyleVersion[]
   close: () => void
-  save: (action: () => Promise<unknown>, message: string, updateRanking?: boolean) => Promise<void>
+    save: (
+        action: () => Promise<unknown>,
+        message: string,
+        changes?: {entries?: boolean; ranking?: boolean}
+    ) => Promise<void>
 }
 
 export const OrganizerJudgingEditor = ({
@@ -58,7 +42,6 @@ export const OrganizerJudgingEditor = ({
   close,
   save,
 }: Props) => {
-  const dispatch = useDispatch()
   const path = { competitionId }
   switch (editor.kind) {
     case "site":
@@ -124,16 +107,14 @@ export const OrganizerJudgingEditor = ({
             const comment = textValue(form, "comment")
             if (!comment) throw new InputError(t("disqualificationCommentRequired"))
             return save(
-              async () => {
-                await disqualifyEntry({
+                () =>
+                    disqualifyEntry({
                   path: { ...path, entryId: editor.entry.id },
                   body: { comment },
                   throwOnError: true,
-                })
-                dispatch(invalidateBeerEntries(competitionId))
-              },
+                    }),
               t("entryDisqualified"),
-              true,
+                { entries: true, ranking: true }
             )
           }}
         >
@@ -161,12 +142,9 @@ export const OrganizerJudgingEditor = ({
           conflictMessage={t("disqualificationLocked")}
           onSubmit={() =>
             save(
-              async () => {
-                await reinstateEntry({ path: { ...path, entryId: editor.entry.id }, throwOnError: true })
-                dispatch(invalidateBeerEntries(competitionId))
-              },
+                () => reinstateEntry({ path: { ...path, entryId: editor.entry.id }, throwOnError: true }),
               t("entryReinstated"),
-              true,
+                { entries: true, ranking: true }
             )
           }
         >
@@ -192,7 +170,7 @@ export const OrganizerJudgingEditor = ({
                   throwOnError: true,
                 }),
               t("roundClosed"),
-              true,
+                { ranking: true }
             )
           }
         >
@@ -227,88 +205,17 @@ export const OrganizerJudgingEditor = ({
         </EditDialog>
       )
     case "createPanel":
+        return <CreateJudgingPanelDialog competitionId={competitionId} workspace={workspace} close={close} save={save} />;
+      case "panel":
       return (
-        <EditDialog
-          title={t("createJudgingPanel")}
-          ready={workspace.judges.length >= 2}
-          onClose={close}
-          conflictMessage={t("judgingPanelNameTaken")}
-          onSubmit={(form) => {
-            const name = nameValue(form, "name")
-            const judgeIds = form.getAll("judgeId").map(String)
-            if (judgeIds.length < 2) throw new InputError(t("judgingPanelNeedsTwoJudges"))
-            return save(
-              () => createJudgingPanel({ path, body: { name, judgeIds }, throwOnError: true }),
-              t("judgingPanelCreated"),
-            )
-          }}
-        >
-          <label>
-            <FieldLabel required>{t("judgingPanelName")}</FieldLabel> <input name="name" maxLength={160} required />
-          </label>
-          <fieldset className="grid gap-2 rounded-lg border border-line-subtle p-3">
-            <legend className="px-1 font-semibold">{t("judgingPanelMembers")}</legend>
-            <p>{t("judgingPanelNeedsTwoJudges")}</p>
-            {!!workspace.judges.length && <CheckboxSelectionButtons name="judgeId" />}
-            {workspace.judges.map((judge) => (
-              <label key={judge.id} className="flex items-center gap-2">
-                <input type="checkbox" name="judgeId" value={judge.id} className="size-4! min-h-0! shrink-0 p-0!" />
-                {judgeDisplayName(judge)}
-              </label>
-            ))}
-          </fieldset>
-        </EditDialog>
+          <AssignJudgingPanelDialog
+              competitionId={competitionId}
+              workspace={workspace}
+              selectedRound={editor.round}
+              close={close}
+              save={save}
+          />
       )
-    case "panel": {
-      const round = workspace.rounds.find((item) => item.id === editor.round.id)
-      const eligible = new Set(
-        round && !round.closed ? availablePanelJudges(workspace, round).map((judge) => judge.id) : [],
-      )
-      const choices = workspace.panels.filter((panel) => panel.judgeIds.every((id) => eligible.has(id)))
-      return (
-        <EditDialog
-          title={t(round?.panelJudgeIds?.length ? "changeJudgingPanel" : "assignJudgingPanel")}
-          ready={choices.length > 0}
-          onClose={close}
-          conflictMessage={t("judgingPanelConflict")}
-          onSubmit={(form) =>
-            save(
-              () =>
-                updateJudgingPanel({
-                  path: { ...path, roundId: editor.round.id },
-                  body: { panelId: textValue(form, "panelId") },
-                  throwOnError: true,
-                }),
-              t("judgingPanelSaved"),
-            )
-          }
-        >
-          <p>{editor.round.name}</p>
-          {choices.length ? (
-            <label>
-              <FieldLabel required>{t("judgingPanel")}</FieldLabel>{" "}
-              <select
-                name="panelId"
-                className={inputBox}
-                required
-                defaultValue={choices.some((panel) => panel.id === round?.panelId) ? (round?.panelId ?? "") : ""}
-              >
-                <option value="" disabled>
-                  {t("selectJudgingPanel")}
-                </option>
-                {choices.map((panel) => (
-                  <option key={panel.id} value={panel.id}>
-                    {panel.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : (
-            <p>{t(workspace.panels.length ? "noEligibleJudgingPanels" : "createJudgingPanelFirst")}</p>
-          )}
-        </EditDialog>
-      )
-    }
     case "remove":
       return (
         <EditDialog

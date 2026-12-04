@@ -1,6 +1,6 @@
-import { csrf } from "@/api/generated"
-import { client } from "@/api/generated/client.gen"
-import { getLocale } from "@/i18n/language"
+import { csrf } from "@/api/generated";
+import { client } from "@/api/generated/client.gen";
+import { getLocale } from "@/i18n/language";
 
 export {
   getCompetitionResults,
@@ -34,6 +34,9 @@ export {
   updateCompetition,
   createStyleGuideline,
   createStyleGuidelineVersion,
+    importStyleGuidelineVersion,
+    uploadStyleGuidelineVersionSource,
+    previewStyleGuidelineImport,
   deleteStyleGuideline,
   deleteStyleGuidelineVersion,
   getStyleGuideline,

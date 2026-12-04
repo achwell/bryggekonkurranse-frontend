@@ -1,15 +1,15 @@
-import { skipToken } from "@reduxjs/toolkit/query"
-import { useState } from "react"
-import { useSearchParams } from "react-router"
+import { t } from "@/i18n/messages";
+import { dangerButton, primaryButton, secondaryButton } from "@/shared/buttonStyles";
+import { inputBox } from "@/shared/forms/EditDialog";
+import { LoadError } from "@/shared/LoadError";
+import { skipToken } from "@reduxjs/toolkit/query";
+import { useState } from "react";
+import { useSearchParams } from "react-router";
 
-import { t } from "@/i18n/messages"
-import { dangerButton, primaryButton, secondaryButton } from "@/shared/buttonStyles"
-import { inputBox } from "@/shared/forms/EditDialog"
-import { LoadError } from "@/shared/LoadError"
-
-import { type StyleGuidelineAdminAction, StyleGuidelineAdminDialog } from "./StyleGuidelineAdminDialog"
-import { styleGuidelinesApi } from "./styleGuidelinesApi"
-import { VersionStyles } from "./VersionStyles"
+import { CompareStyleVersions } from "./CompareStyleVersions";
+import { type StyleGuidelineAdminAction, StyleGuidelineAdminDialog } from "./StyleGuidelineAdminDialog";
+import { styleGuidelinesApi } from "./styleGuidelinesApi";
+import { VersionStyles } from "./VersionStyles";
 
 export const StyleGuidelines = ({
   isAdmin,
@@ -36,7 +36,15 @@ export const StyleGuidelines = ({
     const params = new URLSearchParams({ samling: nextGuideline })
     if (nextVersion !== undefined) params.set("versjon", nextVersion)
     if (style) params.set("stil", style)
-    setSearch(params, { preventScrollReset: true })
+      if (nextGuideline === guidelineId) {
+          for (const key of ["fra", "til"]) {
+              const value = search.get(key);
+              if (value) {
+                  params.set(key, value);
+              }
+          }
+      }
+      setSearch(params, { preventScrollReset: true })
   }
 
   return (
@@ -143,6 +151,13 @@ export const StyleGuidelines = ({
                 >
                   {t("createVersion")}
                 </button>
+                  <button
+                      type="button"
+                      className={secondaryButton}
+                      onClick={() => setEditor({ kind: "importVersion", guideline })}
+                  >
+                      {t("importStyleVersion")}
+                  </button>
                 {selectedVersion && !selectedVersion.isDefault && (
                   <button
                     type="button"
@@ -154,6 +169,15 @@ export const StyleGuidelines = ({
                 )}
                 {snapshot && (
                   <>
+                      {selectedVersion && !selectedVersion.hasOriginalSource && (
+                          <button
+                              type="button"
+                              className={secondaryButton}
+                              onClick={() => setEditor({ kind: "uploadSource", guideline, snapshot })}
+                          >
+                              {t("styleSourceUpload")}
+                          </button>
+                      )}
                     <button
                       type="button"
                       className={secondaryButton}
@@ -174,6 +198,11 @@ export const StyleGuidelines = ({
             )}
           </div>
         </div>
+      )}
+        {guideline && guideline.versions.length > 1 && (
+            <div className="my-4">
+                <CompareStyleVersions key={guideline.id} guideline={guideline} selectedVersionId={selectedVersion?.id} />
+            </div>
       )}
       {guidelineId && !guideline && guidelineQuery.isFetching && (
         <output className="mt-4 block">{t("loadingCollection")}</output>

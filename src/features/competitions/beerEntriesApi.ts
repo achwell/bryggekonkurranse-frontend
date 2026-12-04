@@ -1,8 +1,8 @@
-import { getEntryStyleFields, listBeerEntries, listEntryStyles } from "@/api/client"
-import { authApi, queryError } from "@/features/auth/sessionApi"
-import type { BeerEntryDetails, EntryFieldOptions, EntryStyleOption } from "@/types"
+import { getEntryStyleFields, listBeerEntries, listEntryStyles } from "@/api/client";
+import { authApi, queryError } from "@/features/auth/sessionApi";
+import type { BeerEntryDetails, EntryFieldOptions, EntryStyleOption } from "@/types";
 
-const beerEntriesApi = authApi.enhanceEndpoints({ addTagTypes: ["BeerEntries"] }).injectEndpoints({
+const beerEntriesApi = authApi.injectEndpoints({
   endpoints: (build) => ({
     beerEntries: build.query<BeerEntryDetails[], string>({
       queryFn: async (competitionId, { signal }) => {
@@ -60,4 +60,3 @@ const beerEntriesApi = authApi.enhanceEndpoints({ addTagTypes: ["BeerEntries"] }
 })
 
 export const { useBeerEntriesQuery, useEntryStylesQuery, useEntryStyleFieldsQuery } = beerEntriesApi
-export const invalidateBeerEntries = (id: string) => beerEntriesApi.util.invalidateTags([{ type: "BeerEntries", id }])

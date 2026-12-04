@@ -1,15 +1,15 @@
-import assert from "node:assert/strict"
-import { readdir, readFile } from "node:fs/promises"
-import { join } from "node:path"
-import { after, before, test } from "node:test"
+import assert from 'node:assert/strict';
+import { readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
 
-import { createElement } from "react"
-import { renderToStaticMarkup } from "react-dom/server"
-import { MemoryRouter } from "react-router"
-import ts from "typescript"
-import { createServer } from "vite"
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router';
+import ts from 'typescript';
+import { createServer } from 'vite';
 
-import { readCatalog } from "../scripts/message-catalogs.mjs"
+import { readCatalog } from '../scripts/message-catalogs.mjs';
 
 const storage = new Map()
 Object.defineProperty(globalThis, "localStorage", {
@@ -327,12 +327,12 @@ test("phone number requires exactly eight digits", async () => {
     address: "Gate 1",
     zip: "0001",
     city: "Oslo",
-    phone: "01234567",
+      phone: '+47 999 99 999',
     email: "ola@example.test",
   }
   assert.equal(profileSchema.safeParse(profile).success, true)
   assert.equal(profileSchema.safeParse({ ...profile, brewery_name: "x".repeat(161) }).success, false)
-  for (const phone of ["1234567", "123456789", "1234abcd", "+4712345678", "1234 5678"]) {
+    for (const phone of ['1234567', '123456789', '1234abcd', '+47 1234', '1234 5678']) {
     const result = profileSchema.safeParse({ ...profile, phone })
     assert.equal(result.success, false, phone)
     assert.ok(
@@ -340,6 +340,8 @@ test("phone number requires exactly eight digits", async () => {
       phone,
     )
   }
+    assert.equal(profileSchema.safeParse({ ...profile, phone: '+47 999 99 999' }).success, true);
+    assert.equal(profileSchema.safeParse({ ...profile, phone: '+1 213 373 4253' }).success, true);
 })
 
 test("dates and times follow the selected language without shifting date-only values", async () => {
@@ -418,12 +420,18 @@ test("UI labels are translated without translating user-provided content", async
   setLanguage("en")
   const { UserTable } = await server.ssrLoadModule("/src/features/admin/UserTable.tsx")
   const markup = renderToStaticMarkup(
-    createElement(UserTable, {
-      users: [{ id: "1", displayName: "Konkurranser", roles: [], profile: { email: "user@example.com" } }],
-      currentUserId: "2",
-      onEdit: () => {},
-      onDelete: () => {},
-    }),
+      createElement(
+          MemoryRouter,
+          null,
+          createElement(UserTable, {
+              users: [{ id: '1', displayName: 'Konkurranser', roles: [], profile: { email: 'user@example.com' } }],
+              currentUserId: '2',
+              onEdit: () => {
+              },
+              onDelete: () => {
+              }
+          })
+      )
   )
   assert.match(markup, /Search users/)
   assert.match(markup, />Konkurranser</)

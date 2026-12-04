@@ -1,11 +1,11 @@
-import assert from "node:assert/strict"
-import { test } from "node:test"
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
 
-import { JSDOM } from "jsdom"
-import { createElement } from "react"
-import { createServer } from "vite"
+import { JSDOM } from 'jsdom';
+import { createElement } from 'react';
+import { createServer } from 'vite';
 
-import { readCatalog } from "../scripts/message-catalogs.mjs"
+import { readCatalog } from '../scripts/message-catalogs.mjs';
 
 test("registration requires matching email and password and preserves a four-digit postcode", async (context) => {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost" })
@@ -64,7 +64,7 @@ test("registration requires matching email and password and preserves a four-dig
     ["Adresse", "Gate 1"],
     ["Postnummer", "0001"],
     ["Poststed", "Oslo"],
-    ["Telefonnummer", "12345678"],
+      ['Telefonnummer', '+47 999 99 999'],
     ["E-postadresse", email],
     ["Gjenta e-post", "wrong@example.test"],
     ["Passord", password],

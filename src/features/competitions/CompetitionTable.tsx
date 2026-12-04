@@ -1,27 +1,16 @@
+import { paths } from "@/app/paths";
+import { t } from "@/i18n/messages";
+import { formatDate } from "@/shared/formatDate";
+import { SortableHeader } from "@/shared/tables/SortableHeader";
+import { TablePagination } from "@/shared/tables/TablePagination";
+import { useListLocation } from "@/shared/tables/useListLocation";
+import type { CompetitionDetails } from "@/types";
 import {
-  columnFilteringFeature,
-  createFilteredRowModel,
-  createPaginatedRowModel,
-  createSortedRowModel,
-  filterFn_includesString,
-  flexRender,
-  globalFilteringFeature,
-  rowPaginationFeature,
-  rowSortingFeature,
-  sortFn_alphanumeric,
-  sortFn_text,
-  tableFeatures,
-  useTable,
-  type ColumnDef,
-} from "@tanstack/react-table"
-import { Link } from "react-router"
-
-import { paths } from "@/app/paths"
-import { t } from "@/i18n/messages"
-import { formatDate } from "@/shared/formatDate"
-import { SortableHeader } from "@/shared/tables/SortableHeader"
-import { TablePagination } from "@/shared/tables/TablePagination"
-import type { CompetitionDetails } from "@/types"
+    type ColumnDef, columnFilteringFeature, createFilteredRowModel, createPaginatedRowModel, createSortedRowModel, filterFn_includesString, flexRender, globalFilteringFeature, rowPaginationFeature,
+    rowSortingFeature, sortFn_alphanumeric, sortFn_text, tableFeatures, useTable
+} from "@tanstack/react-table";
+import { useEffect } from "react";
+import { Link, useSearchParams } from "react-router";
 
 const features = tableFeatures({
   columnFilteringFeature,
@@ -34,21 +23,36 @@ const features = tableFeatures({
   sortFns: { alphanumeric: sortFn_alphanumeric, text: sortFn_text },
 })
 
-export const competitionLink = (id: string) => `${paths.competitions}?konkurranse=${id}`
+export const competitionLink = (id: string | null, search: URLSearchParams) => {
+    const params = new URLSearchParams(search);
+    if (id) {
+        params.set("konkurranse", id);
+    } else {
+        params.delete("konkurranse");
+    }
+    const query = params.toString();
+    return query ? `${paths.competitions}?${query}` : paths.competitions
+}
+
+const CompetitionRowLink = ({ competition }: {competition: CompetitionDetails}) => {
+    const [search] = useSearchParams();
+    return (
+        <Link
+            className="font-semibold text-accent underline underline-offset-2"
+            data-competition-id={competition.id}
+            to={competitionLink(competition.id, search)}
+            preventScrollReset
+        >
+            {competition.name}
+        </Link>
+    );
+};
 
 const columns: ColumnDef<typeof features, CompetitionDetails>[] = [
-  {
-    accessorKey: "name",
-    header: t("competition"),
-    cell: ({ row }) => (
-      <Link
-        className="font-semibold text-accent underline underline-offset-2"
-        to={competitionLink(row.original.id)}
-        preventScrollReset
-      >
-        {row.original.name}
-      </Link>
-    ),
+    {
+        accessorKey: "name",
+        header: t("competition"),
+        cell: ({ row }) => <CompetitionRowLink competition={row.original} />
   },
   {
     id: "date",
@@ -70,6 +74,12 @@ const columns: ColumnDef<typeof features, CompetitionDetails>[] = [
 ]
 
 export const CompetitionTable = ({ competitions }: { competitions: CompetitionDetails[] }) => {
+    const { params, sorting, pagination, update, onSortingChange, onPaginationChange } = useListLocation("name", [
+        "name",
+        "date",
+        "styleVersions"
+    ]);
+    const globalFilter = params.get("sok") ?? "";
   const table = useTable({
     features,
     data: competitions,
@@ -77,9 +87,18 @@ export const CompetitionTable = ({ competitions }: { competitions: CompetitionDe
     getRowId: (competition) => competition.id,
     globalFilterFn: filterFn_includesString,
     enableMultiSort: false,
-    initialState: { sorting: [{ id: "name", desc: false }] },
+      autoResetPageIndex: false,
+      state: { sorting, pagination, globalFilter },
+      onSortingChange,
+      onPaginationChange
   })
-  const rows = table.getRowModel().rows
+    const lastPageIndex = Math.max(0, table.getPageCount() - 1);
+    useEffect(() => {
+        if (pagination.pageIndex > lastPageIndex) {
+            update({ side: lastPageIndex ? String(lastPageIndex + 1) : undefined }, true);
+        }
+    }, [lastPageIndex, pagination.pageIndex, update])
+    const rows = table.getRowModel().rows
 
   return (
     <div className="grid grid-cols-1 gap-4">
@@ -88,7 +107,7 @@ export const CompetitionTable = ({ competitions }: { competitions: CompetitionDe
         <input
           type="search"
           value={table.state.globalFilter ?? ""}
-          onChange={(event) => table.setGlobalFilter(event.target.value)}
+            onChange={(event) => update({ sok: event.target.value, side: undefined }, true)}
         />
       </label>
       <div className="overflow-x-auto rounded-xl border border-line-subtle">

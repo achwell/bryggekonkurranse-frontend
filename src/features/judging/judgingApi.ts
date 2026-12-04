@@ -1,8 +1,7 @@
-import type { FetchBaseQueryError } from "@reduxjs/toolkit/query"
-
-import { getJudgingWorkspace, listJudgeAssignments } from "@/api/client"
-import { authApi, queryError } from "@/features/auth/sessionApi"
-import type { JudgeAssignment, JudgingWorkspace } from "@/types"
+import { getJudgingWorkspace, listJudgeAssignments } from "@/api/client";
+import { authApi, queryError } from "@/features/auth/sessionApi";
+import type { JudgeAssignment, JudgingWorkspace } from "@/types";
+import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 
 const read = async <T>(request: () => Promise<{ data: T }>): Promise<{ data: T } | { error: FetchBaseQueryError }> => {
   try {
@@ -12,7 +11,7 @@ const read = async <T>(request: () => Promise<{ data: T }>): Promise<{ data: T }
   }
 }
 
-const judgingApi = authApi.enhanceEndpoints({ addTagTypes: ["JudgingWorkspace"] }).injectEndpoints({
+const judgingApi = authApi.injectEndpoints({
   endpoints: (build) => ({
     judgingWorkspace: build.query<JudgingWorkspace, string>({
       queryFn: (competitionId, { signal }) =>
@@ -24,11 +23,9 @@ const judgingApi = authApi.enhanceEndpoints({ addTagTypes: ["JudgingWorkspace"] 
       queryFn: (competitionId, { signal }) =>
         read(() => listJudgeAssignments({ path: { competitionId }, cache: "no-store", signal, throwOnError: true })),
       keepUnusedDataFor: 0,
+        providesTags: (_result, _error, id) => [{ type: "JudgeAssignments", id }]
     }),
   }),
 })
 
 export const { useJudgingWorkspaceQuery, useJudgeAssignmentsQuery } = judgingApi
-
-export const invalidateJudgingWorkspace = (id: string) =>
-  judgingApi.util.invalidateTags([{ type: "JudgingWorkspace", id }])
