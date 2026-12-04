@@ -35,6 +35,18 @@ jobs:
           path: backend
           persist-credentials: false
 
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - name: Export backend OpenAPI spec
+        working-directory: backend
+        run: ./mvnw -B -DskipTests package
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -43,6 +55,11 @@ jobs:
 
       - name: Install dependencies
         run: npm ci --registry=https://registry.npmjs.org
+
+      - name: Generate API client
+        env:
+          OPENAPI_FILE: ${{ github.workspace }}/backend/target/openapi.json
+        run: npm run generate:api
 
       - name: Build frontend
         env:
