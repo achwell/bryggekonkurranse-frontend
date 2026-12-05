@@ -4,9 +4,15 @@ on:
   push:
     branches:
       - main
-    paths-ignore:
-      - package.json
-      - package-lock.json
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'index.html'
+      - 'vite.config.*'
+      - 'tsconfig*.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/release.yml'
   workflow_dispatch:
 
 permissions:
@@ -19,12 +25,25 @@ concurrency:
 
 jobs:
   build-and-release:
+    # Squash merge creates a commit like "chore(release): prepare frontend
+    # v1.0.3-SNAPSHOT (#123)" on main. Match the stable prefix, not the PR
+    # number suffix. Manual runs are validated against package.json below.
+    if: "${{ github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'chore(release): prepare frontend v') }}"
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+
+      - name: Block manual release of snapshot versions
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          VERSION=$(node -p 'require("./package.json").version')
+          if [[ "$VERSION" == *-SNAPSHOT ]]; then
+            echo "::error::Manual releases are not allowed from SNAPSHOT version $VERSION."
+            exit 1
+          fi
 
       - name: Check backend repository configuration
         shell: bash
@@ -82,7 +101,21 @@ jobs:
       - name: Read frontend version
         id: version
         run: |
-          echo "version=$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
+          CURRENT_VERSION=$(node -p 'require("./package.json").version')
+          if [[ ! "$CURRENT_VERSION" =~ ^([0-9]+\.[0-9]+\.[0-9]+)(-SNAPSHOT)?$ ]]; then
+            echo "::error::Unsupported frontend version: $CURRENT_VERSION"
+            exit 1
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == "push" && "${BASH_REMATCH[2]}" == "-SNAPSHOT" && "${BASH_REMATCH[1]}" != "1.0.2" ]]; then
+            echo "::error::Push releases from SNAPSHOT are only allowed for the planned 1.0.2 release, got $CURRENT_VERSION"
+            exit 1
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "${BASH_REMATCH[2]}" == "-SNAPSHOT" ]]; then
+            echo "::error::Manual releases require a non-SNAPSHOT version, got $CURRENT_VERSION"
+            exit 1
+          fi
+          VERSION=${BASH_REMATCH[1]}
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Create frontend version tag
         env:
@@ -125,7 +158,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
           GH_REPO: ${{ github.repository }}
         run: |
-          NEXT_VERSION=$(node -e 'const match = process.env.VERSION.match(/^(\d+)\.(\d+)\.(\d+)(-SNAPSHOT)?$/); if (!match) throw new Error(`Unsupported frontend version: ${process.env.VERSION}`); process.stdout.write(`${match[1]}.${match[2]}.${Number(match[3]) + 1}${match[4] ?? ""}`)')
+          NEXT_VERSION=$(node -e 'const match = process.env.VERSION.match(/^(\d+)\.(\d+)\.(\d+)$/); if (!match) throw new Error(`Unsupported frontend release version: ${process.env.VERSION}`); process.stdout.write(`${match[1]}.${match[2]}.${Number(match[3]) + 1}-SNAPSHOT`)')
           BRANCH="release/frontend-v$NEXT_VERSION"
           git switch -c "$BRANCH"
           npm version "$NEXT_VERSION" --no-git-tag-version
