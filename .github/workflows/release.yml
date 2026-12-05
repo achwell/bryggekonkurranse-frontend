@@ -39,13 +39,13 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
           cache: maven
           cache-dependency-path: backend/pom.xml
 
       - name: Export backend OpenAPI spec
         working-directory: backend
-        run: ./mvnw -B -DskipTests package
+        run: ./mvnw -B -Dkotlin.compiler.daemon=false -DskipTests package
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
