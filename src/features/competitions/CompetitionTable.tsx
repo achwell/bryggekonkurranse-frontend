@@ -123,7 +123,27 @@ export const CompetitionTable = ({ competitions }: { competitions: CompetitionDe
           onChange={(event) => update({ sok: event.target.value, side: undefined }, true)}
         />
       </label>
-      <div className="overflow-x-auto rounded-xl border border-line-subtle">
+      <ul className="grid gap-3 sm:hidden" aria-label={t("competitions")}>
+        {rows.map((row) => {
+          const competition = row.original
+          return (
+            <li key={row.id} className="grid gap-2 rounded-xl border border-line-subtle bg-white p-4">
+              <CompetitionRowLink competition={competition} />
+              <p className="text-sm">
+                {t("date")}: {competition.eventDate ? formatDate(competition.eventDate) : "–"}
+              </p>
+              <p className="text-sm">
+                {t("styleGuidelines")}:{" "}
+                {competition.styleVersions
+                  .map(({ guidelineName, versionLabel }) => `${guidelineName} · ${versionLabel}`)
+                  .join(", ") || "–"}
+              </p>
+            </li>
+          )
+        })}
+        {rows.length === 0 && <li>{t("noCompetitionsFound")}</li>}
+      </ul>
+      <div className="hidden overflow-x-auto rounded-xl border border-line-subtle sm:block">
         <table className="w-full text-left text-sm">
           <caption className="sr-only">{t("competitions")}</caption>
           <thead className="bg-surface-subtle">
