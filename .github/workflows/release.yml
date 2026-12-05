@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 concurrency:
   group: frontend-release-${{ github.ref }}
@@ -75,22 +76,19 @@ jobs:
       - name: Package build
         run: tar -czf frontend-dist.tar.gz -C dist .
 
-      - name: Bump frontend patch version
+      - name: Read frontend version
         id: version
         run: |
-          npm version patch --no-git-tag-version
           echo "version=$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
 
-      - name: Commit version and create tag
+      - name: Create frontend version tag
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package.json package-lock.json
-          git commit -m "chore(release): frontend v$VERSION"
           git tag "frontend-v$VERSION"
-          git push origin HEAD:main "frontend-v$VERSION"
+          git push origin "frontend-v$VERSION"
 
       - name: Create GitHub release
         env:
@@ -98,3 +96,23 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: frontend-v${{ steps.version.outputs.version }}
         run: gh release create "$RELEASE_TAG" frontend-dist.tar.gz --title "Frontend $RELEASE_TAG" --notes "Automated frontend release from commit $GITHUB_SHA."
+
+      - name: Prepare next patch version pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          NEXT_VERSION=$(node -e 'const [major, minor, patch] = process.env.VERSION.split(".").map(Number); process.stdout.write(`${major}.${minor}.${patch + 1}`)')
+          BRANCH="release/frontend-v$NEXT_VERSION"
+          git switch -c "$BRANCH"
+          npm version "$NEXT_VERSION" --no-git-tag-version
+          git add package.json package-lock.json
+          git commit -m "chore(release): prepare frontend v$NEXT_VERSION"
+          git push origin "$BRANCH"
+          gh pr create \
+            --base main \
+            --head "$BRANCH" \
+            --title "chore(release): prepare frontend v$NEXT_VERSION" \
+            --body "Prepare the next frontend patch version ($NEXT_VERSION). Merge this PR before the next frontend release."
+          gh pr merge "$BRANCH" --auto --squash
