@@ -106,10 +106,6 @@ jobs:
             echo "::error::Unsupported frontend version: $CURRENT_VERSION"
             exit 1
           fi
-          if [[ "$GITHUB_EVENT_NAME" == "push" && "${BASH_REMATCH[2]}" == "-SNAPSHOT" && "${BASH_REMATCH[1]}" != "1.0.2" ]]; then
-            echo "::error::Push releases from SNAPSHOT are only allowed for the planned 1.0.2 release, got $CURRENT_VERSION"
-            exit 1
-          fi
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "${BASH_REMATCH[2]}" == "-SNAPSHOT" ]]; then
             echo "::error::Manual releases require a non-SNAPSHOT version, got $CURRENT_VERSION"
             exit 1
