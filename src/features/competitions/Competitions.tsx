@@ -42,10 +42,17 @@ export const Competitions = ({
   const [editor, setEditor] = useState<Editor>()
   const [notice, setNotice] = useState("")
   const [search] = useSearchParams()
+  const [tabSelection, setTabSelection] = useState<{ competitionId: string | null; tab: string }>({
+    competitionId: null,
+    tab: "results",
+  })
+  const tabRefs = useRef(new Map<string, HTMLButtonElement>())
   const navigate = useNavigate()
   const query = useCompetitionsQuery()
   const selectedId = search.get("konkurranse")
   const selected = query.data?.find((competition) => competition.id === selectedId)
+  const activeTab = tabSelection.competitionId === selectedId ? tabSelection.tab : "results"
+  const selectTab = (tab: string) => setTabSelection({ competitionId: selectedId, tab })
   const list = useRef<HTMLDivElement>(null)
   const returnFocus = useRef<string | null>(null)
   useEffect(() => {
@@ -182,31 +189,83 @@ export const Competitions = ({
               <p>{t("noVersionsSelected")}</p>
             )}
           </div>
-          <CompetitionResults
-            key={`results-${selected.id}`}
-            competitionId={selected.id}
-            canPublish={canManage(selected)}
-            ownEntryIds={ownEntries.currentData?.map(({ id }) => id)}
-            refreshSession={refreshSession}
-          />
-          {canManage(selected) && (
-            <OrganizerJudging
-              key={`organizer-${selected.id}`}
-              competitionId={selected.id}
-              versions={selected.styleVersions}
-              competition={selected}
-              refreshSession={refreshSession}
-            />
-          )}
-          {profile.roles.includes("JUDGE") && (
-            <JudgeAssignments
-              key={`judge-${selected.id}`}
-              competitionId={selected.id}
-              competitionName={selected.name}
-              refreshSession={refreshSession}
-            />
-          )}
-          {isBrewer && <BeerEntries key={selected.id} competition={selected} refreshSession={refreshSession} />}
+          <div className="grid gap-4">
+            <div
+              role="tablist"
+              aria-label={selected.name}
+              className="flex gap-2 overflow-x-auto border-b border-line-subtle"
+            >
+              {[
+                { id: "results", label: t("results") },
+                ...(canManage(selected) ? [{ id: "organizing", label: t("judgingPlan") }] : []),
+                ...(profile.roles.includes("JUDGE") ? [{ id: "judging", label: t("judge") }] : []),
+                ...(isBrewer ? [{ id: "entries", label: t("myEntries") }] : []),
+              ].map((tab, index, tabs) => (
+                <button
+                  key={tab.id}
+                  ref={(node) => {
+                    if (node) tabRefs.current.set(tab.id, node)
+                    else tabRefs.current.delete(tab.id)
+                  }}
+                  id={`competition-tab-${tab.id}`}
+                  role="tab"
+                  aria-controls="competition-panel"
+                  aria-selected={activeTab === tab.id}
+                  tabIndex={activeTab === tab.id ? 0 : -1}
+                  className="min-h-11 whitespace-nowrap px-3 font-semibold aria-selected:border-b-2 aria-selected:border-malt-400"
+                  onClick={() => selectTab(tab.id)}
+                  onKeyDown={(event) => {
+                    const direction = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0
+                    const targetIndex =
+                      event.key === "Home"
+                        ? 0
+                        : event.key === "End"
+                          ? tabs.length - 1
+                          : (index + direction + tabs.length) % tabs.length
+                    if (direction || event.key === "Home" || event.key === "End") {
+                      event.preventDefault()
+                      const target = tabs[targetIndex]
+                      selectTab(target.id)
+                      tabRefs.current.get(target.id)?.focus()
+                    }
+                  }}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            <div role="tabpanel" id="competition-panel" aria-labelledby={`competition-tab-${activeTab}`} tabIndex={0}>
+              {activeTab === "results" && (
+                <CompetitionResults
+                  key={`results-${selected.id}`}
+                  competitionId={selected.id}
+                  canPublish={canManage(selected)}
+                  ownEntryIds={ownEntries.currentData?.map(({ id }) => id)}
+                  refreshSession={refreshSession}
+                />
+              )}
+              {activeTab === "organizing" && canManage(selected) && (
+                <OrganizerJudging
+                  key={`organizer-${selected.id}`}
+                  competitionId={selected.id}
+                  versions={selected.styleVersions}
+                  competition={selected}
+                  refreshSession={refreshSession}
+                />
+              )}
+              {activeTab === "judging" && profile.roles.includes("JUDGE") && (
+                <JudgeAssignments
+                  key={`judge-${selected.id}`}
+                  competitionId={selected.id}
+                  competitionName={selected.name}
+                  refreshSession={refreshSession}
+                />
+              )}
+              {activeTab === "entries" && isBrewer && (
+                <BeerEntries key={selected.id} competition={selected} refreshSession={refreshSession} />
+              )}
+            </div>
+          </div>
         </section>
       )}
       {selectedId && query.data && !selected && <p className="notice mb-3">{t("competitionNotFound")}</p>}

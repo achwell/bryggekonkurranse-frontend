@@ -61,7 +61,66 @@ export const ResultTable = ({
           </button>
         </div>
       )}
-      <div className="overflow-x-auto">
+      <ul className="grid gap-3 p-3 sm:hidden">
+        {results.map(({ entryId, rank, name, style, averageScore, reviewCount, judgingStage, breweryName }) => {
+          const reviews = reviewsByEntry?.get(entryId)
+          const expanded = expandedEntries?.has(entryId) ?? false
+          const reviewRowId = `${tableId}-mobile-reviews-${entryId}`
+          return (
+            <li
+              key={entryId}
+              className={`grid gap-2 rounded-lg border border-line-subtle p-3 ${ownEntries.has(entryId) ? "bg-surface-subtle" : "bg-white"}`}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <h4 className="font-semibold">
+                  {rank}. {name}
+                  {ownEntries.has(entryId) && (
+                    <span className="block text-xs font-medium text-accent">{t("ownEntry")}</span>
+                  )}
+                </h4>
+                <strong className="shrink-0 tabular-nums">
+                  {formatAverage(averageScore)}
+                  {showStage && judgingStage && (
+                    <span className="block text-xs font-normal">{stageLabels[judgingStage]}</span>
+                  )}
+                </strong>
+              </div>
+              <p className="text-sm">
+                {t("breweryName")}: {breweryName ?? t("breweryUnavailable")}
+              </p>
+              <p className="text-sm">
+                {t("styleLabel")}: {formatStyleCode(style.categoryNumber, style.code)} · {style.name}
+                <span className="block text-accent">
+                  {style.guidelineName} {style.versionLabel}
+                </span>
+              </p>
+              <div className="text-sm">
+                {t("reviews")}:{" "}
+                {reviews ? (
+                  <button
+                    type="button"
+                    className="font-semibold underline"
+                    aria-label={`${reviewCount} · ${t("entryReviews", { name })}`}
+                    aria-expanded={expanded}
+                    aria-controls={expanded ? reviewRowId : undefined}
+                    onClick={() => toggleReviews(entryId)}
+                  >
+                    {reviewCount} <span aria-hidden="true">{expanded ? "▴" : "▾"}</span>
+                  </button>
+                ) : (
+                  reviewCount
+                )}
+              </div>
+              {reviews && expanded && (
+                <div id={reviewRowId} className="border-t border-line-subtle pt-2">
+                  {reviews}
+                </div>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      <div className="hidden overflow-x-auto sm:block">
         <table className="w-full text-left text-sm">
           <caption className="sr-only">{caption}</caption>
           <thead className="bg-surface-subtle">

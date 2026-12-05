@@ -32,17 +32,17 @@ Importaliaset `@/` peker på `src/`. Bruk det for importer på tvers av mapper, 
 
 ## Sider
 
-| URL                 | Side                                    |
-| ------------------- | --------------------------------------- |
-| `/`                 | Videresender til innlogging             |
-| `/innlogging`       | Logg inn                                |
-| `/glemt-passord`    | Be om tilbakestilling av passord        |
-| `/tilbakestill-passord` | Sett nytt passord med lenke         |
-| `/registrering`     | Opprett konto                           |
-| `/min-konto`        | Min konto                               |
-| `/typedefinisjoner` | Samlinger, versjoner og stiler          |
-| `/konkurranser`     | Konkurranser og valgte typedefinisjoner |
-| `/brukeradministrasjon` | Administrer brukere (ADMIN)         |
+| URL                     | Side                                    |
+| ----------------------- | --------------------------------------- |
+| `/`                     | Videresender til innlogging             |
+| `/innlogging`           | Logg inn                                |
+| `/glemt-passord`        | Be om tilbakestilling av passord        |
+| `/tilbakestill-passord` | Sett nytt passord med lenke             |
+| `/registrering`         | Opprett konto                           |
+| `/min-konto`            | Min konto                               |
+| `/typedefinisjoner`     | Samlinger, versjoner og stiler          |
+| `/konkurranser`         | Konkurranser og valgte typedefinisjoner |
+| `/brukeradministrasjon` | Administrer brukere (ADMIN)             |
 
 Hovedmenyen vises på alle sider med Logg inn og Opprett konto for gjester, og Min konto og Logg ut for innloggede. Brukeradministrasjon vises for administratorer.
 
