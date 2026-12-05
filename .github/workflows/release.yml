@@ -136,7 +136,7 @@ jobs:
           else
             gh release create "$RELEASE_TAG" frontend-dist.tar.gz \
               --title "Frontend $RELEASE_TAG" \
-              --notes "Automated frontend release from commit $GITHUB_SHA."
+              --generate-notes
           fi
 
       - name: Create GitHub App token
