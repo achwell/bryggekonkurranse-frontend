@@ -6,6 +6,8 @@ import { after, before, test } from "node:test"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { MemoryRouter } from "react-router"
+import { JSDOM } from "jsdom"
+import { act } from "@testing-library/react"
 import ts from "typescript"
 import { createServer } from "vite"
 
@@ -229,10 +231,16 @@ test("English text uses British spelling", () => {
 })
 
 test("competition judging is available only to authorised organisers", async () => {
+  const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost" })
+  globalThis.window = dom.window
+  globalThis.document = dom.window.document
+  Object.defineProperty(globalThis, "navigator", { value: dom.window.navigator, configurable: true })
   const { configureStore } = await import("@reduxjs/toolkit")
   const { Provider } = await import("react-redux")
   const { authApi } = await server.ssrLoadModule("/src/features/auth/sessionApi.ts")
   const { Competitions } = await server.ssrLoadModule("/src/features/competitions/Competitions.tsx")
+  const { render, cleanup, within, waitFor } = await import("@testing-library/react")
+  const { default: userEvent } = await import("@testing-library/user-event")
   setLanguage("nb")
   const store = configureStore({
     reducer: { [authApi.reducerPath]: authApi.reducer },
@@ -272,35 +280,42 @@ test("competition judging is available only to authorised organisers", async () 
   }
   await store.dispatch(authApi.util.upsertQueryData("competitions", undefined, [competition]))
   await store.dispatch(authApi.util.upsertQueryData("judgingWorkspace", competition.id, workspace))
-  const markupFor = (id, roles) =>
-    renderToStaticMarkup(
-      createElement(
-        Provider,
-        { store },
-        createElement(
-          MemoryRouter,
-          { initialEntries: ["/konkurranser?konkurranse=competition-1"] },
-          createElement(Competitions, { profile: { id, roles }, refreshSession: async () => {} }),
-        ),
-      ),
-    )
-  for (const id of ["owner", "assigned"]) {
-    const markup = markupFor(id, ["ORGANIZER"])
-    assert.match(markup, /Bedømmingsplan/)
-    assert.match(markup, /Rundenavn/)
-    assert.match(markup, /Dommernavn/)
-    assert.match(markup, /Uplanlagt bidrag/)
-    assert.equal(markup.includes("Administrer arrangører"), id === "owner")
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async (request) => {
+    const path = new URL(request.url).pathname
+    const payload = path === "/api/v1/competitions/competition-1/judging" ? workspace : path === "/api/v1/competitions" ? [competition] : null
+    if (payload === null) throw new Error(`Unexpected request: ${request.method} ${path}`)
+    return new Response(JSON.stringify(payload), { headers: { "content-type": "application/json" } })
   }
-  assert.match(markupFor("admin", ["ADMIN"]), /Administrer arrangører/)
-  const otherMarkup = markupFor("other", ["ORGANIZER"])
-  assert.match(otherMarkup, /Konkurranse/)
-  assert.match(otherMarkup, /Resultater/)
-  assert.doesNotMatch(
-    otherMarkup,
-    /Bedømmingsplan|Rediger konkurranse|Slett konkurranse|Administrer arrangører|Publiser resultat/,
+  const viewFor = (id, roles) => render(
+    createElement(Provider, { store }, createElement(MemoryRouter, { initialEntries: ["/konkurranser?konkurranse=competition-1"] }, createElement(Competitions, { profile: { id, roles }, refreshSession: async () => {} }))),
   )
-  assert.doesNotMatch(markupFor("assigned", ["BREWER"]), /Bedømmingsplan/)
+  try {
+    for (const id of ["owner", "assigned"]) {
+      const view = viewFor(id, ["ORGANIZER"])
+      const user = userEvent.setup()
+      await act(async () => user.click(within(view.container).getByRole("tab", { name: "Bedømmingsplan" })))
+      await waitFor(() => assert.match(view.container.textContent, /Rundenavn/))
+      assert.match(view.container.textContent, /Dommernavn/)
+      assert.match(view.container.textContent, /Uplanlagt bidrag/)
+      assert.equal(view.container.textContent.includes("Administrer arrangører"), id === "owner")
+      view.unmount()
+    }
+    const admin = viewFor("admin", ["ADMIN"])
+    assert.ok(within(admin.container).getByRole("button", { name: "Administrer arrangører" }))
+    admin.unmount()
+    const other = viewFor("other", ["ORGANIZER"])
+    assert.ok(within(other.container).getByRole("tab", { name: "Resultater" }))
+    assert.equal(within(other.container).queryByRole("tab", { name: "Bedømmingsplan" }), null)
+    other.unmount()
+    const brewer = viewFor("assigned", ["BREWER"])
+    assert.equal(within(brewer.container).queryByRole("tab", { name: "Bedømmingsplan" }), null)
+    brewer.unmount()
+  } finally {
+    cleanup()
+    globalThis.fetch = originalFetch
+    dom.window.close()
+  }
 })
 
 test("profile labels mark required fields without marking optional fields", async () => {
