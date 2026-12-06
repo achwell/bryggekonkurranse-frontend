@@ -166,4 +166,4 @@ jobs:
             --head "$BRANCH" \
             --title "chore(release): prepare frontend v$NEXT_VERSION" \
             --body "Prepare the next frontend patch version ($NEXT_VERSION). Merge this PR before the next frontend release."
-          gh pr merge "$BRANCH" --auto --squash
+          gh pr merge "$BRANCH" --squash
