@@ -268,7 +268,7 @@ try {
     evaluate(`!!document.querySelector(${JSON.stringify(findCompetition)})`),
   )
   await evaluate(`document.querySelector(${JSON.stringify(findCompetition)}).click()`)
-  const backLink = 'main a[href^="/konkurranser?"]:not([data-competition-id])'
+  const backLink = 'main section[aria-label="Bryggetest"] button:last-child'
   await waitFor("the organiser's competition actions", () =>
     evaluate(
       `Array.from(document.querySelectorAll("main button")).some(button => button.textContent === "Slett konkurranse")`,
@@ -280,7 +280,7 @@ try {
   assert.equal(await evaluate(`document.querySelector(${JSON.stringify(search)}).getClientRects().length`), 0)
   await assertWithinViewport('main section[aria-label="Bryggetest"] > div:first-child :is(button, a)')
   assert.equal(
-    await evaluate(`document.querySelector(${JSON.stringify(backLink)}).textContent`),
+    await evaluate(`Array.from(document.querySelectorAll(${JSON.stringify(backLink)})).find(button => button.textContent === "Tilbake til konkurranser")?.textContent`),
     "Tilbake til konkurranser",
   )
   const editCompetition = 'main section[aria-label="Bryggetest"] > div:first-child button'
