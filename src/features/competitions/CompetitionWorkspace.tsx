@@ -1,5 +1,4 @@
 import { useState } from "react"
-import { useSearchParams } from "react-router"
 
 import { t } from "@/i18n/messages"
 import { EditDialog } from "@/shared/forms/EditDialog"
@@ -29,9 +28,8 @@ type Props = {
 }
 
 export const CompetitionWorkspace = ({ context, onNotice }: Props) => {
-  const { view, ownEntryIds, onBack, profile, refreshSession } = context
+  const { view, profile, refreshSession } = context
   const selected = view.kind === "detail" ? view.competition : undefined
-  const [search] = useSearchParams()
   const [editor, setEditor] = useState<CompetitionWorkspaceEditorSelection>()
   const { canCreate, canManage, canManageOrganizers } = useCompetitionAccess(profile)
   const mutations = useCompetitionMutations(refreshSession, onNotice)
