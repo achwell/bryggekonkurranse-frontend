@@ -9,7 +9,7 @@ import { localizedValidationError } from "@/features/auth/localCredentials"
 import { JudgeQualificationFields } from "@/features/judging/JudgeQualificationFields"
 import { t } from "@/i18n/messages"
 import { primaryButton } from "@/shared/buttonStyles"
-import type { JudgeQualification, ProfileFields, ProfileInput } from "@/types"
+import type { JudgeQualification, ProfileFields } from "@/types"
 
 import { ProfileInputs } from "./ProfileInputs"
 import { profileSchema, profileValues } from "./profileSchema"
@@ -41,9 +41,12 @@ export const ProfileForm = ({ profile, judgeQualifications, onSaved }: ProfileFo
     values: { ...profileValues(profile), judge_qualifications: judgeQualifications },
   })
 
-  const submit = async (values: ProfileInput & { judge_qualifications?: JudgeQualification[] }) => {
+  const submit = async (values: z.output<typeof schema>) => {
     try {
-      await updateProfile({ body: values, throwOnError: true })
+      await updateProfile({
+        body: { ...values, judge_qualifications: values.judge_qualifications ?? [] },
+        throwOnError: true,
+      })
       await onSaved()
       reset()
       setSaved(true)

@@ -3,11 +3,11 @@ import { readdir, readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { after, before, test } from "node:test"
 
+import { act } from "@testing-library/react"
+import { JSDOM } from "jsdom"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { MemoryRouter } from "react-router"
-import { JSDOM } from "jsdom"
-import { act } from "@testing-library/react"
 import ts from "typescript"
 import { createServer } from "vite"
 
@@ -283,13 +283,27 @@ test("competition judging is available only to authorised organisers", async () 
   const originalFetch = globalThis.fetch
   globalThis.fetch = async (request) => {
     const path = new URL(request.url).pathname
-    const payload = path === "/api/v1/competitions/competition-1/judging" ? workspace : path === "/api/v1/competitions" ? [competition] : null
+    const payload =
+      path === "/api/v1/competitions/competition-1/judging"
+        ? workspace
+        : path === "/api/v1/competitions"
+          ? [competition]
+          : null
     if (payload === null) throw new Error(`Unexpected request: ${request.method} ${path}`)
     return new Response(JSON.stringify(payload), { headers: { "content-type": "application/json" } })
   }
-  const viewFor = (id, roles) => render(
-    createElement(Provider, { store }, createElement(MemoryRouter, { initialEntries: ["/konkurranser?konkurranse=competition-1"] }, createElement(Competitions, { profile: { id, roles }, refreshSession: async () => {} }))),
-  )
+  const viewFor = (id, roles) =>
+    render(
+      createElement(
+        Provider,
+        { store },
+        createElement(
+          MemoryRouter,
+          { initialEntries: ["/konkurranser?konkurranse=competition-1"] },
+          createElement(Competitions, { profile: { id, roles }, refreshSession: async () => {} }),
+        ),
+      ),
+    )
   try {
     for (const id of ["owner", "assigned"]) {
       const view = viewFor(id, ["ORGANIZER"])
@@ -365,22 +379,33 @@ test("dates and times follow the selected language without shifting date-only va
     "/src/features/competitions/EntrySubmittedDetails.tsx",
   )
   const timestamp = "2026-11-24T15:45:00Z"
-  for (const [language, locale, expectedDate] of [
-    ["nb", "nb-NO", "24. november 2026"],
-    ["en", "en-GB", "24 November 2026"],
-  ]) {
-    setLanguage(language)
-    assert.equal(formatDate("2026-11-24"), expectedDate)
-    assert.equal(
-      formatDateTime(timestamp),
-      new Intl.DateTimeFormat(locale, { dateStyle: "long", timeStyle: "short" }).format(new Date(timestamp)),
-    )
-    const markup = renderToStaticMarkup(
-      createElement(EntryMeasurementsDetails, { measurements: { brewDate: "2026-11-24" } }),
-    )
-    assert.match(markup, new RegExp(`<time dateTime="2026-11-24">${expectedDate}</time>`, "i"))
-    assert.equal(osloDateInputValue(new Date("2026-11-24T23:30:00Z")), "2026-11-25")
-    assert.equal(osloDateInputValue(new Date("2026-06-24T22:30:00Z")), "2026-06-25")
+  const originalTimeZone = process.env.TZ
+  process.env.TZ = "Pacific/Honolulu"
+  try {
+    for (const [language, locale, expectedDate] of [
+      ["nb", "nb-NO", "24. november 2026"],
+      ["en", "en-GB", "24 November 2026"],
+    ]) {
+      setLanguage(language)
+      assert.equal(formatDate("2026-11-24"), expectedDate)
+      assert.equal(
+        formatDateTime(timestamp),
+        new Intl.DateTimeFormat(locale, {
+          dateStyle: "long",
+          timeStyle: "short",
+          timeZone: "Europe/Oslo",
+        }).format(new Date(timestamp)),
+      )
+      const markup = renderToStaticMarkup(
+        createElement(EntryMeasurementsDetails, { measurements: { brewDate: "2026-11-24" } }),
+      )
+      assert.match(markup, new RegExp(`<time dateTime="2026-11-24">${expectedDate}</time>`, "i"))
+      assert.equal(osloDateInputValue(new Date("2026-11-24T23:30:00Z")), "2026-11-25")
+      assert.equal(osloDateInputValue(new Date("2026-06-24T22:30:00Z")), "2026-06-25")
+    }
+  } finally {
+    if (originalTimeZone === undefined) delete process.env.TZ
+    else process.env.TZ = originalTimeZone
   }
 })
 

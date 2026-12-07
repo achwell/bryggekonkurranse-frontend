@@ -45,7 +45,7 @@ const controls = (form: HTMLFormElement): NativeControl[] =>
       !element.disabled,
   )
 
-const valuesFromForm = (form: HTMLFormElement): NativeFormValues => {
+const fieldsFromForm = (form: HTMLFormElement) => {
   const grouped = new Map<string, NativeControl[]>()
   for (const element of controls(form)) {
     const group = grouped.get(element.name) ?? []
@@ -53,85 +53,70 @@ const valuesFromForm = (form: HTMLFormElement): NativeFormValues => {
     grouped.set(element.name, group)
   }
 
-  return Object.fromEntries(
-    [...grouped].map(([name, elements]) => {
-      const inputs = elements.filter((element): element is HTMLInputElement => element instanceof HTMLInputElement)
-      const type = inputs[0]?.type
-      if (type === "checkbox") {
-        return [
-          name,
-          inputs.length > 1 ? inputs.filter((input) => input.checked).map((input) => input.value) : inputs[0]?.checked,
-        ]
-      }
-      if (type === "radio") return [name, inputs.find((input) => input.checked)?.value ?? ""]
-      if (elements.length > 1) return [name, elements.map((element) => element.value)]
-      const element = elements[0]
-      if (element instanceof HTMLSelectElement && element.multiple) {
-        return [name, [...element.selectedOptions].map((option) => option.value)]
-      }
-      return [name, element.value]
-    }),
-  )
-}
-
-const schemaForForm = (form: HTMLFormElement) => {
-  const grouped = new Map<string, NativeControl[]>()
-  for (const element of controls(form)) {
-    const group = grouped.get(element.name) ?? []
-    group.push(element)
-    grouped.set(element.name, group)
-  }
-
-  const shape: Record<string, z.ZodType> = {}
-  for (const [name, elements] of grouped) {
+  const fields = [...grouped].map(([name, elements]) => {
     const inputs = elements.filter((element): element is HTMLInputElement => element instanceof HTMLInputElement)
     const type = inputs[0]?.type
     const required = elements.some((element) => element.required)
+    let value: unknown
+    let schema: z.ZodType
     if (type === "checkbox") {
-      shape[name] =
-        inputs.length > 1 ? z.array(z.string()).min(required ? 1 : 0) : required ? z.literal(true) : z.boolean()
-      continue
-    }
-    if (type === "radio") {
-      shape[name] = required ? z.string().min(1) : z.string()
-      continue
-    }
+      value =
+        inputs.length > 1 ? inputs.filter((input) => input.checked).map((input) => input.value) : inputs[0]?.checked
+      schema = inputs.length > 1 ? z.array(z.string()).min(required ? 1 : 0) : required ? z.literal(true) : z.boolean()
+    } else if (type === "radio") {
+      value = inputs.find((input) => input.checked)?.value ?? ""
+      schema = required ? z.string().min(1) : z.string()
+    } else {
+      const element = elements[0]
+      if (elements.length > 1) value = elements.map((item) => item.value)
+      else if (element instanceof HTMLSelectElement && element.multiple) {
+        value = [...element.selectedOptions].map((option) => option.value)
+        schema = z.array(z.string()).min(required ? 1 : 0)
+        return { name, value, schema }
+      } else value = element.value
 
-    let field: z.ZodType = z.string()
-    const element = elements[0]
-    if (element instanceof HTMLInputElement && element.type === "email") {
-      field = required ? z.email() : z.email().or(z.literal(""))
-    } else if (element instanceof HTMLInputElement && element.type === "number") {
-      const min = element.min === "" ? undefined : Number(element.min)
-      const max = element.max === "" ? undefined : Number(element.max)
-      const step = element.step === "" || element.step === "any" ? undefined : Number(element.step)
-      field = z.string().refine((value) => {
-        if (!value) return !required
-        const number = Number(value)
-        if (!Number.isFinite(number) || (min !== undefined && number < min) || (max !== undefined && number > max))
-          return false
-        if (step === undefined) return true
-        const base = min ?? 0
-        return Math.abs((number - base) / step - Math.round((number - base) / step)) < 1e-8
-      })
-    }
+      schema = z.string()
+      if (element instanceof HTMLInputElement && element.type === "email") {
+        schema = required ? z.email() : z.email().or(z.literal(""))
+      } else if (element instanceof HTMLInputElement && element.type === "number") {
+        const min = element.min === "" ? undefined : Number(element.min)
+        const max = element.max === "" ? undefined : Number(element.max)
+        const step = element.step === "" || element.step === "any" ? undefined : Number(element.step)
+        schema = z.string().refine((item) => {
+          if (!item) return !required
+          const number = Number(item)
+          if (!Number.isFinite(number) || (min !== undefined && number < min) || (max !== undefined && number > max))
+            return false
+          if (step === undefined) return true
+          const base = min ?? 0
+          return Math.abs((number - base) / step - Math.round((number - base) / step)) < 1e-8
+        })
+      }
 
-    const maxLength = elements.map((item) => ("maxLength" in item ? item.maxLength : -1)).find((length) => length >= 0)
-    const minLength = elements.map((item) => ("minLength" in item ? item.minLength : -1)).find((length) => length >= 0)
-    const pattern = element instanceof HTMLInputElement ? element.pattern : ""
-    if (required) field = field.pipe(z.string().trim().min(1))
-    if (minLength !== undefined && minLength > 0) {
-      const lengthSchema = z.string().min(minLength)
-      field = required ? field.pipe(lengthSchema) : field.pipe(lengthSchema.or(z.literal("")))
+      const maxLength = elements
+        .map((item) => ("maxLength" in item ? item.maxLength : -1))
+        .find((length) => length >= 0)
+      const minLength = elements
+        .map((item) => ("minLength" in item ? item.minLength : -1))
+        .find((length) => length >= 0)
+      const pattern = element instanceof HTMLInputElement ? element.pattern : ""
+      if (required) schema = schema.pipe(z.string().trim().min(1))
+      if (minLength !== undefined && minLength > 0) {
+        const lengthSchema = z.string().min(minLength)
+        schema = required ? schema.pipe(lengthSchema) : schema.pipe(lengthSchema.or(z.literal("")))
+      }
+      if (maxLength !== undefined && maxLength >= 0) schema = schema.pipe(z.string().max(maxLength))
+      if (pattern) {
+        const patternSchema = z.string().regex(new RegExp(`^(?:${pattern})$`))
+        schema = required ? schema.pipe(patternSchema) : schema.pipe(patternSchema.or(z.literal("")))
+      }
     }
-    if (maxLength !== undefined && maxLength >= 0) field = field.pipe(z.string().max(maxLength))
-    if (pattern) {
-      const patternSchema = z.string().regex(new RegExp(`^(?:${pattern})$`))
-      field = required ? field.pipe(patternSchema) : field.pipe(patternSchema.or(z.literal("")))
-    }
-    shape[name] = field
+    return { name, value, schema }
+  })
+  return {
+    values: Object.fromEntries(fields.map(({ name, value }) => [name, value])) as NativeFormValues,
+    schema: z.object(Object.fromEntries(fields.map(({ name, schema }) => [name, schema]))),
   }
-  return z.object(shape)
 }
 
 type EditDialogProps = {
@@ -189,7 +174,7 @@ export const EditDialog = ({
         registered.set(control, () => registration.ref(null))
         addedControl = true
       }
-      if (addedControl) reset(valuesFromForm(element))
+      if (addedControl) reset(fieldsFromForm(element).values)
     }
     attach()
     const observer = new MutationObserver(attach)
@@ -266,7 +251,8 @@ export const EditDialog = ({
     const currentForm = event.currentTarget
     clearErrors()
     setError("")
-    const validation = schemaForForm(currentForm).safeParse(valuesFromForm(currentForm), {
+    const fields = fieldsFromForm(currentForm)
+    const validation = fields.schema.safeParse(fields.values, {
       error: localizedValidationError,
     })
     if (!validation.success) {

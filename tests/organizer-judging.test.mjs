@@ -39,6 +39,7 @@ dom.window.HTMLDialogElement.prototype.close = function () {
 let server
 let OrganizerJudging
 let authApi
+let act
 let render
 let cleanup
 let waitFor
@@ -48,7 +49,7 @@ let setLanguage
 const originalFetch = globalThis.fetch
 
 before(async () => {
-  ;({ render, cleanup, waitFor, within } = await import("@testing-library/react"))
+  ;({ act, render, cleanup, waitFor, within } = await import("@testing-library/react"))
   ;({ default: userEvent } = await import("@testing-library/user-event"))
   server = await createServer({
     server: { middlewareMode: true, preTransformRequests: false, ws: false },
@@ -181,6 +182,7 @@ test("creates a named panel in advance and assigns it to multiple flights", asyn
     const panel = workspace.panels.find((item) => item.id === body.panelId)
     round.panelId = panel.id
     round.panelJudgeIds = panel.judgeIds
+    round.panelManaged = true
     for (const entry of workspace.entries.filter((item) => round.entryIds.includes(item.id))) {
       entry.assignments = panel.judgeIds.map((id) => ({
         id: `${entry.id}-${id}`,
@@ -399,7 +401,10 @@ test("published reviews expand below their entry and PDF links use the selected 
     const flight = (await view.findByText("Final", { selector: "summary" })).closest("details")
     const user = userEvent.setup()
     await user.click(flight.querySelector("summary"))
-    const ownRow = view.getAllByText("Your entry").map((node) => node.closest("tr")).find((row) => row?.closest("table"))
+    const ownRow = view
+      .getAllByText("Your entry")
+      .map((node) => node.closest("tr"))
+      .find((row) => row?.closest("table"))
     const peerRow = view.getByRole("rowheader", { name: "Shared entry" }).closest("tr")
     const privateRow = view.getByRole("rowheader", { name: "Private entry" }).closest("tr")
     const ownButton = within(ownRow).getByRole("button", { name: "1 · Reviews for Entry" })
@@ -547,6 +552,25 @@ test("limits a collection to selected main categories and supports bulk selectio
       Provider,
       { store },
       createElement(CompetitionEditor, {
+        competition: {
+          id: "competition-1",
+          name: "Testkonkurranse",
+          styleVersions: [
+            {
+              guidelineId: "guideline-1",
+              guidelineName: "Testsamling",
+              versionId: "version-1",
+              versionLabel: "2025",
+              categoryNumbers: [],
+            },
+          ],
+          coOrganizerIds: [],
+          judgingStages: ["PRELIMINARY"],
+          preliminaryAdvances: 1,
+          categoryFinalAdvances: 1,
+          shareCategoryReviews: false,
+          showJudgeNames: false,
+        },
         onClose: () => {},
         onSave: async (body) => saved.push(body),
       }),
@@ -790,6 +814,63 @@ test("hides the brewer's delete action after the registration deadline", async (
   assert.ok(view.getByRole("heading", { name: entry.name }))
   assert.ok(view.getByText("Påmeldingsfristen er utløpt."))
   assert.equal(view.queryByRole("button", { name: "Slett påmelding" }), null)
+})
+
+test("updates the registration deadline when the Oslo date changes", async () => {
+  const { BeerEntries } = await server.ssrLoadModule("/src/features/competitions/BeerEntries.tsx")
+  const entry = { ...fixture().entries[0], customFields: [] }
+  globalThis.fetch = async () =>
+    new Response(JSON.stringify([entry]), { headers: { "content-type": "application/json" } })
+  const store = configureStore({
+    reducer: { [authApi.reducerPath]: authApi.reducer },
+    middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(authApi.middleware),
+  })
+  const originalDate = globalThis.Date
+  const originalSetInterval = window.setInterval
+  const originalClearInterval = window.clearInterval
+  let now = originalDate.parse("2026-12-07T22:59:59Z")
+  let updateToday
+  globalThis.Date = class extends originalDate {
+    constructor(...args) {
+      if (args.length) super(...args)
+      else super(now)
+    }
+
+    static now = () => now
+  }
+  window.setInterval = (callback, delay) => {
+    assert.equal(delay, 60_000)
+    updateToday = callback
+    return 1
+  }
+  window.clearInterval = () => {}
+
+  let view
+  try {
+    view = render(
+      createElement(
+        Provider,
+        { store },
+        createElement(BeerEntries, {
+          competition: { id: "competition-1", styleVersions: [], registrationDeadline: "2026-12-07" },
+          refreshSession: async () => {},
+        }),
+      ),
+    )
+    await view.findByRole("heading", { name: entry.name })
+    assert.equal(view.queryByText("Påmeldingsfristen er utløpt."), null)
+
+    now = originalDate.parse("2026-12-07T23:00:01Z")
+    await act(async () => updateToday())
+
+    assert.ok(view.getByText("Påmeldingsfristen er utløpt."))
+    assert.equal(view.queryByRole("button", { name: "Slett påmelding" }), null)
+  } finally {
+    view?.unmount()
+    globalThis.Date = originalDate
+    window.setInterval = originalSetInterval
+    window.clearInterval = originalClearInterval
+  }
 })
 
 test("filters users by any selected role before search and pagination", async () => {
