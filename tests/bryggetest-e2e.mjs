@@ -924,7 +924,6 @@ try {
     .trim()
     .split("\n")
     .map((line) => line.split("\t"))
-  const judgeIds = [...new Set(assignedPairs.map(([judgeId]) => judgeId))]
   const targetJudge = "e1000000-0000-4000-8000-000000000011"
   const ownAssignmentId = assignedPairs.find(([judgeId]) => judgeId === targetJudge)[1]
   const otherAssignmentId = assignedPairs.find(([judgeId]) => judgeId !== targetJudge)[1]

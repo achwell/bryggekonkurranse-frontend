@@ -66,15 +66,47 @@ export const AuthRequestError = class AuthRequestError extends Error {
 }
 
 client.setConfig({ baseUrl: window.location.origin, credentials: "same-origin" })
+let csrfCache: { sessionKey: number; token: string; headerName: string } | undefined
+let csrfRequest: { sessionKey: number; promise: Promise<{ token: string; headerName: string }> } | undefined
+let sessionKey = 0
+
+const invalidateCsrf = () => {
+  sessionKey += 1
+  csrfCache = undefined
+  csrfRequest = undefined
+}
+
+const getCsrf = async () => {
+  const key = sessionKey
+  if (csrfCache?.sessionKey === key) return csrfCache
+  if (csrfRequest?.sessionKey === key) return csrfRequest.promise
+
+  const promise = csrf({ cache: "no-store", throwOnError: true }).then(({ data }) => {
+    const value = { sessionKey: key, token: data.token, headerName: data.headerName }
+    if (sessionKey === key) csrfCache = value
+    return value
+  }).finally(() => {
+    if (csrfRequest?.sessionKey === key) csrfRequest = undefined
+  })
+  csrfRequest = { sessionKey: key, promise }
+  return promise
+}
+
 client.interceptors.request.use(async (request) => {
   request.headers.set("Accept-Language", getLocale())
   if (["GET", "HEAD", "OPTIONS", "TRACE"].includes(request.method)) return request
 
-  const { data } = await csrf({ cache: "no-store", signal: request.signal, throwOnError: true })
-  request.headers.set(data.headerName, data.token)
+  const token = await getCsrf()
+  if (request.signal.aborted) throw new DOMException("The request was aborted", "AbortError")
+  request.headers.set(token.headerName, token.token)
   return request
 })
 client.interceptors.response.use((response) => {
-  if (!response.ok) throw new AuthRequestError(response.status)
+  const isSessionTransition = /\/api\/v1\/auth\/(?:login|logout)(?:\?|$)/u.test(response.url)
+  if (isSessionTransition) invalidateCsrf()
+  if (!response.ok) {
+    if (response.status === 403) invalidateCsrf()
+    throw new AuthRequestError(response.status)
+  }
   return response
 })

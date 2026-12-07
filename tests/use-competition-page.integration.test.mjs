@@ -29,13 +29,13 @@ before(async () => {
     plugins: [{
       name: "mock-competition-page-queries",
       enforce: "pre",
-      resolveId(source, importer) {
+      resolveId: (source, importer) => {
         if (!importer?.endsWith("/useCompetitionPage.ts")) return null
         if (source === "./useCompetitionsList") return "\0mock-use-competitions-list"
         if (source === "./beerEntriesApi") return "\0mock-beer-entries-api"
         return null
       },
-      load(id) {
+      load: (id) => {
         if (id === "\0mock-use-competitions-list") return "export const useCompetitionsList = () => globalThis.__competitionQuery"
         if (id === "\0mock-beer-entries-api") return "export const useBeerEntriesQuery = (...args) => { globalThis.__ownEntriesCalls.push(args); return globalThis.__ownEntriesQuery }"
         return null
@@ -54,7 +54,8 @@ const profile = { id: "user-1", roles: ["BREWER"] }
 const refreshSession = async () => undefined
 const competition = { id: "competition-1", name: "Contest" }
 const NavigationCapture = () => {
-  globalThis.__testNavigate = useNavigate()
+  const navigate = useNavigate()
+  Object.assign(globalThis, { __testNavigate: navigate })
   return null
 }
 const wrapperFor = (url) => ({ children }) => createElement(MemoryRouter, { initialEntries: [url] }, children, createElement(NavigationCapture))
