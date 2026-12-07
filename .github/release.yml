@@ -1,0 +1,17 @@
+changelog:
+  categories:
+    - title: Nytt
+      labels:
+        - Nytt
+        - enhancement
+    - title: Forbedret
+      labels:
+        - Forbedret
+        - accessibility
+    - title: Feilrettet
+      labels:
+        - Feilrettet
+        - bug
+    - title: Øvrig
+      labels:
+        - '*'
