@@ -89,66 +89,78 @@ export const Component = () => {
     }
   }
 
+  let formContent
+  if (confirming) {
+    formContent = (
+      <>
+        <FormInput
+          label={t("newPassword")}
+          type="password"
+          autoComplete="new-password"
+          required
+          minLength={resetPassword.shape.password.minLength ?? undefined}
+          maxLength={resetPassword.shape.password.maxLength ?? undefined}
+          registration={register("password")}
+          error={errors.password?.message}
+        />
+        {resetPassword.shape.password.minLength != null && (
+          <p className="hint">{t("minimumCharacters", { count: resetPassword.shape.password.minLength })}</p>
+        )}
+        <FormInput
+          label={t("repeatNewPassword")}
+          type="password"
+          autoComplete="new-password"
+          required
+          minLength={resetPassword.shape.password.minLength ?? undefined}
+          maxLength={resetPassword.shape.password.maxLength ?? undefined}
+          registration={register("confirmPassword")}
+          error={errors.confirmPassword?.message}
+        />
+      </>
+    )
+  } else {
+    formContent = (
+      <FormInput
+        label={t("emailAddress")}
+        type="email"
+        autoComplete="email"
+        autoCapitalize="none"
+        spellCheck={false}
+        required
+        maxLength={zPasswordResetRequest.shape.email.maxLength ?? undefined}
+        registration={register("email")}
+        error={errors.email?.message}
+      />
+    )
+  }
+  let pageContent
+  if (confirming && !validToken) {
+    pageContent = (
+      <p className="error" role="alert">
+        {t("thisLinkIsInvalidOrMissingRequestANew")}
+      </p>
+    )
+  } else if (status?.sent) {
+    pageContent = <output className="notice">{linkSent}</output>
+  } else {
+    pageContent = (
+      <form className="grid gap-4" noValidate onSubmit={handleSubmit(submit)} aria-busy={isSubmitting}>
+        {formContent}
+        {errors.root && (
+          <p className="error" role="alert">
+            {errors.root.message}
+          </p>
+        )}
+        <button className={`${primaryButton} w-full`} disabled={isSubmitting}>
+          {confirming ? t("saveNewPassword") : t("sendPasswordResetLink")}
+        </button>
+      </form>
+    )
+  }
   return (
     <>
       <h1>{confirming ? t("chooseANewPassword") : t("forgotPassword")}</h1>
-      {confirming && !validToken ? (
-        <p className="error" role="alert">
-          {t("thisLinkIsInvalidOrMissingRequestANew")}
-        </p>
-      ) : status?.sent ? (
-        <output className="notice">{linkSent}</output>
-      ) : (
-        <form className="grid gap-4" noValidate onSubmit={handleSubmit(submit)} aria-busy={isSubmitting}>
-          {confirming ? (
-            <>
-              <FormInput
-                label={t("newPassword")}
-                type="password"
-                autoComplete="new-password"
-                required
-                minLength={resetPassword.shape.password.minLength ?? undefined}
-                maxLength={resetPassword.shape.password.maxLength ?? undefined}
-                registration={register("password")}
-                error={errors.password?.message}
-              />
-              {resetPassword.shape.password.minLength != null && (
-                <p className="hint">{t("minimumCharacters", { count: resetPassword.shape.password.minLength })}</p>
-              )}
-              <FormInput
-                label={t("repeatNewPassword")}
-                type="password"
-                autoComplete="new-password"
-                required
-                minLength={resetPassword.shape.password.minLength ?? undefined}
-                maxLength={resetPassword.shape.password.maxLength ?? undefined}
-                registration={register("confirmPassword")}
-                error={errors.confirmPassword?.message}
-              />
-            </>
-          ) : (
-            <FormInput
-              label={t("emailAddress")}
-              type="email"
-              autoComplete="email"
-              autoCapitalize="none"
-              spellCheck={false}
-              required
-              maxLength={zPasswordResetRequest.shape.email.maxLength ?? undefined}
-              registration={register("email")}
-              error={errors.email?.message}
-            />
-          )}
-          {errors.root && (
-            <p className="error" role="alert">
-              {errors.root.message}
-            </p>
-          )}
-          <button className={`${primaryButton} w-full`} disabled={isSubmitting}>
-            {confirming ? t("saveNewPassword") : t("sendPasswordResetLink")}
-          </button>
-        </form>
-      )}
+      {pageContent}
       <nav className="flex flex-wrap gap-x-4" aria-label={t("account")}>
         <Link className="switch" to={paths.login}>
           {t("backToSignIn")}

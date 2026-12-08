@@ -147,30 +147,33 @@ export const StyleTable = ({ categories, category, selected, onCategory, onSelec
           <tbody className="divide-y divide-surface-highlight">
             {pageRows.map((row) => (
               <tr key={row.id} className={clsx({ "bg-surface-subtle": selected === row.id })}>
-                {row.getAllCells().map((cell) => (
-                  <td
-                    key={cell.id}
-                    className={clsx("px-3 py-3", {
-                      "min-w-28": cell.column.id === "name" || cell.column.id === "category",
-                      "whitespace-nowrap": cell.column.id !== "name" && cell.column.id !== "category",
-                    })}
-                  >
-                    {cell.column.id === "name" ? (
-                      <button
-                        type="button"
-                        id={`style-row-${row.id}`}
-                        aria-controls={selected === row.id ? "style-details" : undefined}
-                        aria-expanded={selected === row.id}
-                        className="text-left font-semibold text-accent underline underline-offset-2"
-                        onClick={() => onSelect(row.original)}
-                      >
-                        {row.original.style.name}
-                      </button>
-                    ) : (
-                      flexRender(cell.column.columnDef.cell, cell.getContext())
-                    )}
-                  </td>
-                ))}
+                {row.getAllCells().map((cell) => {
+                  const detailsId = selected === row.id ? "style-details" : undefined
+                  return (
+                    <td
+                      key={cell.id}
+                      className={clsx("px-3 py-3", {
+                        "min-w-28": cell.column.id === "name" || cell.column.id === "category",
+                        "whitespace-nowrap": cell.column.id !== "name" && cell.column.id !== "category",
+                      })}
+                    >
+                      {cell.column.id === "name" ? (
+                        <button
+                          type="button"
+                          id={`style-row-${row.id}`}
+                          aria-controls={detailsId}
+                          aria-expanded={selected === row.id}
+                          className="text-left font-semibold text-accent underline underline-offset-2"
+                          onClick={() => onSelect(row.original)}
+                        >
+                          {row.original.style.name}
+                        </button>
+                      ) : (
+                        flexRender(cell.column.columnDef.cell, cell.getContext())
+                      )}
+                    </td>
+                  )
+                })}
               </tr>
             ))}
             {pageRows.length === 0 && (

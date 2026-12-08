@@ -62,7 +62,9 @@ const fieldsFromForm = (form: HTMLFormElement) => {
     if (type === "checkbox") {
       value =
         inputs.length > 1 ? inputs.filter((input) => input.checked).map((input) => input.value) : inputs[0]?.checked
-      schema = inputs.length > 1 ? z.array(z.string()).min(required ? 1 : 0) : required ? z.literal(true) : z.boolean()
+      if (inputs.length > 1) schema = z.array(z.string()).min(required ? 1 : 0)
+      else if (required) schema = z.literal(true)
+      else schema = z.boolean()
     } else if (type === "radio") {
       value = inputs.find((input) => input.checked)?.value ?? ""
       schema = required ? z.string().min(1) : z.string()
@@ -222,12 +224,10 @@ export const EditDialog = ({
       }
 
       const target = group[0]
-      const anchor =
-        target instanceof HTMLInputElement && target.type === "hidden"
-          ? target.parentElement
-          : group.length > 1
-            ? target.closest("fieldset")
-            : (target.closest("label") ?? target.parentElement)
+      let anchor: Element | null
+      if (target instanceof HTMLInputElement && target.type === "hidden") anchor = target.parentElement
+      else if (group.length > 1) anchor = target.closest("fieldset")
+      else anchor = target.closest("label") ?? target.parentElement
       if (!anchor) continue
 
       const inlineError = errorElement ?? document.createElement("p")

@@ -118,39 +118,43 @@ export const OrganizerJudging = ({
               <p className="mt-3">{t("noCompetitionEntries")}</p>
             ) : (
               <ul className="mt-3 grid gap-2">
-                {workspace.entries.map((entry) => (
-                  <li key={entry.id} className="flex flex-wrap justify-between gap-2">
-                    <div>
-                      <p className="font-semibold">
-                        {t("entrySample", { entry: entry.name, code: sampleCode(entry.id) })}
-                      </p>
-                      <JudgingStyle style={entry.style} />
-                      {entry.disqualificationComment && (
-                        <DisqualificationNotice comment={entry.disqualificationComment} />
-                      )}
-                    </div>
-                    {workspace.disqualificationAllowed && (
-                      <div className="flex flex-wrap gap-2">
-                        <button
-                          type="button"
-                          className={secondaryButton}
-                          onClick={() => setEditor({ kind: "disqualify", entry })}
-                        >
-                          {entry.disqualificationComment ? t("editDisqualification") : t("disqualifyEntry")}
-                        </button>
+                {workspace.entries.map((entry) => {
+                  let disqualificationLabel = t("disqualifyEntry")
+                  if (entry.disqualificationComment) disqualificationLabel = t("editDisqualification")
+                  return (
+                    <li key={entry.id} className="flex flex-wrap justify-between gap-2">
+                      <div>
+                        <p className="font-semibold">
+                          {t("entrySample", { entry: entry.name, code: sampleCode(entry.id) })}
+                        </p>
+                        <JudgingStyle style={entry.style} />
                         {entry.disqualificationComment && (
+                          <DisqualificationNotice comment={entry.disqualificationComment} />
+                        )}
+                      </div>
+                      {workspace.disqualificationAllowed && (
+                        <div className="flex flex-wrap gap-2">
                           <button
                             type="button"
                             className={secondaryButton}
-                            onClick={() => setEditor({ kind: "reinstate", entry })}
+                            onClick={() => setEditor({ kind: "disqualify", entry })}
                           >
-                            {t("reinstateEntry")}
+                            {disqualificationLabel}
                           </button>
-                        )}
-                      </div>
-                    )}
-                  </li>
-                ))}
+                          {entry.disqualificationComment && (
+                            <button
+                              type="button"
+                              className={secondaryButton}
+                              onClick={() => setEditor({ kind: "reinstate", entry })}
+                            >
+                              {t("reinstateEntry")}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </li>
+                  )
+                })}
               </ul>
             )}
           </details>
@@ -165,12 +169,19 @@ export const OrganizerJudging = ({
               <ul className="grid gap-2">
                 {workspace.panels.map((panel) => {
                   const site = workspace.sites.find((item) => item.id === panel.siteId)
+                  let judgingSiteName = t("noJudgingSite")
+                  if (site) judgingSiteName = siteLabel(site, versions)
+                  const panelJudgeNames = panel.judgeIds.map((id) => {
+                    const judge = workspace.judges.find((item) => item.id === id)
+                    if (judge) return judgeDisplayName(judge)
+                    return t("unavailablePanelJudge")
+                  })
                   return (
                     <li key={panel.id}>
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <p className="font-semibold">{panel.name}</p>
-                          <p className="text-sm">{site ? siteLabel(site, versions) : t("noJudgingSite")}</p>
+                          <p className="text-sm">{judgingSiteName}</p>
                         </div>
                         <div className="flex gap-2">
                           <button
@@ -189,14 +200,7 @@ export const OrganizerJudging = ({
                           </button>
                         </div>
                       </div>
-                      <p className="text-sm">
-                        {panel.judgeIds
-                          .map((id) => {
-                            const judge = workspace.judges.find((item) => item.id === id)
-                            return judge ? judgeDisplayName(judge) : t("unavailablePanelJudge")
-                          })
-                          .join(", ")}
-                      </p>
+                      <p className="text-sm">{panelJudgeNames.join(", ")}</p>
                     </li>
                   )
                 })}

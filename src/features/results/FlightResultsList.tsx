@@ -140,11 +140,11 @@ export const FlightResultsList = ({ competitionId, results, ownEntries, children
       )}
       {children}
       {flights.map((flight) => {
+        let openStatus: string | undefined
+        if (flight.open !== undefined) openStatus = t(flight.open ? "open" : "closed")
         const caption =
           flight.stage && flight.stage !== "OVERALL_FINAL"
-            ? [flight.name, stageLabels[flight.stage], flight.open !== undefined && t(flight.open ? "open" : "closed")]
-                .filter(Boolean)
-                .join(" · ")
+            ? [flight.name, stageLabels[flight.stage], openStatus].filter(Boolean).join(" · ")
             : flight.name
         const reviewsByEntry = new Map(
           flight.availableReviews.map(({ result: entry, reviews }) => [
