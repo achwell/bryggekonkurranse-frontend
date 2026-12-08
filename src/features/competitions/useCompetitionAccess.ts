@@ -6,8 +6,7 @@ export const useCompetitionAccess = (profile: Profile) => {
 
   const canManage = (competition: CompetitionDetails) =>
     isAdmin ||
-    (isOrganizer &&
-      (competition.organizerId === profile.id || competition.coOrganizerIds.includes(profile.id)))
+    (isOrganizer && (competition.organizerId === profile.id || competition.coOrganizerIds.includes(profile.id)))
 
   const canManageOrganizers = (competition: CompetitionDetails) =>
     isAdmin || (isOrganizer && competition.organizerId === profile.id)

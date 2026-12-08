@@ -15,7 +15,7 @@
     "test:catalog": "node --test tests/catalog.test.mjs",
     "test:judging": "node --test tests/organizer-judging.test.mjs",
     "lint": "oxlint .",
-    "test:competition-page": "node --test tests/competition-page.test.mjs tests/use-competition-page.integration.test.mjs"
+    "test:competition-page": "node --test tests/competition-page.test.mjs tests/use-competition-page.integration.test.mjs tests/competition-copy-and-list.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.12",
@@ -51,7 +51,7 @@
     "sass": "^1.108.2",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
-    "vite": "^8.4.1"
+    "vite": "^8.4.2"
   },
   "overrides": {
     "@hey-api/json-schema-ref-parser": {

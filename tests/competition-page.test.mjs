@@ -32,32 +32,64 @@ test("competition page marks an unknown selected competition as not found", () =
 })
 
 test("competition page model has a loading variant without ready data", async () => {
-  const { createCompetitionPageModel } = await server.ssrLoadModule("/src/features/competitions/competitionPageModel.ts")
+  const { createCompetitionPageModel } = await server.ssrLoadModule(
+    "/src/features/competitions/competitionPageModel.ts",
+  )
   const profile = { id: "user-1", roles: [] }
   const refetch = () => undefined
   const refreshSession = async () => undefined
-  const model = createCompetitionPageModel({ isLoading: true, isError: false, requestedId: null, ownEntriesLoading: false, profile, refetch, refreshSession })
+  const model = createCompetitionPageModel({
+    isLoading: true,
+    isError: false,
+    requestedId: null,
+    ownEntriesLoading: false,
+    profile,
+    refetch,
+    refreshSession,
+  })
   assert.equal(model.status, "loading")
   assert.equal("competitions" in model, false)
 })
 
 test("competition page model has an error variant without ready data", async () => {
-  const { createCompetitionPageModel } = await server.ssrLoadModule("/src/features/competitions/competitionPageModel.ts")
+  const { createCompetitionPageModel } = await server.ssrLoadModule(
+    "/src/features/competitions/competitionPageModel.ts",
+  )
   const profile = { id: "user-1", roles: [] }
   const refetch = () => undefined
   const refreshSession = async () => undefined
-  const model = createCompetitionPageModel({ isLoading: false, isError: true, requestedId: null, ownEntriesLoading: false, profile, refetch, refreshSession })
+  const model = createCompetitionPageModel({
+    isLoading: false,
+    isError: true,
+    requestedId: null,
+    ownEntriesLoading: false,
+    profile,
+    refetch,
+    refreshSession,
+  })
   assert.equal(model.status, "error")
   assert.equal("view" in model, false)
 })
 
 test("competition page model has a ready variant with competition data", async () => {
-  const { createCompetitionPageModel } = await server.ssrLoadModule("/src/features/competitions/competitionPageModel.ts")
+  const { createCompetitionPageModel } = await server.ssrLoadModule(
+    "/src/features/competitions/competitionPageModel.ts",
+  )
   const profile = { id: "user-1", roles: [] }
   const refetch = () => undefined
   const refreshSession = async () => undefined
   const competitions = [{ id: "c1", name: "Contest" }]
-  const model = createCompetitionPageModel({ isLoading: false, isError: false, competitions, requestedId: "c1", ownEntryIds: ["entry-1"], ownEntriesLoading: true, profile, refetch, refreshSession })
+  const model = createCompetitionPageModel({
+    isLoading: false,
+    isError: false,
+    competitions,
+    requestedId: "c1",
+    ownEntryIds: ["entry-1"],
+    ownEntriesLoading: true,
+    profile,
+    refetch,
+    refreshSession,
+  })
   assert.equal(model.status, "ready")
   assert.deepEqual(model.competitions, competitions)
   assert.deepEqual(model.view, { kind: "detail", competition: competitions[0] })

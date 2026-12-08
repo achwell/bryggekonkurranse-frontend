@@ -6,7 +6,13 @@ import { CompetitionWorkspace, type CompetitionWorkspaceContext } from "./Compet
 import type { CompetitionPageModel, CompetitionPageView } from "./useCompetitionPage"
 import { useCompetitionPageNavigation } from "./useCompetitionPageNavigation"
 
-export const CompetitionPageContainer = ({ model, onNotice }: { model: CompetitionPageModel; onNotice: (notice: string) => void }) => {
+export const CompetitionPageContainer = ({
+  model,
+  onNotice,
+}: {
+  model: CompetitionPageModel
+  onNotice: (notice: string) => void
+}) => {
   const view: CompetitionPageView = model.status === "ready" ? model.view : { kind: "list" }
   const { listRef, onBack } = useCompetitionPageNavigation(view)
 
@@ -24,10 +30,12 @@ export const CompetitionPageContainer = ({ model, onNotice }: { model: Competiti
         refreshSession: model.refreshSession,
       }
 
-      return <>
-        <CompetitionPageContent model={model} listRef={listRef} />
-        <CompetitionWorkspace context={workspaceContext} onNotice={onNotice} />
-      </>
+      return (
+        <>
+          <CompetitionPageContent model={model} listRef={listRef} />
+          <CompetitionWorkspace context={workspaceContext} onNotice={onNotice} />
+        </>
+      )
     }
   }
 }

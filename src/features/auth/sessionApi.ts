@@ -15,7 +15,7 @@ export const queryError = (failure: unknown): FetchBaseQueryError => {
 export const authApi = createApi({
   reducerPath: "authApi",
   baseQuery: fakeBaseQuery<FetchBaseQueryError>(),
-  tagTypes: ["Session", "BeerEntries", "JudgingWorkspace", "JudgeAssignments", "CompetitionRanking"],
+  tagTypes: ["Session", "Competitions", "BeerEntries", "JudgingWorkspace", "JudgeAssignments", "CompetitionRanking"],
   endpoints: (build) => ({
     profile: build.query<Profile | null, void>({
       queryFn: async (_arg, { signal }) => {

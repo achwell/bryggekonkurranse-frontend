@@ -7,7 +7,7 @@ import type { JudgingEntry, JudgingWorkspace, OrganizerAssignment } from "@/type
 
 import { JudgingStyle, ReviewSummary, sampleCode } from "./JudgingDetails"
 import { findRoundSite, judgeDisplayName } from "./judgingWorkspace"
-import type { OrganizerEditorState } from "./OrganizerJudgingEditor"
+import type { OrganizerEditorState } from "./OrganizerJudgingEditorTypes"
 
 export const JudgingRounds = ({
   workspace,

@@ -5,134 +5,51 @@ import { t } from "@/i18n/messages"
 import { DateInput } from "@/shared/forms/DateInput"
 import { EditDialog, inputBox, InputError, nameValue, textValue } from "@/shared/forms/EditDialog"
 import { FieldLabel } from "@/shared/forms/FieldLabel"
-import { CheckboxSelectionButtons, SelectionButtons } from "@/shared/forms/SelectionButtons"
-import { stageLabels } from "@/shared/judgingStage"
-import { LoadError } from "@/shared/LoadError"
 import type { CompetitionDetails, CompetitionWrite, JudgingStage, StyleGuidelineDetails } from "@/types"
 
-const stages: JudgingStage[] = ["PRELIMINARY", "CATEGORY_FINAL", "OVERALL_FINAL"]
+import { CompetitionGuidelineFields, preferredVersionId } from "./CompetitionGuidelineFields"
+import { CompetitionJudgingStagesFieldset, competitionStages } from "./CompetitionJudgingStagesFieldset"
 
-const preferredVersionId = (guideline: StyleGuidelineDetails) =>
-  (guideline.versions.find((version) => version.isDefault) ?? guideline.versions[0])?.id ?? ""
-
-const CategoryFields = ({
-  guidelineId,
-  versionId,
-  selectedCategories,
-}: {
-  guidelineId: string
-  versionId: string
-  selectedCategories?: number[] | null
-}) => {
-  const query = styleGuidelinesApi.useStyleVersionQuery({ guidelineId, versionId })
-  const categories = query.currentData?.version.categories
-  const name = `category-${versionId}`
-  if (query.isError) return <LoadError retry={query.refetch}>{t("couldNotLoadCompetitionCategories")}</LoadError>
-  if (!categories || query.isFetching) return <output>{t("loadingCompetitionCategories")}</output>
-
-  return (
-    <fieldset className="grid gap-2 rounded-lg border border-line-subtle p-3">
-      <legend className="px-1 font-semibold">{t("competitionMainCategories")}</legend>
-      <input type="hidden" name={`count-${name}`} value={categories.length} />
-      {categories.length > 0 && <CheckboxSelectionButtons name={name} />}
-      {categories.map((category) => (
-        <label key={category.number} className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            name={name}
-            value={category.number}
-            defaultChecked={!selectedCategories?.length || selectedCategories.includes(category.number)}
-            className="size-4! min-h-0! shrink-0 p-0!"
-          />
-          {category.number} · {category.name}
-        </label>
-      ))}
-      {categories.length === 0 && <p>{t("noCompetitionCategories")}</p>}
-    </fieldset>
-  )
-}
-
-const GuidelineField = ({
-  guideline,
-  versionId,
-  setVersionId,
-  competition,
-}: {
-  guideline: StyleGuidelineDetails
-  versionId: string
-  setVersionId: (versionId: string) => void
-  competition?: CompetitionDetails
-}) => {
-  const preferred = preferredVersionId(guideline)
-  return (
-    <div className="grid gap-2">
-      <label className="flex flex-wrap items-center gap-2">
-        <input
-          type="checkbox"
-          className="size-4! min-h-0!"
-          checked={versionId !== ""}
-          disabled={!preferred}
-          onChange={(event) => setVersionId(event.target.checked ? preferred : "")}
-        />
-        <span>
-          {guideline.name}
-          {guideline.isDefault ? t("defaultCollection") : ""}
-        </span>
-      </label>
-      {!preferred && <p className="hint">{t("noVersionsAvailable")}</p>}
-      {versionId && (
-        <label>
-          {t("versionForCollection", { collection: guideline.name })}
-          <select
-            className={inputBox}
-            name={guideline.id}
-            value={versionId}
-            onChange={(event) => setVersionId(event.target.value)}
-          >
-            {!guideline.versions.some((version) => version.id === versionId) && (
-              <option value={versionId}>{t("thisVersionIsNoLongerAvailable")}</option>
-            )}
-            {guideline.versions.map((version) => (
-              <option key={version.id} value={version.id}>
-                {version.label}
-                {version.isDefault ? t("default") : ""}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {versionId && (
-        <CategoryFields
-          key={versionId}
-          guidelineId={guideline.id}
-          versionId={versionId}
-          selectedCategories={
-            competition?.styleVersions.find((version) => version.versionId === versionId)?.categoryNumbers
-          }
-        />
-      )}
-    </div>
-  )
+const dateInNextYear = (value?: string | null) => {
+  if (!value) return ""
+  const [year, month, day] = value.split("-").map(Number)
+  const nextYear = year + 1
+  const nextDay = month === 2 && day === 29 ? 28 : day
+  return `${String(nextYear).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(nextDay).padStart(2, "0")}`
 }
 
 type CompetitionEditorProps = {
   competition?: CompetitionDetails
+  copySources?: CompetitionDetails[]
   onSave: (body: CompetitionWrite) => Promise<void>
   onClose: () => void
 }
 
-export const CompetitionEditor = ({ competition, onSave, onClose }: CompetitionEditorProps) => {
+export const CompetitionEditor = ({ competition, copySources = [], onSave, onClose }: CompetitionEditorProps) => {
   const options = styleGuidelinesApi.useStyleGuidelineOptionsQuery()
   const [versionOverrides, setVersionOverrides] = useState<Record<string, string>>({})
+  const [copyFromCompetitionId, setCopyFromCompetitionId] = useState("")
+  const [description, setDescription] = useState(competition?.description ?? "")
+  const [showJudgeNames, setShowJudgeNames] = useState(competition?.showJudgeNames ?? false)
+  const [shareCategoryReviews, setShareCategoryReviews] = useState(competition?.shareCategoryReviews ?? false)
+  const [eventDate, setEventDate] = useState(competition?.eventDate ?? "")
+  const [registrationDeadline, setRegistrationDeadline] = useState(competition?.registrationDeadline ?? "")
+  const copySource = copySources.find(({ id }) => id === copyFromCompetitionId)
+  const template = competition ?? copySource
+  const [preliminaryAdvances, setPreliminaryAdvances] = useState(template?.preliminaryAdvances ?? 1)
+  const [categoryFinalAdvances, setCategoryFinalAdvances] = useState(template?.categoryFinalAdvances ?? 1)
+  const coreFieldsEditable = !competition || competition.status === "PLANNING"
+  const judgingSettingsEditable =
+    !competition || competition.status === "PLANNING" || competition.status === "REGISTRATION"
   const selectedVersionId = (guideline: StyleGuidelineDetails) =>
     versionOverrides[guideline.id] ??
-    (competition
-      ? (competition.styleVersions.find((version) => version.guidelineId === guideline.id)?.versionId ?? "")
+    (template
+      ? (template.styleVersions.find((version) => version.guidelineId === guideline.id)?.versionId ?? "")
       : guideline.isDefault
         ? preferredVersionId(guideline)
         : "")
 
-  const [selectedStages, setSelectedStages] = useState<JudgingStage[]>(competition?.judgingStages ?? stages)
+  const [selectedStages, setSelectedStages] = useState<JudgingStage[]>(template?.judgingStages ?? competitionStages)
 
   return (
     <EditDialog
@@ -141,83 +58,122 @@ export const CompetitionEditor = ({ competition, onSave, onClose }: CompetitionE
       ready={!!options.data && !options.isFetching && !options.isError}
       onClose={onClose}
       onSubmit={(form) => {
-        const styleVersionIds = (options.data ?? []).map(({ id }) => textValue(form, id)).filter(Boolean)
-        const styleCategorySelections = styleVersionIds.flatMap((versionId) => {
-          const name = `category-${versionId}`
-          const count = form.get(`count-${name}`)
-          if (count == null) throw new InputError(t("waitForCompetitionCategories"))
-          const categoryNumbers = form.getAll(name).map(Number)
-          if (Number(count) > 0 && !categoryNumbers.length)
-            throw new InputError(t("selectAtLeastOneCompetitionCategory"))
-          return categoryNumbers.length < Number(count) ? [{ versionId, categoryNumbers }] : []
-        })
+        const styleVersionIds = coreFieldsEditable
+          ? (options.data ?? []).map(({ id }) => textValue(form, id)).filter(Boolean)
+          : (template?.styleVersions.map(({ versionId }) => versionId) ?? [])
+        const styleCategorySelections = coreFieldsEditable
+          ? styleVersionIds.flatMap((versionId) => {
+              const name = `category-${versionId}`
+              const count = form.get(`count-${name}`)
+              if (count == null) throw new InputError(t("waitForCompetitionCategories"))
+              const categoryNumbers = form.getAll(name).map(Number)
+              if (Number(count) > 0 && !categoryNumbers.length)
+                throw new InputError(t("selectAtLeastOneCompetitionCategory"))
+              return categoryNumbers.length < Number(count) ? [{ versionId, categoryNumbers }] : []
+            })
+          : (template?.styleVersions.flatMap(({ versionId, categoryNumbers }) =>
+              categoryNumbers.length ? [{ versionId, categoryNumbers }] : [],
+            ) ?? [])
         if (!selectedStages.length) throw new InputError(t("selectAtLeastOneStage"))
         return onSave({
-          name: nameValue(form, "name"),
-          eventDate: textValue(form, "eventDate") || null,
-          registrationDeadline: textValue(form, "registrationDeadline") || null,
-          shareCategoryReviews: form.has("shareCategoryReviews"),
-          showJudgeNames: form.has("showJudgeNames"),
-          description: textValue(form, "description") || null,
+          name: coreFieldsEditable ? nameValue(form, "name") : (competition?.name ?? nameValue(form, "name")),
+          eventDate: coreFieldsEditable ? textValue(form, "eventDate") || null : (competition?.eventDate ?? null),
+          registrationDeadline: coreFieldsEditable
+            ? textValue(form, "registrationDeadline") || null
+            : (competition?.registrationDeadline ?? null),
+          shareCategoryReviews: judgingSettingsEditable
+            ? form.has("shareCategoryReviews")
+            : (competition?.shareCategoryReviews ?? false),
+          showJudgeNames: judgingSettingsEditable ? form.has("showJudgeNames") : (competition?.showJudgeNames ?? false),
+          description: coreFieldsEditable ? textValue(form, "description") || null : (competition?.description ?? null),
           styleVersionIds,
           styleCategorySelections,
-          judgingStages: selectedStages,
-          preliminaryAdvances: Number(textValue(form, "preliminaryAdvances") || competition?.preliminaryAdvances || 1),
-          categoryFinalAdvances: Number(
-            textValue(form, "categoryFinalAdvances") || competition?.categoryFinalAdvances || 1,
-          ),
+          judgingStages: judgingSettingsEditable ? selectedStages : (competition?.judgingStages ?? selectedStages),
+          preliminaryAdvances: judgingSettingsEditable
+            ? Number(textValue(form, "preliminaryAdvances") || preliminaryAdvances)
+            : (competition?.preliminaryAdvances ?? 1),
+          categoryFinalAdvances: judgingSettingsEditable
+            ? Number(textValue(form, "categoryFinalAdvances") || categoryFinalAdvances)
+            : (competition?.categoryFinalAdvances ?? 1),
+          status: competition?.status ?? "PLANNING",
+          ...(copyFromCompetitionId ? { copyFromCompetitionId } : {}),
         })
       }}
     >
+      {!competition && (
+        <label>
+          {t("copyPreviousCompetition")}{" "}
+          <select
+            className={inputBox}
+            name="copyFromCompetitionId"
+            value={copyFromCompetitionId}
+            onChange={(event) => {
+              const source = copySources.find(({ id }) => id === event.target.value)
+              setCopyFromCompetitionId(event.target.value)
+              setDescription(source?.description ?? "")
+              setShowJudgeNames(source?.showJudgeNames ?? false)
+              setShareCategoryReviews(source?.shareCategoryReviews ?? false)
+              setEventDate(dateInNextYear(source?.eventDate))
+              setRegistrationDeadline(dateInNextYear(source?.registrationDeadline))
+              setSelectedStages(source?.judgingStages ?? competitionStages)
+              setPreliminaryAdvances(source?.preliminaryAdvances ?? 1)
+              setCategoryFinalAdvances(source?.categoryFinalAdvances ?? 1)
+              if (options.data) {
+                setVersionOverrides(
+                  Object.fromEntries(
+                    options.data.map(({ id }) => [
+                      id,
+                      source?.styleVersions.find((version) => version.guidelineId === id)?.versionId ?? "",
+                    ]),
+                  ),
+                )
+              }
+            }}
+          >
+            <option value="">{t("doNotCopyCompetition")}</option>
+            {copySources.map((source) => (
+              <option key={source.id} value={source.id}>
+                {source.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <label>
         <FieldLabel required>{t("competitionName")}</FieldLabel>{" "}
-        <input name="name" maxLength={160} required defaultValue={competition?.name} />
+        <input name="name" maxLength={160} required defaultValue={competition?.name} disabled={!coreFieldsEditable} />
       </label>
-      <fieldset className="grid gap-3 rounded-xl border border-line-subtle p-3">
-        <legend className="px-1 font-semibold">{t("competitionStages")}</legend>
-        <p className="hint">{t("stagesLockedAfterRoundCreated")}</p>
-        <SelectionButtons selectAll={() => setSelectedStages(stages)} clearAll={() => setSelectedStages([])} />
-        {stages.map((stage) => (
-          <label key={stage} className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              className="size-4! min-h-0!"
-              checked={selectedStages.includes(stage)}
-              onChange={(event) => {
-                const checked = event.target.checked
-                setSelectedStages(stages.filter((item) => (item === stage ? checked : selectedStages.includes(item))))
-              }}
-            />
-            {stageLabels[stage]}
-          </label>
-        ))}
-        {selectedStages.slice(0, -1).map((stage) => (
-          <label key={stage}>
-            {t("advancesPerCategory", { stage: stageLabels[stage] })}
-            <input
-              type="number"
-              name={stage === "PRELIMINARY" ? "preliminaryAdvances" : "categoryFinalAdvances"}
-              min={1}
-              max={2147483647}
-              step={1}
-              required
-              defaultValue={
-                stage === "PRELIMINARY"
-                  ? (competition?.preliminaryAdvances ?? 1)
-                  : (competition?.categoryFinalAdvances ?? 1)
-              }
-            />
-          </label>
-        ))}
-      </fieldset>
-      <DateInput label={t("date")} name="eventDate" defaultValue={competition?.eventDate ?? ""} />
+      <CompetitionJudgingStagesFieldset
+        disabled={!judgingSettingsEditable}
+        selectedStages={selectedStages}
+        onChange={setSelectedStages}
+        preliminaryAdvances={preliminaryAdvances}
+        categoryFinalAdvances={categoryFinalAdvances}
+        onPreliminaryAdvancesChange={setPreliminaryAdvances}
+        onCategoryFinalAdvancesChange={setCategoryFinalAdvances}
+      />
+      <DateInput
+        label={t("date")}
+        name="eventDate"
+        defaultValue={eventDate}
+        resetKey={copyFromCompetitionId}
+        disabled={!coreFieldsEditable}
+      />
       <DateInput
         label={t("registrationDeadline")}
         name="registrationDeadline"
-        defaultValue={competition?.registrationDeadline ?? ""}
+        defaultValue={registrationDeadline}
+        resetKey={copyFromCompetitionId}
+        disabled={!coreFieldsEditable}
       />
       <label>
-        <input type="checkbox" name="showJudgeNames" defaultChecked={competition?.showJudgeNames ?? false} />
+        <input
+          type="checkbox"
+          name="showJudgeNames"
+          checked={showJudgeNames}
+          onChange={(event) => setShowJudgeNames(event.target.checked)}
+          disabled={!judgingSettingsEditable}
+        />
         {t("showJudgeNamesOnSheets")}
       </label>
       <label className="items-start!">
@@ -225,7 +181,9 @@ export const CompetitionEditor = ({ competition, onSave, onClose }: CompetitionE
           type="checkbox"
           name="shareCategoryReviews"
           className="size-4! min-h-0!"
-          defaultChecked={competition?.shareCategoryReviews ?? false}
+          checked={shareCategoryReviews}
+          onChange={(event) => setShareCategoryReviews(event.target.checked)}
+          disabled={!judgingSettingsEditable}
         />
         <span>
           {t("shareCategoryReviews")}
@@ -239,39 +197,35 @@ export const CompetitionEditor = ({ competition, onSave, onClose }: CompetitionE
           name="description"
           maxLength={8000}
           rows={3}
-          defaultValue={competition?.description ?? ""}
+          value={description}
+          onChange={(event) => setDescription(event.target.value)}
+          disabled={!coreFieldsEditable}
         />
       </label>
-      <fieldset className="grid gap-3 rounded-xl border border-line-subtle p-3">
-        <legend className="px-1 font-semibold">{t("styleGuidelines")}</legend>
-        {options.isFetching && <output>{t("loadingCollectionsAndVersions")}</output>}
-        {options.isError && <LoadError retry={options.refetch}>{t("couldNotLoadTheStyleGuidelines")}</LoadError>}
-        {options.data?.length === 0 && <p>{t("thereAreNoCollectionsYet")}</p>}
-        {!!options.data?.length && (
-          <SelectionButtons
-            selectAll={() =>
-              setVersionOverrides(
-                Object.fromEntries(
-                  (options.data ?? []).map((guideline) => [
-                    guideline.id,
-                    selectedVersionId(guideline) || preferredVersionId(guideline),
-                  ]),
-                ),
-              )
-            }
-            clearAll={() => setVersionOverrides(Object.fromEntries((options.data ?? []).map(({ id }) => [id, ""])))}
-          />
-        )}
-        {options.data?.map((guideline) => (
-          <GuidelineField
-            key={guideline.id}
-            guideline={guideline}
-            competition={competition}
-            versionId={selectedVersionId(guideline)}
-            setVersionId={(versionId) => setVersionOverrides((current) => ({ ...current, [guideline.id]: versionId }))}
-          />
-        ))}
-      </fieldset>
+      <CompetitionGuidelineFields
+        key={`guidelines-${copyFromCompetitionId}`}
+        guidelines={options.data}
+        competition={template}
+        disabled={!coreFieldsEditable}
+        isFetching={options.isFetching}
+        isError={options.isError}
+        retry={options.refetch}
+        selectedVersionId={selectedVersionId}
+        setVersionId={(guidelineId, versionId) =>
+          setVersionOverrides((current) => ({ ...current, [guidelineId]: versionId }))
+        }
+        selectAll={() =>
+          setVersionOverrides(
+            Object.fromEntries(
+              (options.data ?? []).map((guideline) => [
+                guideline.id,
+                selectedVersionId(guideline) || preferredVersionId(guideline),
+              ]),
+            ),
+          )
+        }
+        clearAll={() => setVersionOverrides(Object.fromEntries((options.data ?? []).map(({ id }) => [id, ""])))}
+      />
     </EditDialog>
   )
 }

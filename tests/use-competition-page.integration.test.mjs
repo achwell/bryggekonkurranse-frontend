@@ -1,9 +1,9 @@
 import assert from "node:assert/strict"
 import { after, before, test } from "node:test"
 
+import { act, renderHook } from "@testing-library/react"
 import { JSDOM } from "jsdom"
 import { createElement } from "react"
-import { act, renderHook } from "@testing-library/react"
 import { MemoryRouter, useNavigate } from "react-router"
 import { createServer } from "vite"
 
@@ -26,21 +26,25 @@ before(async () => {
   server = await createServer({
     server: { middlewareMode: true, preTransformRequests: false, ws: false },
     appType: "custom",
-    plugins: [{
-      name: "mock-competition-page-queries",
-      enforce: "pre",
-      resolveId: (source, importer) => {
-        if (!importer?.endsWith("/useCompetitionPage.ts")) return null
-        if (source === "./useCompetitionsList") return "\0mock-use-competitions-list"
-        if (source === "./beerEntriesApi") return "\0mock-beer-entries-api"
-        return null
+    plugins: [
+      {
+        name: "mock-competition-page-queries",
+        enforce: "pre",
+        resolveId: (source, importer) => {
+          if (!importer?.endsWith("/useCompetitionPage.ts")) return null
+          if (source === "./useCompetitionsList") return "\0mock-use-competitions-list"
+          if (source === "./beerEntriesApi") return "\0mock-beer-entries-api"
+          return null
+        },
+        load: (id) => {
+          if (id === "\0mock-use-competitions-list")
+            return "export const useCompetitionsList = () => globalThis.__competitionQuery"
+          if (id === "\0mock-beer-entries-api")
+            return "export const useBeerEntriesQuery = (...args) => { globalThis.__ownEntriesCalls.push(args); return globalThis.__ownEntriesQuery }"
+          return null
+        },
       },
-      load: (id) => {
-        if (id === "\0mock-use-competitions-list") return "export const useCompetitionsList = () => globalThis.__competitionQuery"
-        if (id === "\0mock-beer-entries-api") return "export const useBeerEntriesQuery = (...args) => { globalThis.__ownEntriesCalls.push(args); return globalThis.__ownEntriesQuery }"
-        return null
-      },
-    }],
+    ],
   })
   ;({ useCompetitionPage } = await server.ssrLoadModule("/src/features/competitions/useCompetitionPage.ts"))
 })
@@ -58,12 +62,21 @@ const NavigationCapture = () => {
   Object.assign(globalThis, { __testNavigate: navigate })
   return null
 }
-const wrapperFor = (url) => ({ children }) => createElement(MemoryRouter, { initialEntries: [url] }, children, createElement(NavigationCapture))
+const wrapperFor =
+  (url) =>
+  ({ children }) =>
+    createElement(MemoryRouter, { initialEntries: [url] }, children, createElement(NavigationCapture))
 
-const renderPageHook = (url) => renderHook(() => useCompetitionPage(profile, refreshSession), { wrapper: wrapperFor(url) })
+const renderPageHook = (url) =>
+  renderHook(() => useCompetitionPage(profile, refreshSession), { wrapper: wrapperFor(url) })
 
 test("hook maps the selected competition URL to the matching detail", () => {
-  globalThis.__competitionQuery = { competitions: [competition], isLoading: false, isError: false, refetch: () => undefined }
+  globalThis.__competitionQuery = {
+    competitions: [competition],
+    isLoading: false,
+    isError: false,
+    refetch: () => undefined,
+  }
   globalThis.__ownEntriesQuery = { currentData: [{ id: "entry-1" }], isLoading: false }
   const { result, unmount } = renderPageHook("/competitions?konkurranse=competition-1")
 
@@ -74,7 +87,12 @@ test("hook maps the selected competition URL to the matching detail", () => {
 })
 
 test("hook shows the list when no competition URL parameter is present", () => {
-  globalThis.__competitionQuery = { competitions: [competition], isLoading: false, isError: false, refetch: () => undefined }
+  globalThis.__competitionQuery = {
+    competitions: [competition],
+    isLoading: false,
+    isError: false,
+    refetch: () => undefined,
+  }
   globalThis.__ownEntriesQuery = { currentData: undefined, isLoading: false }
   const { result, unmount } = renderPageHook("/competitions")
 
@@ -84,7 +102,12 @@ test("hook shows the list when no competition URL parameter is present", () => {
 })
 
 test("hook marks an unknown competition URL as not found", () => {
-  globalThis.__competitionQuery = { competitions: [competition], isLoading: false, isError: false, refetch: () => undefined }
+  globalThis.__competitionQuery = {
+    competitions: [competition],
+    isLoading: false,
+    isError: false,
+    refetch: () => undefined,
+  }
   globalThis.__ownEntriesQuery = { currentData: undefined, isLoading: false }
   const { result, unmount } = renderPageHook("/competitions?konkurranse=missing")
 
@@ -115,9 +138,13 @@ test("hook returns the error status when the competition query fails", () => {
   unmount()
 })
 
-
 test("hook loads own entries for a brewer with a selected competition", () => {
-  globalThis.__competitionQuery = { competitions: [competition], isLoading: false, isError: false, refetch: () => undefined }
+  globalThis.__competitionQuery = {
+    competitions: [competition],
+    isLoading: false,
+    isError: false,
+    refetch: () => undefined,
+  }
   globalThis.__ownEntriesQuery = { currentData: undefined, isLoading: true }
   globalThis.__ownEntriesCalls = []
   const { result, unmount } = renderPageHook("/competitions?konkurranse=competition-1")
@@ -129,7 +156,12 @@ test("hook loads own entries for a brewer with a selected competition", () => {
 })
 
 test("hook skips own-entry loading when no competition is selected", () => {
-  globalThis.__competitionQuery = { competitions: [competition], isLoading: false, isError: false, refetch: () => undefined }
+  globalThis.__competitionQuery = {
+    competitions: [competition],
+    isLoading: false,
+    isError: false,
+    refetch: () => undefined,
+  }
   globalThis.__ownEntriesQuery = { currentData: undefined, isLoading: true }
   globalThis.__ownEntriesCalls = []
   const { result, unmount } = renderPageHook("/competitions")
@@ -141,11 +173,18 @@ test("hook skips own-entry loading when no competition is selected", () => {
 })
 
 test("hook skips own-entry loading for users without the brewer role", () => {
-  globalThis.__competitionQuery = { competitions: [competition], isLoading: false, isError: false, refetch: () => undefined }
+  globalThis.__competitionQuery = {
+    competitions: [competition],
+    isLoading: false,
+    isError: false,
+    refetch: () => undefined,
+  }
   globalThis.__ownEntriesQuery = { currentData: undefined, isLoading: true }
   globalThis.__ownEntriesCalls = []
   const nonBrewer = { id: "judge-1", roles: ["JUDGE"] }
-  const { result, unmount } = renderHook(() => useCompetitionPage(nonBrewer, refreshSession), { wrapper: wrapperFor("/competitions?konkurranse=competition-1") })
+  const { result, unmount } = renderHook(() => useCompetitionPage(nonBrewer, refreshSession), {
+    wrapper: wrapperFor("/competitions?konkurranse=competition-1"),
+  })
 
   assert.deepEqual(globalThis.__ownEntriesCalls.at(-1), ["competition-1", { skip: true }])
   assert.equal(result.current.status, "ready")
@@ -160,7 +199,12 @@ test("hook transitions from loading to ready when competition data arrives", () 
 
   assert.equal(result.current.status, "loading")
 
-  globalThis.__competitionQuery = { competitions: [competition], isLoading: false, isError: false, refetch: () => undefined }
+  globalThis.__competitionQuery = {
+    competitions: [competition],
+    isLoading: false,
+    isError: false,
+    refetch: () => undefined,
+  }
   rerender()
 
   assert.equal(result.current.status, "ready")
@@ -175,7 +219,12 @@ test("hook recovers from error to ready when competition data becomes available"
 
   assert.equal(result.current.status, "error")
 
-  globalThis.__competitionQuery = { competitions: [competition], isLoading: false, isError: false, refetch: () => undefined }
+  globalThis.__competitionQuery = {
+    competitions: [competition],
+    isLoading: false,
+    isError: false,
+    refetch: () => undefined,
+  }
   rerender()
 
   assert.equal(result.current.status, "ready")
@@ -183,12 +232,18 @@ test("hook recovers from error to ready when competition data becomes available"
   unmount()
 })
 
-
 test("hook activates own-entry loading when navigation selects a competition", async () => {
-  globalThis.__competitionQuery = { competitions: [competition], isLoading: false, isError: false, refetch: () => undefined }
+  globalThis.__competitionQuery = {
+    competitions: [competition],
+    isLoading: false,
+    isError: false,
+    refetch: () => undefined,
+  }
   globalThis.__ownEntriesQuery = { currentData: undefined, isLoading: true }
   globalThis.__ownEntriesCalls = []
-  const { result, unmount } = renderHook(() => useCompetitionPage(profile, refreshSession), { wrapper: wrapperFor("/competitions") })
+  const { result, unmount } = renderHook(() => useCompetitionPage(profile, refreshSession), {
+    wrapper: wrapperFor("/competitions"),
+  })
 
   assert.deepEqual(result.current.view, { kind: "list" })
   assert.deepEqual(globalThis.__ownEntriesCalls.at(-1), ["", { skip: true }])

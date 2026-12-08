@@ -3,8 +3,8 @@ import { useSearchParams } from "react-router"
 import type { Profile } from "@/types"
 
 import { useBeerEntriesQuery } from "./beerEntriesApi"
-import { useCompetitionsList } from "./useCompetitionsList"
 import { createCompetitionPageModel, type CompetitionPageModel } from "./competitionPageModel"
+import { useCompetitionsList } from "./useCompetitionsList"
 
 export type { CompetitionPageModel } from "./competitionPageModel"
 export type { CompetitionPageView } from "./competitionPageView"

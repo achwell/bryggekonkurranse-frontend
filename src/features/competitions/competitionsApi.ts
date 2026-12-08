@@ -14,6 +14,7 @@ export const { useCompetitionsQuery, useCompetitionOrganizersQuery } = authApi.i
         }
       },
       keepUnusedDataFor: 0,
+      providesTags: ["Competitions"],
     }),
     competitionOrganizers: build.query<CompetitionOrganizers, string>({
       queryFn: async (id, { signal }) => {

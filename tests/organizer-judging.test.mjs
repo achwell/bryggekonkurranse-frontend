@@ -137,9 +137,9 @@ const renderWorkspace = (workspace, onWrite, refreshSession = async () => {}) =>
       return json(workspace)
     }
     if (request.method !== "GET") {
-      const body = await request.json()
+      const body = request.body ? await request.json() : {}
       writes.push({ path, method: request.method, body, csrf: request.headers.get("X-CSRF-TOKEN") })
-      return onWrite({ path, body, workspace, json })
+      return onWrite({ path, method: request.method, body, workspace, json })
     }
     throw new Error(`Unexpected request: ${request.method} ${path}`)
   }
@@ -220,13 +220,83 @@ test("creates a named panel in advance and assigns it to multiple flights", asyn
   assert.deepEqual(
     writes.map(({ path, method, body }) => ({ path, method, body })),
     [
-      { path: `${base}/panels`, method: "POST", body: { name: "Panel Nord", judgeIds: ["judge-1", "judge-4"] } },
+      {
+        path: `${base}/panels`,
+        method: "POST",
+        body: { siteId: "site-1", name: "Panel Nord", judgeIds: ["judge-1", "judge-4"] },
+      },
       { path: `${base}/rounds/round-1/panel`, method: "PUT", body: { panelId: "panel-1" } },
       { path: `${base}/rounds/round-2/panel`, method: "PUT", body: { panelId: "panel-1" } },
     ],
   )
   assert.ok(writes.every(({ csrf }) => csrf === "test-token"))
   assert.equal(view.getAllByText("Habil dommer", { selector: "p.font-semibold" }).length, 3)
+})
+
+test("creates a panel without a selected site when none exists, then edits and deletes a panel", async () => {
+  const workspace = fixture()
+  workspace.sites = []
+  const base = "/api/v1/competitions/competition-1/judging"
+  const { view, writes } = renderWorkspace(workspace, ({ path, method, body, workspace: data, json }) => {
+    if (path === `${base}/panels` && method === "POST") {
+      const site = { id: "site-auto", name: "Lys", versionId: "version-1", categoryNumber: 1, judgeIds: body.judgeIds }
+      const panel = { id: "panel-1", ...body, siteId: site.id }
+      data.sites.push(site)
+      data.panels.push(panel)
+      return json(panel, 201)
+    }
+    if (path === `${base}/panels/panel-1` && method === "PUT") {
+      Object.assign(data.panels[0], body)
+      return json(data.panels[0])
+    }
+    if (path === `${base}/panels/panel-1` && method === "DELETE") {
+      data.panels = []
+      return new Response(null, { status: 204 })
+    }
+    throw new Error(`Unexpected request: ${method} ${path}`)
+  })
+  const user = userEvent.setup()
+
+  await user.click(await view.findByRole("button", { name: "Opprett dommerpanel" }))
+  const createDialog = within(view.getByRole("dialog", { name: "Opprett dommerpanel" }))
+  assert.ok(createDialog.getByText("Et dømmested opprettes automatisk og kobles til panelet."))
+  await user.type(createDialog.getByRole("textbox", { name: /Panelnavn/ }), "Panel Nord")
+  await user.click(createDialog.getByRole("checkbox", { name: "Habil dommer" }))
+  await user.click(createDialog.getByRole("checkbox", { name: "Andre habile dommer" }))
+  await user.click(createDialog.getByRole("button", { name: "Lagre" }))
+  await view.findByText("Dommerpanelet er opprettet.")
+  assert.deepEqual(writes[0].body, { name: "Panel Nord", judgeIds: ["judge-1", "judge-4"] })
+  assert.ok(view.getAllByText(/Lys · kategori 1/).length > 0)
+
+  await user.click(view.getByRole("button", { name: "Rediger dommerpanel" }))
+  const editDialog = within(view.getByRole("dialog", { name: "Rediger dommerpanel" }))
+  const name = editDialog.getByRole("textbox", { name: /Panelnavn/ })
+  await user.clear(name)
+  await user.type(name, "Panel Sør")
+  await user.click(editDialog.getByRole("button", { name: "Fjern alle valg" }))
+  await user.click(editDialog.getByRole("checkbox", { name: "Habil dommer" }))
+  await user.click(editDialog.getByRole("checkbox", { name: "Andre habile dommer" }))
+  await user.click(editDialog.getByRole("button", { name: "Lagre" }))
+  await view.findByText("Dommerpanelet er oppdatert.")
+  assert.deepEqual(writes[1], {
+    path: `${base}/panels/panel-1`,
+    method: "PUT",
+    body: { siteId: "site-auto", name: "Panel Sør", judgeIds: ["judge-1", "judge-4"] },
+    csrf: "test-token",
+  })
+
+  await user.click(view.getByRole("button", { name: "Slett dommerpanel" }))
+  const deleteDialog = within(view.getByRole("dialog", { name: "Slett dommerpanel" }))
+  assert.ok(deleteDialog.getByText("Vil du slette dommerpanelet Panel Sør?"))
+  await user.click(deleteDialog.getByRole("button", { name: "Slett dommerpanel" }))
+  await view.findByText("Dommerpanelet er slettet.")
+  assert.deepEqual(writes[2], {
+    path: `${base}/panels/panel-1`,
+    method: "DELETE",
+    body: {},
+    csrf: "test-token",
+  })
+  assert.ok(view.getByText("Ingen navngitte dommerpaneler er opprettet."))
 })
 
 test("requires a reason and records a disqualification before rounds are created", async () => {
@@ -555,6 +625,7 @@ test("limits a collection to selected main categories and supports bulk selectio
         competition: {
           id: "competition-1",
           name: "Testkonkurranse",
+          status: "PLANNING",
           styleVersions: [
             {
               guidelineId: "guideline-1",
@@ -581,7 +652,8 @@ test("limits a collection to selected main categories and supports bulk selectio
   const lager = group.getByRole("checkbox", { name: /Lager/ })
   const ale = group.getByRole("checkbox", { name: /Ale/ })
   assert.equal(lager.checked && ale.checked, true)
-  await user.click(group.getByRole("button", { name: "Fjern alle valg" }))
+  const clearCategories = group.getByRole("button", { name: "Fjern alle valg" })
+  await user.click(clearCategories)
   assert.equal(lager.checked || ale.checked, false)
   await user.click(group.getByRole("button", { name: "Velg alle" }))
   assert.equal(lager.checked && ale.checked, true)
@@ -804,7 +876,7 @@ test("hides the brewer's delete action after the registration deadline", async (
       Provider,
       { store },
       createElement(BeerEntries, {
-        competition: { id: "competition-1", styleVersions: [], registrationDeadline },
+        competition: { id: "competition-1", status: "REGISTRATION", styleVersions: [], registrationDeadline },
         refreshSession: async () => {},
       }),
     )

@@ -23,7 +23,9 @@ const setup = async (context) => {
 
 const deferred = () => {
   let resolve
-  const promise = new Promise((done) => { resolve = done })
+  const promise = new Promise((done) => {
+    resolve = done
+  })
   return { promise, resolve }
 }
 
