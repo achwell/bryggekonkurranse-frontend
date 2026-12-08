@@ -10,11 +10,13 @@ export {
   closeJudgingRound,
   createJudgingPanel,
   createJudgingRound,
+  deleteJudgingPanel,
   deleteJudgingRound,
   disqualifyAssignedEntry,
   disqualifyEntry,
   reinstateEntry,
   updateJudgingPanel,
+  updateJudgingPanelDetails,
   updateJudgingSite,
   getJudgingWorkspace,
   getCompetitionOrganizers,
@@ -81,13 +83,15 @@ const getCsrf = async () => {
   if (csrfCache?.sessionKey === key) return csrfCache
   if (csrfRequest?.sessionKey === key) return csrfRequest.promise
 
-  const promise = csrf({ cache: "no-store", throwOnError: true }).then(({ data }) => {
-    const value = { sessionKey: key, token: data.token, headerName: data.headerName }
-    if (sessionKey === key) csrfCache = value
-    return value
-  }).finally(() => {
-    if (csrfRequest?.sessionKey === key) csrfRequest = undefined
-  })
+  const promise = csrf({ cache: "no-store", throwOnError: true })
+    .then(({ data }) => {
+      const value = { sessionKey: key, token: data.token, headerName: data.headerName }
+      if (sessionKey === key) csrfCache = value
+      return value
+    })
+    .finally(() => {
+      if (csrfRequest?.sessionKey === key) csrfRequest = undefined
+    })
   csrfRequest = { sessionKey: key, promise }
   return promise
 }

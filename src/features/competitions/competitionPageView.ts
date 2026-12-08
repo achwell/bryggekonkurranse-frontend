@@ -13,4 +13,3 @@ export const resolveCompetitionPageView = (
   const competition = competitions.find(({ id }) => id === requestedId)
   return competition ? { kind: "detail", competition } : { kind: "notFound", competitionId: requestedId }
 }
-

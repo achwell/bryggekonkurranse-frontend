@@ -251,6 +251,7 @@ test("competition judging is available only to authorised organisers", async () 
     organizerId: "owner",
     coOrganizerIds: ["assigned"],
     name: "Konkurranse",
+    status: "PLANNING",
     styleVersions: [],
   }
   const entry = {
@@ -358,6 +359,7 @@ test("phone number requires exactly eight digits", async () => {
     city: "Oslo",
     phone: "+47 999 99 999",
     email: "ola@example.test",
+    judge_qualifications: [],
   }
   assert.equal(profileSchema.safeParse(profile).success, true)
   assert.equal(profileSchema.safeParse({ ...profile, brewery_name: "x".repeat(161) }).success, false)

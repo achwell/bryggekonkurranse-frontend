@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { useDispatch } from "react-redux"
 
 import { AuthRequestError, createBeerEntry, deleteBeerEntry, updateBeerEntry } from "@/api/client"
@@ -6,10 +6,10 @@ import { refreshSessionOnError } from "@/features/auth/sessionErrors"
 import { t } from "@/i18n/messages"
 import { dangerButton, primaryButton, secondaryButton } from "@/shared/buttonStyles"
 import { DisqualificationNotice } from "@/shared/DisqualificationNotice"
-import { osloDateInputValue } from "@/shared/formatDate"
 import { formatStyleCode } from "@/shared/formatStyleCode"
 import { EditDialog, InputError } from "@/shared/forms/EditDialog"
 import { LoadError } from "@/shared/LoadError"
+import { useOsloToday } from "@/shared/useOsloToday"
 import type { BeerEntryDetails, CompetitionDetails } from "@/types"
 
 import { useBeerEntriesQuery } from "./beerEntriesApi"
@@ -28,17 +28,9 @@ export const BeerEntries = ({
 }) => {
   const dispatch = useDispatch()
   const competitionId = competition.id
-  const [today, setToday] = useState(() => osloDateInputValue(new Date()))
-  useEffect(() => {
-    const updateToday = () => setToday(osloDateInputValue(new Date()))
-    const interval = window.setInterval(updateToday, 60_000)
-    document.addEventListener("visibilitychange", updateToday)
-    return () => {
-      window.clearInterval(interval)
-      document.removeEventListener("visibilitychange", updateToday)
-    }
-  }, [])
+  const today = useOsloToday()
   const registrationClosed = !!competition.registrationDeadline && competition.registrationDeadline < today
+  const canEditEntries = competition.status === "REGISTRATION" && !registrationClosed
   const query = useBeerEntriesQuery(competitionId)
   const [editor, setEditor] = useState<Editor>()
   const [notice, setNotice] = useState("")
@@ -65,13 +57,15 @@ export const BeerEntries = ({
     <section className="grid gap-3 border-t border-line-subtle pt-4" aria-label={t("myEntries")}>
       <div className="flex flex-wrap items-center gap-3">
         <h3 className="font-serif text-xl">{t("myEntries")}</h3>
-        {!registrationClosed && competition.styleVersions.length > 0 && (
+        {canEditEntries && competition.styleVersions.length > 0 && (
           <button type="button" className={primaryButton} onClick={() => setEditor({ kind: "create" })}>
             {t("enterAnItem")}
           </button>
         )}
       </div>
-      {registrationClosed && <p>{t("registrationDeadlinePassed")}</p>}
+      {!canEditEntries && (
+        <p>{registrationClosed ? t("registrationDeadlinePassed") : t("entriesOnlyDuringRegistration")}</p>
+      )}
       {notice && <output className="notice">{notice}</output>}
       {query.isLoading && <output>{t("loadingEntries")}</output>}
       {query.isError && <LoadError retry={query.refetch}>{t("couldNotLoadTheEntries")}</LoadError>}
@@ -92,7 +86,7 @@ export const BeerEntries = ({
                 <EntryStyleFieldsDetails fields={entry.customFields} />
                 <EntryMeasurementsDetails measurements={entry} />
               </div>
-              {!registrationClosed && (
+              {canEditEntries && (
                 <div className="flex flex-wrap gap-2">
                   <button type="button" className={secondaryButton} onClick={() => setEditor({ kind: "edit", entry })}>
                     {t("editEntry")}
@@ -135,7 +129,7 @@ export const BeerEntries = ({
           }
         />
       )}
-      {!registrationClosed && editor?.kind === "delete" && (
+      {canEditEntries && editor?.kind === "delete" && (
         <EditDialog
           title={t("deleteEntry")}
           submitLabel={t("deleteEntry")}

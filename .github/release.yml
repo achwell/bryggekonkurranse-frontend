@@ -14,4 +14,4 @@ changelog:
         - bug
     - title: Øvrig
       labels:
-        - '*'
+        - "*"

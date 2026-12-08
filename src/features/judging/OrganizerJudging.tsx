@@ -16,7 +16,8 @@ import { useJudgingWorkspaceQuery } from "./judgingApi"
 import { JudgingStyle, sampleCode, siteLabel } from "./JudgingDetails"
 import { JudgingRounds } from "./JudgingRounds"
 import { judgeDisplayName } from "./judgingWorkspace"
-import { type OrganizerEditorState, OrganizerJudgingEditor } from "./OrganizerJudgingEditor"
+import { OrganizerJudgingEditor } from "./OrganizerJudgingEditor"
+import type { OrganizerEditorState } from "./OrganizerJudgingEditorTypes"
 
 export const OrganizerJudging = ({
   competitionId,
@@ -162,19 +163,43 @@ export const OrganizerJudging = ({
             </div>
             {workspace.panels.length ? (
               <ul className="grid gap-2">
-                {workspace.panels.map((panel) => (
-                  <li key={panel.id}>
-                    <p className="font-semibold">{panel.name}</p>
-                    <p className="text-sm">
-                      {panel.judgeIds
-                        .map((id) => {
-                          const judge = workspace.judges.find((item) => item.id === id)
-                          return judge ? judgeDisplayName(judge) : t("unavailablePanelJudge")
-                        })
-                        .join(", ")}
-                    </p>
-                  </li>
-                ))}
+                {workspace.panels.map((panel) => {
+                  const site = workspace.sites.find((item) => item.id === panel.siteId)
+                  return (
+                    <li key={panel.id}>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="font-semibold">{panel.name}</p>
+                          <p className="text-sm">{site ? siteLabel(site, versions) : t("noJudgingSite")}</p>
+                        </div>
+                        <div className="flex gap-2">
+                          <button
+                            className={secondaryButton}
+                            type="button"
+                            onClick={() => setEditor({ kind: "editPanel", panel })}
+                          >
+                            {t("editJudgingPanel")}
+                          </button>
+                          <button
+                            className={secondaryButton}
+                            type="button"
+                            onClick={() => setEditor({ kind: "deletePanel", panel })}
+                          >
+                            {t("deleteJudgingPanel")}
+                          </button>
+                        </div>
+                      </div>
+                      <p className="text-sm">
+                        {panel.judgeIds
+                          .map((id) => {
+                            const judge = workspace.judges.find((item) => item.id === id)
+                            return judge ? judgeDisplayName(judge) : t("unavailablePanelJudge")
+                          })
+                          .join(", ")}
+                      </p>
+                    </li>
+                  )
+                })}
               </ul>
             ) : (
               <p>{t("noJudgingPanels")}</p>

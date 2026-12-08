@@ -8,10 +8,10 @@ import { setTimeout as delay } from "node:timers/promises"
 
 import { preview } from "vite"
 
-const [backendPort, temp, database, competitionId] = process.argv.slice(2)
+const [backendPort, temp, database, archivedCompetitionId, competitionId] = process.argv.slice(2)
 const rounds = JSON.parse(await readFile(join(temp, "rounds.json"), "utf8"))
-const endpoint = `/api/v1/competitions/${competitionId}/results`
-const competitionPage = `/konkurranser?konkurranse=${competitionId}`
+const endpoint = `/api/v1/competitions/${archivedCompetitionId}/results`
+const competitionPage = `/konkurranser?konkurranse=${archivedCompetitionId}`
 const resultsSelector = 'section[aria-label="Resultater"]'
 
 const waitFor = async (description, probe) => {
@@ -24,6 +24,7 @@ const waitFor = async (description, probe) => {
 }
 
 let blockedModule
+let activeCompetitionName
 const frontend = await preview({
   configFile: false,
   plugins: [
@@ -185,12 +186,12 @@ try {
      FROM app_users
      WHERE email = 'arrangor01@bryggetest.example';
     INSERT INTO competitions (id, organizer_id, name)
-     SELECT UUID(), organizer_id, CONCAT('Bryggetest ', seq)
+     SELECT UUID(), organizer_id, CONCAT('ZZ Bryggetest ', seq)
      FROM competitions JOIN seq_1_to_10 WHERE id = '${competitionId}';
      INSERT INTO competition_judging_stages (competition_id, stage, stage_position, advance_count)
      SELECT competition.id, stage, stage_position, advance_count
      FROM competitions competition CROSS JOIN competition_judging_stages source
-     WHERE competition.name LIKE 'Bryggetest %' AND source.competition_id = '${competitionId}'`,
+     WHERE competition.name LIKE 'ZZ Bryggetest %' AND source.competition_id = '${competitionId}'`,
   ])
   await send("Network.setCacheDisabled", { cacheDisabled: true })
   const unknownPage = "/finnes-ikke/ukjent?fra=bryggetest"
@@ -268,22 +269,28 @@ try {
     evaluate(`!!document.querySelector(${JSON.stringify(findCompetition)})`),
   )
   await evaluate(`document.querySelector(${JSON.stringify(findCompetition)}).click()`)
-  const backLink = 'main section[aria-label="Bryggetest"] button:last-child'
+  activeCompetitionName = await evaluate(
+    `document.querySelector(${JSON.stringify(findCompetition)}).textContent.trim()`,
+  )
+  const competitionSection = `main section[aria-label=${JSON.stringify(activeCompetitionName)}]`
+  const backLink = `${competitionSection} button:last-child`
   await waitFor("the organiser's competition actions", () =>
     evaluate(
-      `Array.from(document.querySelectorAll("main button")).some(button => button.textContent === "Slett konkurranse")`,
+      `Array.from(document.querySelectorAll("main button")).some(button => button.textContent === "Rediger konkurranse")`,
     ),
   )
   const createButton =
     'Array.from(document.querySelectorAll("main button")).find(button => button.textContent === "Opprett konkurranse")'
   assert.equal(await evaluate(`!!(${createButton})`), false)
   assert.equal(await evaluate(`document.querySelector(${JSON.stringify(search)}).getClientRects().length`), 0)
-  await assertWithinViewport('main section[aria-label="Bryggetest"] > div:first-child :is(button, a)')
+  await assertWithinViewport(`${competitionSection} > div:first-child :is(button, a)`)
   assert.equal(
-    await evaluate(`Array.from(document.querySelectorAll(${JSON.stringify(backLink)})).find(button => button.textContent === "Tilbake til konkurranser")?.textContent`),
+    await evaluate(
+      `Array.from(document.querySelectorAll(${JSON.stringify(backLink)})).find(button => button.textContent === "Tilbake til konkurranser")?.textContent`,
+    ),
     "Tilbake til konkurranser",
   )
-  const editCompetition = 'main section[aria-label="Bryggetest"] > div:first-child button'
+  const editCompetition = `${competitionSection} > div:first-child button`
   await focus(editCompetition)
   assert.ok(await isFocused(editCompetition))
   await pressKey("Enter")
@@ -298,9 +305,11 @@ try {
   assert.equal(await evaluate(`document.querySelector(${JSON.stringify(search)}).getClientRects().length`), 1)
   assert.equal(await evaluate(`document.querySelector(${JSON.stringify(search)}).value`), "Bryggetest")
   assert.equal(await evaluate(`document.querySelector(${JSON.stringify(sortHeader)}).ariaSort`), "descending")
-  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("main tbody a"), link => link.textContent)'), [
-    "Bryggetest",
-  ])
+  const visibleCompetitions = await evaluate(
+    'Array.from(document.querySelectorAll("main tbody a"), link => link.textContent)',
+  )
+  assert.equal(visibleCompetitions.length, 2)
+  assert.ok(visibleCompetitions.includes(activeCompetitionName))
   await waitFor("the competition list to restore focus", () => isFocused(findCompetition))
   const listUrl = await evaluate("location.href")
   assert.equal(new URL(listUrl).searchParams.get("side"), "2")
@@ -845,8 +854,15 @@ try {
   )
 
   const entriesEndpoint = `/api/v1/competitions/${competitionId}/entries`
-  const ownEntries = new Set(
+  const currentOwnEntries = new Set(
     await evaluate(`fetch(${JSON.stringify(entriesEndpoint)}).then(async response =>
+    (await response.json()).map(({ id }) => id)
+  )`),
+  )
+  assert.equal(currentOwnEntries.size, 1)
+  const archivedEntriesEndpoint = `/api/v1/competitions/${archivedCompetitionId}/entries`
+  const ownEntries = new Set(
+    await evaluate(`fetch(${JSON.stringify(archivedEntriesEndpoint)}).then(async response =>
     (await response.json()).map(({ id }) => id)
   )`),
   )
@@ -882,9 +898,20 @@ try {
     "--user=root",
     database,
     "-e",
-    `INSERT INTO judging_rounds (id, competition_id, site_id, stage, name, panel_id, panel_managed)
+    `UPDATE competitions SET status = 'JUDGING' WHERE id = '${competitionId}';
+     SET @panel_id = (
+       SELECT p.id FROM judging_sites s JOIN judging_panels p ON p.site_id = s.id
+       WHERE s.competition_id = '${competitionId}' AND p.name LIKE 'Panel Nord%'
+         AND s.category_number = (
+           SELECT c.category_number FROM beer_entries e
+           JOIN beer_styles b ON b.id = e.style_id
+           JOIN style_categories c ON c.id = b.category_id WHERE e.id = '${scenarioEntryId}'
+         )
+       LIMIT 1
+     );
+     INSERT INTO judging_rounds (id, competition_id, site_id, stage, name, panel_id, panel_managed)
      SELECT '${scenarioRoundId}', s.competition_id, s.id, 'PRELIMINARY', 'Bryggetest E2E åpen flight', p.id, TRUE
-     FROM judging_sites s JOIN judging_panels p ON p.id = 'e6000000-0000-4000-8000-000000000001'
+     FROM judging_sites s JOIN judging_panels p ON p.id = @panel_id
      WHERE s.competition_id = '${competitionId}'
        AND s.category_number = (
          SELECT c.category_number FROM beer_entries e
@@ -893,12 +920,12 @@ try {
        );
      INSERT INTO judging_round_panel_members (round_id, judge_id, member_position)
      SELECT '${scenarioRoundId}', judge_id, member_position FROM judging_panel_members
-     WHERE panel_id = 'e6000000-0000-4000-8000-000000000001';
+     WHERE panel_id = @panel_id;
      INSERT INTO judging_round_entries (competition_id, round_id, entry_id)
      VALUES ('${competitionId}', '${scenarioRoundId}', '${scenarioEntryId}');
      INSERT INTO judging_assignments (id, round_id, entry_id, judge_id)
      SELECT UUID(), '${scenarioRoundId}', '${scenarioEntryId}', judge_id FROM judging_panel_members
-     WHERE panel_id = 'e6000000-0000-4000-8000-000000000001';
+     WHERE panel_id = @panel_id;
      INSERT INTO user_roles (user_id, role) VALUES ('e1000000-0000-4000-8000-000000000001', 'JUDGE');
      INSERT INTO judging_assignments (id, round_id, entry_id, judge_id)
      VALUES (UUID(), '${scenarioRoundId}', '${scenarioEntryId}', 'e1000000-0000-4000-8000-000000000001')`,
@@ -1061,7 +1088,7 @@ try {
         "--user=root",
         database,
         "-e",
-        `UPDATE competitions SET share_category_reviews = FALSE WHERE id = '${competitionId}'`,
+        `UPDATE competitions SET share_category_reviews = FALSE WHERE id = '${archivedCompetitionId}'`,
       ])
     }
 
@@ -1138,10 +1165,10 @@ try {
         if (!ownIds.has(entryId)) otherLinks.push(row.href)
       }
     }
-    assert.equal(links.length, sharing ? 39 : 3)
+    assert.equal(links.length, sharing ? 39 : 4)
     if (sharing) {
       peerLinks = otherLinks
-      assert.equal(peerLinks.length, 36)
+      assert.equal(peerLinks.length, 35)
     } else {
       for (const href of peerLinks) {
         assert.equal(await evaluate(`fetch(${JSON.stringify(href)}).then(response => response.status)`), 404, href)
