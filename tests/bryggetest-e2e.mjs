@@ -308,7 +308,7 @@ try {
   const visibleCompetitions = await evaluate(
     'Array.from(document.querySelectorAll("main tbody a"), link => link.textContent)',
   )
-  assert.equal(visibleCompetitions.length, 2)
+  assert.equal(visibleCompetitions.length, 1)
   assert.ok(visibleCompetitions.includes(activeCompetitionName))
   await waitFor("the competition list to restore focus", () => isFocused(findCompetition))
   const listUrl = await evaluate("location.href")
@@ -323,6 +323,18 @@ try {
         document.querySelector(${JSON.stringify(sortHeader)})?.ariaSort === "descending" &&
         !!document.querySelector(${JSON.stringify(findCompetition)})`),
   })
+  await evaluate(
+    `Array.from(document.querySelectorAll('[role="tab"]')).find(tab => tab.textContent.trim() === "Arkiverte").click()`,
+  )
+  await waitFor("the archived competition tab", () =>
+    evaluate(
+      `Array.from(document.querySelectorAll('main a[data-competition-id]'))
+        .some(link => link.dataset.competitionId === ${JSON.stringify(archivedCompetitionId)})`,
+    ),
+  )
+  await evaluate(
+    `Array.from(document.querySelectorAll('[role="tab"]')).find(tab => tab.textContent.trim() === "Aktive").click()`,
+  )
   await assertWithinViewport('main input[type="search"], main > div > button[type="button"]')
   const menuTrigger = "header summary"
   await focus('header button[aria-label="Engelsk"]')
@@ -899,6 +911,9 @@ try {
     database,
     "-e",
     `UPDATE competitions SET status = 'JUDGING' WHERE id = '${competitionId}';
+     INSERT INTO competition_judge_numbers (competition_id, judge_id, judge_number)
+     SELECT '${competitionId}', judge_id, judge_number FROM competition_judge_numbers
+     WHERE competition_id = '${archivedCompetitionId}';
      SET @panel_id = (
        SELECT p.id FROM judging_sites s JOIN judging_panels p ON p.site_id = s.id
        WHERE s.competition_id = '${competitionId}' AND p.name LIKE 'Panel Nord%'
@@ -963,9 +978,13 @@ try {
   })()`)
   await logout()
   await signIn("dommer01@bryggetest.example")
-  const myAssignments = await evaluate(
-    `fetch('/api/v1/competitions/${competitionId}/judge-assignments').then(response => response.json())`,
-  )
+  const assignmentsResponse =
+    await evaluate(`fetch('/api/v1/competitions/${competitionId}/judge-assignments').then(async response => ({
+    status: response.status,
+    body: await response.json(),
+  }))`)
+  assert.equal(assignmentsResponse.status, 200, JSON.stringify(assignmentsResponse.body))
+  const myAssignments = assignmentsResponse.body
   const myAssignmentIds = myAssignments.map(({ id }) => id)
   assert.ok(myAssignmentIds.length > 0, "assigned judge should see panel assignments")
   assert.ok(myAssignmentIds.includes(ownAssignmentId), "judge should see the open panel assignment")
@@ -1098,7 +1117,7 @@ try {
     assert.ok(!Object.hasOwn(result, "categoryReviews"))
     const rankedOwnEntries = result.results.map(({ entryId }) => entryId).filter((id) => ownEntries.has(id))
     assert.deepEqual(new Set(result.ownEntryIds), new Set(rankedOwnEntries))
-    assert.equal(result.closedRounds?.length ?? 0, 1)
+    assert.equal(result.closedRounds?.length ?? 0, 0)
     assert.equal(result.publishedRounds.length, Object.keys(rounds).length)
     const rankings = result.publishedRounds.map(({ id, name, results }) => ({
       id,
@@ -1135,7 +1154,7 @@ try {
         }),
       })
     )`)
-    assert.equal(displayed.length, Object.keys(rounds).length + 1)
+    assert.equal(displayed.length, Object.keys(rounds).length + result.closedRounds.length)
     const links = []
     const otherLinks = []
     for (const round of result.publishedRounds) {
