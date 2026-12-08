@@ -11,20 +11,17 @@ import { changedText, withoutWhitespace } from "./styleTextDiff"
 const renderChange =
   (side: "before" | "after"): StyleValueRenderer =>
   (value, other) =>
-    changedText(value, other ?? "").map(({ text, changed }, index) =>
-      changed ? (
-        <mark
-          key={index}
-          className={
-            side === "before" ? "bg-red-100 text-red-900 line-through" : "bg-green-100 text-green-900 underline"
-          }
-        >
+    changedText(value, other ?? "").map(({ text, changed }, index) => {
+      const className =
+        side === "before" ? "bg-red-100 text-red-900 line-through" : "bg-green-100 text-green-900 underline"
+      return changed ? (
+        <mark key={index} className={className}>
           {text}
         </mark>
       ) : (
         text
-      ),
-    )
+      )
+    })
 
 const beforeValue = renderChange("before")
 const afterValue = renderChange("after")
@@ -133,7 +130,9 @@ const compareVersions = (previous: StyleCategoryData[], incoming: StyleCategoryD
         if (!style || comparableJson(comparableStyle(oldStyle)) === comparableJson(comparableStyle(newStyle))) {
           return []
         }
-        const change = newStyle ? (oldStyle ? "styleImportChanged" : "styleImportAdded") : "styleImportRemoved"
+        let change: "styleImportChanged" | "styleImportAdded" | "styleImportRemoved"
+        if (newStyle) change = oldStyle ? "styleImportChanged" : "styleImportAdded"
+        else change = "styleImportRemoved"
         return [{ styleId, style, oldStyle, newStyle, change } as const]
       })
       const renamed =
@@ -141,7 +140,9 @@ const compareVersions = (previous: StyleCategoryData[], incoming: StyleCategoryD
       if (oldCategory && newCategory && !renamed && !styles.length) {
         return []
       }
-      const change = newCategory ? (oldCategory ? "styleImportChanged" : "styleImportAdded") : "styleImportRemoved"
+      let change: "styleImportChanged" | "styleImportAdded" | "styleImportRemoved"
+      if (newCategory) change = oldCategory ? "styleImportChanged" : "styleImportAdded"
+      else change = "styleImportRemoved"
       return [{ key, category, oldCategory, newCategory, styles, change } as const]
     })
     .sort((a, b) => a.category.number - b.category.number)

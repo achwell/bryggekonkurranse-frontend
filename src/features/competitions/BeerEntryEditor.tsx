@@ -1,18 +1,13 @@
 import { skipToken } from "@reduxjs/toolkit/query"
-import clsx from "clsx"
 import { useState } from "react"
 
-import { formatRange } from "@/features/style-guidelines/styleFields"
-import { getLocale } from "@/i18n/language"
 import { t } from "@/i18n/messages"
 import { formatStyleCode } from "@/shared/formatStyleCode"
-import { DateInput } from "@/shared/forms/DateInput"
 import { EditDialog, inputBox, InputError, nameValue, textValue } from "@/shared/forms/EditDialog"
 import { FieldLabel } from "@/shared/forms/FieldLabel"
 import { LoadError } from "@/shared/LoadError"
 import type {
   BeerEntryDetails,
-  BeerEntryStyle,
   BeerEntryWrite,
   Carbonation,
   EntryFieldOptions,
@@ -22,9 +17,8 @@ import type {
 
 import { useEntryStyleFieldsQuery, useEntryStylesQuery } from "./beerEntriesApi"
 import { displayFieldValue, isBasicStyleField } from "./entryFieldLabels"
-import { carbonationLabels, sweetnessLabels } from "./fermentationProfile"
-
-const styleName = (style: BeerEntryStyle) => `${formatStyleCode(style.categoryNumber, style.code)} · ${style.name}`
+import { EntryProductionDetails } from "./EntryProductionDetails"
+import { EntryStyleSelector } from "./EntryStyleSelector"
 
 const measurements = (form: FormData, isBeer: boolean, required: boolean) => {
   const abv = textValue(form, "abv")
@@ -99,19 +93,7 @@ export const BeerEntryEditor = ({ competitionId, entry, conflictMessage, onSave,
   const [styleId, setStyleId] = useState(entry?.style.styleId ?? "")
   const customFields = useEntryStyleFieldsQuery(styleId ? { competitionId, styleId, entryId: entry?.id } : skipToken)
   const fieldOptions = customFields.currentData
-  const [search, setSearch] = useState("")
-  const term = search.trim().toLocaleLowerCase(getLocale())
-  const groups = new Map<string, BeerEntryStyle[]>()
-  for (const style of options.data ?? []) {
-    const group = `${style.guidelineName} · ${style.versionLabel} · ${style.categoryNumber}. ${style.categoryName}`
-    if (style.styleId === styleId || `${styleName(style)} ${group}`.toLocaleLowerCase(getLocale()).includes(term)) {
-      const choices = groups.get(group) ?? []
-      choices.push(style)
-      groups.set(group, choices)
-    }
-  }
   const original = entry?.style
-  const originalMissing = original && options.data && !options.data.some((style) => style.styleId === original.styleId)
   const sameStyle = original?.styleId === styleId
   const beverageType = sameStyle
     ? entry?.beverageType
@@ -153,52 +135,15 @@ export const BeerEntryEditor = ({ competitionId, entry, conflictMessage, onSave,
           defaultValue={entry?.description ?? ""}
         />
       </label>
-      <fieldset className="grid gap-3 rounded-xl border border-line-subtle p-3">
-        <legend className="px-1 font-semibold">{t("styleLabel")}</legend>
-        {options.isFetching && <output>{t("loadingStyles")}</output>}
-        {options.isError && <LoadError retry={options.refetch}>{t("couldNotLoadTheStyles")}</LoadError>}
-        {options.data?.length === 0 && <p>{t("noStylesAreAvailableForEntryInThisCompetition")}</p>}
-        {!!options.data?.length && (
-          <label>
-            {t("searchStyles")}{" "}
-            <input
-              type="search"
-              placeholder={t("searchByNameCodeOrCollection")}
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          </label>
-        )}
-        {(entry || !!options.data?.length) && (
-          <label>
-            <FieldLabel required>{t("selectAStyle")}</FieldLabel>{" "}
-            <select
-              name="styleId"
-              className={inputBox}
-              required
-              value={styleId}
-              onChange={(event) => setStyleId(event.target.value)}
-            >
-              <option value="" disabled>
-                {t("selectAStyle")}
-              </option>
-              {original && (originalMissing || !options.data) && (
-                <option value={original.styleId}>{t("alreadyEnteredStyle", { style: styleName(original) })}</option>
-              )}
-              {[...groups].map(([group, choices]) => (
-                <optgroup key={group} label={group}>
-                  {choices.map((style) => (
-                    <option key={style.styleId} value={style.styleId}>
-                      {styleName(style)}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-          </label>
-        )}
-        {term && groups.size === 0 && <p>{t("noStylesMatchYourSearch")}</p>}
-      </fieldset>
+      <EntryStyleSelector
+        styles={options.data}
+        isFetching={options.isFetching}
+        isError={options.isError}
+        retry={() => void options.refetch()}
+        entryStyle={original}
+        selectedStyleId={styleId}
+        onSelect={setStyleId}
+      />
       {customFields.isFetching && !fieldOptions && <output>{t("loadingStyleSpecificFields")}</output>}
       {customFields.isError && (
         <LoadError retry={customFields.refetch}>{t("couldNotLoadTheStyleSpecificFields")}</LoadError>
@@ -206,131 +151,12 @@ export const BeerEntryEditor = ({ competitionId, entry, conflictMessage, onSave,
       {!!fieldOptions?.fields.length && (
         <StyleEntryFields key={styleId} options={fieldOptions} saved={sameStyle ? entry?.customFields : undefined} />
       )}
-      <fieldset
-        disabled={!beverageType}
-        className={clsx({
-          "grid items-start gap-3 rounded-xl border border-line-subtle p-3 sm:grid-cols-2 lg:grid-cols-3": beverageType,
-          hidden: !beverageType,
-        })}
-      >
-        <legend className="px-1 font-semibold">{isBeer ? t("brewingDetails") : t("productionDetails")}</legend>
-        {!requireMeasurements && (
-          <p className="hint mb-2 sm:col-span-2 lg:col-span-3">
-            {t("completeAllFourFieldsIfAddingProductionDetailsTo")}
-          </p>
-        )}
-        <label>
-          <FieldLabel required={requireMeasurements}>{t("abvVol")}</FieldLabel>{" "}
-          <input
-            name="abv"
-            type="number"
-            min="0"
-            max="100"
-            step="0.001"
-            required={requireMeasurements}
-            defaultValue={entry?.abv ?? ""}
-            aria-describedby={
-              selectedStyle?.abvMin != null || selectedStyle?.abvMax != null ? "abv-style-range" : undefined
-            }
-          />
-          {(selectedStyle?.abvMin != null || selectedStyle?.abvMax != null) && (
-            <span className="hint" id="abv-style-range">
-              {t("styleSuggestedRange", { range: formatRange(selectedStyle.abvMin, selectedStyle.abvMax, "%") })}
-            </span>
-          )}
-        </label>
-        {isBeer ? (
-          <>
-            <label>
-              <FieldLabel required={requireMeasurements}>{t("ibu")}</FieldLabel>{" "}
-              <input
-                name="ibu"
-                type="number"
-                min="0"
-                max="99999.999"
-                step="0.001"
-                required={requireMeasurements}
-                defaultValue={entry?.ibu ?? ""}
-                aria-describedby={
-                  selectedStyle?.ibuMin != null || selectedStyle?.ibuMax != null ? "ibu-style-range" : undefined
-                }
-              />
-              {(selectedStyle?.ibuMin != null || selectedStyle?.ibuMax != null) && (
-                <span className="hint" id="ibu-style-range">
-                  {t("styleSuggestedRange", { range: formatRange(selectedStyle.ibuMin, selectedStyle.ibuMax) })}
-                </span>
-              )}
-            </label>
-            <label>
-              <FieldLabel required={requireMeasurements}>{t("ebc")}</FieldLabel>{" "}
-              <input
-                name="ebc"
-                type="number"
-                min="0"
-                max="99999.999"
-                step="0.001"
-                required={requireMeasurements}
-                defaultValue={entry?.ebc ?? ""}
-                aria-describedby={
-                  selectedStyle?.ebcMin != null || selectedStyle?.ebcMax != null ? "ebc-style-range" : undefined
-                }
-              />
-              {(selectedStyle?.ebcMin != null || selectedStyle?.ebcMax != null) && (
-                <span className="hint" id="ebc-style-range">
-                  {t("styleSuggestedRange", { range: formatRange(selectedStyle.ebcMin, selectedStyle.ebcMax) })}
-                </span>
-              )}
-            </label>
-            <DateInput
-              label={t("brewDate")}
-              name="brewDate"
-              required={requireMeasurements}
-              defaultValue={entry?.brewDate ?? ""}
-            />
-          </>
-        ) : (
-          <>
-            <DateInput
-              label={t("productionDate")}
-              name="productionDate"
-              required={requireMeasurements}
-              defaultValue={entry?.productionDate ?? ""}
-            />
-            <label>
-              <FieldLabel required={requireMeasurements}>{t("sweetness")}</FieldLabel>{" "}
-              <select
-                name="sweetness"
-                className={inputBox}
-                required={requireMeasurements}
-                defaultValue={entry?.sweetness ?? ""}
-              >
-                <option value="">{t("selectSweetness")}</option>
-                {Object.entries(sweetnessLabels).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <FieldLabel required={requireMeasurements}>{t("carbonation")}</FieldLabel>{" "}
-              <select
-                name="carbonation"
-                className={inputBox}
-                required={requireMeasurements}
-                defaultValue={entry?.carbonation ?? ""}
-              >
-                <option value="">{t("selectCarbonation")}</option>
-                {Object.entries(carbonationLabels).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </>
-        )}
-      </fieldset>
+      <EntryProductionDetails
+        beverageType={beverageType}
+        selectedStyle={selectedStyle}
+        entry={entry}
+        required={requireMeasurements}
+      />
     </EditDialog>
   )
 }

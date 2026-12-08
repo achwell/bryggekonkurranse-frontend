@@ -14,17 +14,23 @@ import {
   tableFeatures,
   useTable,
 } from "@tanstack/react-table"
-import { RefObject, useEffect, useId, useRef, useState } from "react"
+import { useEffect } from "react"
 
-import { zRole } from "@/api/generated/zod.gen"
 import { t } from "@/i18n/messages"
-import { SelectionButtons } from "@/shared/forms/SelectionButtons"
 import { SortableHeader } from "@/shared/tables/SortableHeader"
 import { TablePagination } from "@/shared/tables/TablePagination"
 import { useListLocation } from "@/shared/tables/useListLocation"
 import type { AdminUser, Role } from "@/types"
 
 import { roleLabels } from "./roleLabels"
+import {
+  rolesFromSearch,
+  rolesToSearch,
+  roleOptions,
+  useRoleFilterPanel,
+  UserRoleFilterButton,
+  UserRoleFilterPanel,
+} from "./UserRoleFilterPanel"
 
 const features = tableFeatures({
   columnFilteringFeature,
@@ -49,44 +55,6 @@ const columns: ColumnDef<typeof features, AdminUser>[] = [
   },
 ]
 
-const roleOptions = zRole.options
-const rolesFromSearch = (value: string | null): Role[] => {
-  if (value === "ingen") {
-    return []
-  }
-  const values = value?.split(",") ?? []
-  const roles = roleOptions.filter((role) => values.includes(role))
-  return roles.length ? roles : roleOptions
-}
-
-const RoleFilter = ({
-  selected,
-  onChange,
-  firstRole,
-}: {
-  selected: Role[]
-  onChange: (roles: Role[]) => void
-  firstRole: RefObject<HTMLInputElement | null>
-}) => (
-  <fieldset aria-label={t("filterByRole")} className="flex flex-wrap items-center gap-x-4 gap-y-2">
-    {roleOptions.map((role, index) => (
-      <label key={role}>
-        <input
-          type="checkbox"
-          value={role}
-          ref={index === 0 ? firstRole : undefined}
-          checked={selected.includes(role)}
-          onChange={(event) =>
-            onChange(event.target.checked ? [...selected, role] : selected.filter((value) => value !== role))
-          }
-        />
-        {roleLabels[role]}
-      </label>
-    ))}
-    <SelectionButtons selectAll={() => onChange(roleOptions)} clearAll={() => onChange([])} />
-  </fieldset>
-)
-
 type UserTableProps = {
   users: AdminUser[]
   currentUserId: string
@@ -95,36 +63,13 @@ type UserTableProps = {
 }
 
 export const UserTable = ({ users, currentUserId, onEdit, onDelete }: UserTableProps) => {
-  const [filterOpen, setFilterOpen] = useState(false)
-  const filterId = useId()
-  const filterTrigger = useRef<HTMLButtonElement>(null)
-  const firstRole = useRef<HTMLInputElement>(null)
-  const filterPanel = useRef<HTMLTableSectionElement>(null)
-  useEffect(() => {
-    if (!filterOpen) {
-      return
-    }
-    firstRole.current?.focus()
-    const dismiss = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || !(event.target instanceof Node)) {
-        return
-      }
-      if (event.target !== filterTrigger.current && !filterPanel.current?.contains(event.target)) {
-        return
-      }
-      event.preventDefault()
-      setFilterOpen(false)
-      filterTrigger.current?.focus()
-    }
-    document.addEventListener("keydown", dismiss)
-    return () => document.removeEventListener("keydown", dismiss)
-  }, [filterOpen])
   const { params, sorting, pagination, update, onSortingChange, onPaginationChange } = useListLocation("displayName", [
     "displayName",
     "email",
     "roles",
   ])
   const selectedRoles = rolesFromSearch(params.get("roller"))
+  const roleFilter = useRoleFilterPanel()
   const table = useTable({
     features,
     data: users,
@@ -177,18 +122,13 @@ export const UserTable = ({ users, currentUserId, onEdit, onDelete }: UserTableP
                     onSort={header.column.getToggleSortingHandler()}
                     controls={
                       header.column.id === "roles" && (
-                        <button
-                          type="button"
-                          className="mr-3 shrink-0 whitespace-nowrap text-accent-strong underline underline-offset-2"
-                          ref={filterTrigger}
-                          aria-expanded={filterOpen}
-                          aria-controls={filterOpen ? filterId : undefined}
-                          onClick={() => setFilterOpen(!filterOpen)}
-                        >
-                          {t("filterByRole")}
-                          {selectedRoles.length !== roleOptions.length &&
-                            ` (${selectedRoles.length}/${roleOptions.length})`}
-                        </button>
+                        <UserRoleFilterButton
+                          selected={selectedRoles}
+                          open={roleFilter.open}
+                          id={roleFilter.id}
+                          triggerRef={roleFilter.triggerRef}
+                          onToggle={roleFilter.toggle}
+                        />
                       )
                     }
                   >
@@ -201,26 +141,15 @@ export const UserTable = ({ users, currentUserId, onEdit, onDelete }: UserTableP
               </tr>
             ))}
           </thead>
-          {filterOpen && (
-            <tbody ref={filterPanel} id={filterId} className="border-b border-line-subtle bg-surface-subtle">
-              <tr>
-                <td colSpan={columns.length + 1} className="p-3">
-                  <RoleFilter
-                    selected={selectedRoles}
-                    firstRole={firstRole}
-                    onChange={(roles) =>
-                      update({
-                        roller:
-                          roles.length === roleOptions.length
-                            ? undefined
-                            : roleOptions.filter((role) => roles.includes(role)).join(",") || "ingen",
-                        side: undefined,
-                      })
-                    }
-                  />
-                </td>
-              </tr>
-            </tbody>
+          {roleFilter.open && (
+            <UserRoleFilterPanel
+              selected={selectedRoles}
+              id={roleFilter.id}
+              firstRoleRef={roleFilter.firstRoleRef}
+              panelRef={roleFilter.panelRef}
+              colSpan={columns.length + 1}
+              onChange={(roles) => update({ roller: rolesToSearch(roles), side: undefined })}
+            />
           )}
           <tbody className="divide-y divide-surface-highlight">
             {rows.map((row) => (

@@ -44,15 +44,11 @@ export const CompetitionWorkspace = ({ context, onNotice }: Props) => {
     setToday(osloDateInputValue(new Date()))
     setEditor({ kind: "create" })
   }
-  const active =
-    editor &&
-    (editor.kind === "create"
-      ? canCreate && view.kind === "list"
-      : editor.kind === "organizers"
-        ? canManageOrganizers(editor.competition)
-        : canManage(editor.competition))
-      ? editor
-      : undefined
+  let canEdit = false
+  if (editor?.kind === "create") canEdit = canCreate && view.kind === "list"
+  else if (editor?.kind === "organizers") canEdit = canManageOrganizers(editor.competition)
+  else if (editor) canEdit = canManage(editor.competition)
+  const active = canEdit ? editor : undefined
 
   return (
     <>

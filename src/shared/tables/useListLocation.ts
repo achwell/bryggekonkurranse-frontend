@@ -4,12 +4,11 @@ import { useSearchParams } from "react-router"
 export const useListLocation = (defaultSort: string, sortableColumns: readonly string[]) => {
   const [params, setParams] = useSearchParams()
   const [column, direction] = (params.get("sortering") ?? "").split(".")
-  const sorting: SortingState =
-    column === "ingen"
-      ? []
-      : sortableColumns.includes(column) && (direction === "asc" || direction === "desc")
-        ? [{ id: column, desc: direction === "desc" }]
-        : [{ id: defaultSort, desc: false }]
+  let sorting: SortingState
+  if (column === "ingen") sorting = []
+  else if (sortableColumns.includes(column) && (direction === "asc" || direction === "desc")) {
+    sorting = [{ id: column, desc: direction === "desc" }]
+  } else sorting = [{ id: defaultSort, desc: false }]
   const page = Number(params.get("side"))
   const pagination = { pageIndex: Number.isSafeInteger(page) && page > 0 ? page - 1 : 0, pageSize: 10 }
 
@@ -29,7 +28,12 @@ export const useListLocation = (defaultSort: string, sortableColumns: readonly s
 
   const onSortingChange: OnChangeFn<SortingState> = (change) => {
     const [sort] = functionalUpdate(change, sorting)
-    update({ sortering: sort ? `${sort.id}.${sort.desc ? "desc" : "asc"}` : "ingen", side: undefined })
+    let sortValue = "ingen"
+    if (sort) {
+      const direction = sort.desc ? "desc" : "asc"
+      sortValue = `${sort.id}.${direction}`
+    }
+    update({ sortering: sortValue, side: undefined })
   }
   const onPaginationChange: OnChangeFn<PaginationState> = (change) => {
     const { pageIndex } = functionalUpdate(change, pagination)

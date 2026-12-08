@@ -15,7 +15,9 @@
     "test:catalog": "node --test tests/catalog.test.mjs",
     "test:judging": "node --test tests/organizer-judging.test.mjs",
     "lint": "oxlint .",
-    "test:competition-page": "node --test tests/competition-page.test.mjs tests/use-competition-page.integration.test.mjs tests/competition-copy-and-list.test.mjs"
+    "test:competition-page": "node --test tests/competition-page.test.mjs tests/use-competition-page.integration.test.mjs tests/competition-copy-and-list.test.mjs",
+    "test:beer-entry": "node --test tests/beer-entry-components.test.mjs",
+    "test:style-guidelines": "node --test tests/style-guideline-admin-dialog.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.12",

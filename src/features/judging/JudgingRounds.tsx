@@ -16,34 +16,36 @@ export const JudgingRounds = ({
   workspace: JudgingWorkspace
   setEditor: (editor: OrganizerEditorState) => void
 }) => {
-  const assignments = (entry: JudgingEntry, list: OrganizerAssignment[], editable: boolean) =>
-    list.length ? (
+  const assignments = (entry: JudgingEntry, list: OrganizerAssignment[], editable: boolean) => {
+    if (!list.length) return <p className="text-sm">{t("noJudgesAssigned")}</p>
+    return (
       <ul className="divide-y divide-surface-highlight border-t border-surface-highlight">
-        {list.map((assignment) => (
-          <li key={assignment.id} className="flex flex-wrap items-start justify-between gap-3 py-2">
-            <div className="min-w-0">
-              <p className="font-semibold">{judgeDisplayName(assignment.judge)}</p>
-              {assignment.ineligible ? (
-                <p className="error">{t("ineligibleThisReviewDoesNotCountTowardTheResults")}</p>
-              ) : (
-                <ReviewSummary review={assignment.review} />
+        {list.map((assignment) => {
+          let summary = <ReviewSummary review={assignment.review} />
+          if (assignment.ineligible) {
+            summary = <p className="error">{t("ineligibleThisReviewDoesNotCountTowardTheResults")}</p>
+          }
+          return (
+            <li key={assignment.id} className="flex flex-wrap items-start justify-between gap-3 py-2">
+              <div className="min-w-0">
+                <p className="font-semibold">{judgeDisplayName(assignment.judge)}</p>
+                {summary}
+              </div>
+              {editable && (
+                <button
+                  type="button"
+                  className={dangerButton}
+                  onClick={() => setEditor({ kind: "remove", entry, assignment })}
+                >
+                  {t("removeAssignment")}
+                </button>
               )}
-            </div>
-            {editable && (
-              <button
-                type="button"
-                className={dangerButton}
-                onClick={() => setEditor({ kind: "remove", entry, assignment })}
-              >
-                {t("removeAssignment")}
-              </button>
-            )}
-          </li>
-        ))}
+            </li>
+          )
+        })}
       </ul>
-    ) : (
-      <p className="text-sm">{t("noJudgesAssigned")}</p>
     )
+  }
 
   return (
     <>

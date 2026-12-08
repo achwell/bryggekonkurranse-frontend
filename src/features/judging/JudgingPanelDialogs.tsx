@@ -82,65 +82,68 @@ export const EditJudgingPanelDialog = ({
   close,
   save,
   panel,
-}: PanelDialogProps & { panel: JudgingWorkspace["panels"][number] }) => (
-  <EditDialog
-    title={t("editJudgingPanel")}
-    ready={workspace.judges.length >= 2}
-    onClose={close}
-    conflictMessage={t("judgingPanelNameTaken")}
-    onSubmit={(form) => {
-      const name = nameValue(form, "name")
-      const judgeIds = form.getAll("judgeId").map(String)
-      if (judgeIds.length < 2) throw new InputError(t("judgingPanelNeedsTwoJudges"))
-      return save(
-        () =>
-          updateJudgingPanelDetails({
-            path: { competitionId, panelId: panel.id },
-            body: { siteId: textValue(form, "siteId") || undefined, name, judgeIds },
-            throwOnError: true,
-          }),
-        t("judgingPanelUpdated"),
-      )
-    }}
-  >
-    <label>
-      <FieldLabel required>{t("judgingPanelName")}</FieldLabel>
-      <input name="name" defaultValue={panel.name} maxLength={160} required />
-    </label>
-    {workspace.sites.length > 0 ? (
+}: PanelDialogProps & { panel: JudgingWorkspace["panels"][number] }) => {
+  const panelLocation = panel.siteId ? panelSiteLabel(workspace, panel, versions) : t("noJudgingSite")
+  return (
+    <EditDialog
+      title={t("editJudgingPanel")}
+      ready={workspace.judges.length >= 2}
+      onClose={close}
+      conflictMessage={t("judgingPanelNameTaken")}
+      onSubmit={(form) => {
+        const name = nameValue(form, "name")
+        const judgeIds = form.getAll("judgeId").map(String)
+        if (judgeIds.length < 2) throw new InputError(t("judgingPanelNeedsTwoJudges"))
+        return save(
+          () =>
+            updateJudgingPanelDetails({
+              path: { competitionId, panelId: panel.id },
+              body: { siteId: textValue(form, "siteId") || undefined, name, judgeIds },
+              throwOnError: true,
+            }),
+          t("judgingPanelUpdated"),
+        )
+      }}
+    >
       <label>
-        <FieldLabel required>{t("judgingSite")}</FieldLabel>
-        <select name="siteId" className={inputBox} required defaultValue={panel.siteId ?? workspace.sites[0].id}>
-          {workspace.sites.map((site) => (
-            <option key={site.id} value={site.id}>
-              {siteLabel(site, versions)}
-            </option>
-          ))}
-        </select>
+        <FieldLabel required>{t("judgingPanelName")}</FieldLabel>
+        <input name="name" defaultValue={panel.name} maxLength={160} required />
       </label>
-    ) : (
-      <p>
-        {t("judgingSite")}: {panel.siteId ? panelSiteLabel(workspace, panel, versions) : t("noJudgingSite")}
-      </p>
-    )}
-    <fieldset className="grid gap-2 rounded-lg border border-line-subtle p-3">
-      <legend className="px-1 font-semibold">{t("judgingPanelMembers")}</legend>
-      {!!workspace.judges.length && <CheckboxSelectionButtons name="judgeId" />}
-      {workspace.judges.map((judge) => (
-        <label key={judge.id} className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            name="judgeId"
-            value={judge.id}
-            defaultChecked={panel.judgeIds.includes(judge.id)}
-            className="size-4! min-h-0! shrink-0 p-0!"
-          />
-          {judgeDisplayName(judge)}
+      {workspace.sites.length > 0 ? (
+        <label>
+          <FieldLabel required>{t("judgingSite")}</FieldLabel>
+          <select name="siteId" className={inputBox} required defaultValue={panel.siteId ?? workspace.sites[0].id}>
+            {workspace.sites.map((site) => (
+              <option key={site.id} value={site.id}>
+                {siteLabel(site, versions)}
+              </option>
+            ))}
+          </select>
         </label>
-      ))}
-    </fieldset>
-  </EditDialog>
-)
+      ) : (
+        <p>
+          {t("judgingSite")}: {panelLocation}
+        </p>
+      )}
+      <fieldset className="grid gap-2 rounded-lg border border-line-subtle p-3">
+        <legend className="px-1 font-semibold">{t("judgingPanelMembers")}</legend>
+        {!!workspace.judges.length && <CheckboxSelectionButtons name="judgeId" />}
+        {workspace.judges.map((judge) => (
+          <label key={judge.id} className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              name="judgeId"
+              value={judge.id}
+              defaultChecked={panel.judgeIds.includes(judge.id)}
+              className="size-4! min-h-0! shrink-0 p-0!"
+            />
+            {judgeDisplayName(judge)}
+          </label>
+        ))}
+      </fieldset>
+    </EditDialog>
+  )
+}
 
 export const DeleteJudgingPanelDialog = ({
   competitionId,
@@ -178,6 +181,8 @@ export const AssignJudgingPanelDialog = ({
   const choices = workspace.panels.filter(
     (panel) => (!panel.siteId || panel.siteId === round?.siteId) && panel.judgeIds.every((id) => eligible.has(id)),
   )
+  const selectedPanelId = choices.some((panel) => panel.id === round?.panelId) ? (round?.panelId ?? "") : ""
+  const emptyChoiceMessage = workspace.panels.length ? "noEligibleJudgingPanels" : "createJudgingPanelFirst"
   return (
     <EditDialog
       title={t(round?.panelJudgeIds?.length ? "changeJudgingPanel" : "assignJudgingPanel")}
@@ -200,12 +205,7 @@ export const AssignJudgingPanelDialog = ({
       {choices.length ? (
         <label>
           <FieldLabel required>{t("judgingPanel")}</FieldLabel>{" "}
-          <select
-            name="panelId"
-            className={inputBox}
-            required
-            defaultValue={choices.some((panel) => panel.id === round?.panelId) ? (round?.panelId ?? "") : ""}
-          >
+          <select name="panelId" className={inputBox} required defaultValue={selectedPanelId}>
             <option value="" disabled>
               {t("selectJudgingPanel")}
             </option>
@@ -217,7 +217,7 @@ export const AssignJudgingPanelDialog = ({
           </select>
         </label>
       ) : (
-        <p>{t(workspace.panels.length ? "noEligibleJudgingPanels" : "createJudgingPanelFirst")}</p>
+        <p>{t(emptyChoiceMessage)}</p>
       )}
     </EditDialog>
   )

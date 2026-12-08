@@ -66,6 +66,8 @@ export const ResultTable = ({
           const reviews = reviewsByEntry?.get(entryId)
           const expanded = expandedEntries?.has(entryId) ?? false
           const reviewRowId = `${tableId}-mobile-reviews-${entryId}`
+          const expandedLabel = expanded ? "▴" : "▾"
+          const reviewControls = expanded ? reviewRowId : undefined
           return (
             <li
               key={entryId}
@@ -102,10 +104,10 @@ export const ResultTable = ({
                     className="font-semibold underline"
                     aria-label={`${reviewCount} · ${t("entryReviews", { name })}`}
                     aria-expanded={expanded}
-                    aria-controls={expanded ? reviewRowId : undefined}
+                    aria-controls={reviewControls}
                     onClick={() => toggleReviews(entryId)}
                   >
-                    {reviewCount} <span aria-hidden="true">{expanded ? "▴" : "▾"}</span>
+                    {reviewCount} <span aria-hidden="true">{expandedLabel}</span>
                   </button>
                 ) : (
                   reviewCount
@@ -150,6 +152,8 @@ export const ResultTable = ({
               const reviews = reviewsByEntry?.get(entryId)
               const expanded = expandedEntries?.has(entryId) ?? false
               const reviewRowId = `${tableId}-reviews-${entryId}`
+              const expandedLabel = expanded ? "▴" : "▾"
+              const reviewControls = expanded ? reviewRowId : undefined
               return (
                 <Fragment key={entryId}>
                   <tr className={ownEntries.has(entryId) ? "bg-surface-subtle" : undefined}>
@@ -180,10 +184,10 @@ export const ResultTable = ({
                           className="inline-flex cursor-pointer items-center gap-1 font-semibold underline"
                           aria-label={`${reviewCount} · ${t("entryReviews", { name })}`}
                           aria-expanded={expanded}
-                          aria-controls={expanded ? reviewRowId : undefined}
+                          aria-controls={reviewControls}
                           onClick={() => toggleReviews(entryId)}
                         >
-                          {reviewCount} <span aria-hidden="true">{expanded ? "▴" : "▾"}</span>
+                          {reviewCount} <span aria-hidden="true">{expandedLabel}</span>
                         </button>
                       ) : (
                         reviewCount

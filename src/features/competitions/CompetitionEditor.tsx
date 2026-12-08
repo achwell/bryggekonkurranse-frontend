@@ -41,13 +41,13 @@ export const CompetitionEditor = ({ competition, copySources = [], onSave, onClo
   const coreFieldsEditable = !competition || competition.status === "PLANNING"
   const judgingSettingsEditable =
     !competition || competition.status === "PLANNING" || competition.status === "REGISTRATION"
-  const selectedVersionId = (guideline: StyleGuidelineDetails) =>
-    versionOverrides[guideline.id] ??
-    (template
-      ? (template.styleVersions.find((version) => version.guidelineId === guideline.id)?.versionId ?? "")
-      : guideline.isDefault
-        ? preferredVersionId(guideline)
-        : "")
+  const selectedVersionId = (guideline: StyleGuidelineDetails) => {
+    const override = versionOverrides[guideline.id]
+    if (override != null) return override
+    if (template) return template.styleVersions.find((version) => version.guidelineId === guideline.id)?.versionId ?? ""
+    if (guideline.isDefault) return preferredVersionId(guideline)
+    return ""
+  }
 
   const [selectedStages, setSelectedStages] = useState<JudgingStage[]>(template?.judgingStages ?? competitionStages)
 
@@ -61,19 +61,23 @@ export const CompetitionEditor = ({ competition, copySources = [], onSave, onClo
         const styleVersionIds = coreFieldsEditable
           ? (options.data ?? []).map(({ id }) => textValue(form, id)).filter(Boolean)
           : (template?.styleVersions.map(({ versionId }) => versionId) ?? [])
-        const styleCategorySelections = coreFieldsEditable
-          ? styleVersionIds.flatMap((versionId) => {
-              const name = `category-${versionId}`
-              const count = form.get(`count-${name}`)
-              if (count == null) throw new InputError(t("waitForCompetitionCategories"))
-              const categoryNumbers = form.getAll(name).map(Number)
-              if (Number(count) > 0 && !categoryNumbers.length)
-                throw new InputError(t("selectAtLeastOneCompetitionCategory"))
-              return categoryNumbers.length < Number(count) ? [{ versionId, categoryNumbers }] : []
-            })
-          : (template?.styleVersions.flatMap(({ versionId, categoryNumbers }) =>
-              categoryNumbers.length ? [{ versionId, categoryNumbers }] : [],
-            ) ?? [])
+        let styleCategorySelections
+        if (coreFieldsEditable) {
+          styleCategorySelections = styleVersionIds.flatMap((versionId) => {
+            const name = `category-${versionId}`
+            const count = form.get(`count-${name}`)
+            if (count == null) throw new InputError(t("waitForCompetitionCategories"))
+            const categoryNumbers = form.getAll(name).map(Number)
+            if (Number(count) > 0 && !categoryNumbers.length)
+              throw new InputError(t("selectAtLeastOneCompetitionCategory"))
+            return categoryNumbers.length < Number(count) ? [{ versionId, categoryNumbers }] : []
+          })
+        } else {
+          styleCategorySelections = (template?.styleVersions ?? []).flatMap(({ versionId, categoryNumbers }) => {
+            if (!categoryNumbers.length) return []
+            return [{ versionId, categoryNumbers }]
+          })
+        }
         if (!selectedStages.length) throw new InputError(t("selectAtLeastOneStage"))
         return onSave({
           name: coreFieldsEditable ? nameValue(form, "name") : (competition?.name ?? nameValue(form, "name")),

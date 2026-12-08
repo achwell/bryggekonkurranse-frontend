@@ -181,15 +181,14 @@ export const CompetitionDetailView = (props: Props) => {
               className="min-h-11 whitespace-nowrap px-3 font-semibold aria-selected:border-b-2 aria-selected:border-malt-400"
               onClick={() => setActiveTab(tab.id)}
               onKeyDown={(event) => {
-                const direction = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0
+                let direction = 0
+                if (event.key === "ArrowRight") direction = 1
+                if (event.key === "ArrowLeft") direction = -1
                 if (!direction && event.key !== "Home" && event.key !== "End") return
                 event.preventDefault()
-                const targetIndex =
-                  event.key === "Home"
-                    ? 0
-                    : event.key === "End"
-                      ? tabs.length - 1
-                      : (index + direction + tabs.length) % tabs.length
+                let targetIndex = (index + direction + tabs.length) % tabs.length
+                if (event.key === "Home") targetIndex = 0
+                if (event.key === "End") targetIndex = tabs.length - 1
                 const target = tabs[targetIndex]
                 setActiveTab(target.id)
                 tabRefs.current.get(target.id)?.focus()

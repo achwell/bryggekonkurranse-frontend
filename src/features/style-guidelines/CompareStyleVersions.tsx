@@ -35,6 +35,30 @@ const VersionSelectors = ({
       {version.isDefault ? t("default") : ""}
     </option>
   ))
+  let comparison
+  if (!valid) comparison = <p>{t("styleCompareChooseDifferent")}</p>
+  else if (previous.isError || current.isError) {
+    comparison = (
+      <LoadError
+        retry={() => {
+          if (previous.isError) void previous.refetch()
+          if (current.isError) void current.refetch()
+        }}
+      >
+        {t("couldNotLoadTheVersion")}
+      </LoadError>
+    )
+  } else if (previous.currentData && current.currentData) {
+    comparison = (
+      <StyleVersionChanges
+        before={previous.currentData.version.categories}
+        after={current.currentData.version.categories}
+        positionalCodes={guideline.name === "Brewers Association"}
+        beforeLabel={t("styleCompareFrom")}
+        afterLabel={t("styleCompareTo")}
+      />
+    )
+  } else comparison = <output>{t("loadingVersion")}</output>
 
   return (
     <div className="grid gap-3">
@@ -68,32 +92,7 @@ const VersionSelectors = ({
       >
         {t("styleCompareSwap")}
       </button>
-      {!valid ? (
-        <p>{t("styleCompareChooseDifferent")}</p>
-      ) : previous.isError || current.isError ? (
-        <LoadError
-          retry={() => {
-            if (previous.isError) {
-              void previous.refetch()
-            }
-            if (current.isError) {
-              void current.refetch()
-            }
-          }}
-        >
-          {t("couldNotLoadTheVersion")}
-        </LoadError>
-      ) : previous.currentData && current.currentData ? (
-        <StyleVersionChanges
-          before={previous.currentData.version.categories}
-          after={current.currentData.version.categories}
-          positionalCodes={guideline.name === "Brewers Association"}
-          beforeLabel={t("styleCompareFrom")}
-          afterLabel={t("styleCompareTo")}
-        />
-      ) : (
-        <output>{t("loadingVersion")}</output>
-      )}
+      {comparison}
     </div>
   )
 }
@@ -112,7 +111,9 @@ export const CompareStyleVersions = ({
   const validFrom = versions.some(({ id }) => id === fromParam)
   const validTo = versions.some(({ id }) => id === toParam)
   const after = validTo && toParam ? toParam : (selectedVersionId ?? versions[0].id)
-  const before = validFrom && fromParam ? fromParam : versions[0].id === after ? versions[1].id : versions[0].id
+  let before = versions[0].id
+  if (versions[0].id === after) before = versions[1].id
+  if (validFrom && fromParam) before = fromParam
   const linked = validFrom || validTo
   const setSelection = ({ before, after }: { before: string; after: string }) => {
     if (params.get("samling") === guideline.id && fromParam === before && toParam === after) {

@@ -37,6 +37,57 @@ export const ProfileInputs = ({ registerField, errors, namesInRow = false, setCi
     <div className={clsx("grid gap-4", { "sm:grid-cols-6": namesInRow, "sm:grid-cols-2": !namesInRow })}>
       {fields.map(({ key, label, autoComplete, type }) => {
         const registration = registerField(key)
+        let inputRegistration = registration
+        let inputMode: "tel" | "numeric" | undefined
+        if (key === "phone") inputMode = "tel"
+        else if (key === "zip") inputMode = "numeric"
+        if (key === "phone") {
+          inputRegistration = {
+            ...registration,
+            onChange: async (event) => {
+              const input = event.target
+              const cursor = input.selectionStart ?? input.value.length
+              const beforeCursor = input.value.slice(0, cursor)
+              const formattedBeforeCursor = new AsYouType("NO").input(beforeCursor)
+              input.value = new AsYouType("NO").input(input.value)
+              await registration.onChange(event)
+              input.setSelectionRange(formattedBeforeCursor.length, formattedBeforeCursor.length)
+            },
+          }
+        } else if (key === "zip" && setCity) {
+          inputRegistration = {
+            ...registration,
+            onChange: async (event) => {
+              const zip = event.target.value
+              await registration.onChange(event)
+              if (!/^\d{4}$/.test(zip)) return
+              try {
+                const response = await fetch(`https://webapi.no/api/v1/zipcode/${zip}`)
+                if (!response.ok) return
+                const result: unknown = await response.json()
+                if (
+                  typeof result === "object" &&
+                  result !== null &&
+                  "data" in result &&
+                  typeof result.data === "object" &&
+                  result.data !== null &&
+                  "zipCode" in result.data &&
+                  result.data.zipCode === zip &&
+                  "city" in result.data &&
+                  typeof result.data.city === "string"
+                ) {
+                  setCity(
+                    result.data.city
+                      .toLocaleLowerCase("nb-NO")
+                      .replace(/^\p{L}/u, (letter) => letter.toLocaleUpperCase("nb-NO")),
+                  )
+                }
+              } catch {
+                // Keep the city editable if the public lookup is unavailable.
+              }
+            },
+          }
+        }
         const isWideField = key === "address" || key === "email"
         const isNameField = key === "first_name" || key === "middle_name" || key === "last_name"
         return (
@@ -51,63 +102,10 @@ export const ProfileInputs = ({ registerField, errors, namesInRow = false, setCi
             <FormInput
               label={label}
               error={errors[key]?.message}
-              registration={
-                key === "phone"
-                  ? {
-                      ...registration,
-                      onChange: async (event) => {
-                        const input = event.target
-                        const cursor = input.selectionStart ?? input.value.length
-                        const beforeCursor = input.value.slice(0, cursor)
-                        const formattedBeforeCursor = new AsYouType("NO").input(beforeCursor)
-                        input.value = new AsYouType("NO").input(input.value)
-                        const nextCursor = formattedBeforeCursor.length
-                        await registration.onChange(event)
-                        input.setSelectionRange(nextCursor, nextCursor)
-                      },
-                    }
-                  : key === "zip" && setCity
-                    ? {
-                        ...registration,
-                        onChange: async (event) => {
-                          const zip = event.target.value
-                          await registration.onChange(event)
-                          if (!/^\d{4}$/.test(zip)) {
-                            return
-                          }
-                          try {
-                            const response = await fetch(`https://webapi.no/api/v1/zipcode/${zip}`)
-                            if (!response.ok) {
-                              return
-                            }
-                            const result: unknown = await response.json()
-                            if (
-                              typeof result === "object" &&
-                              result !== null &&
-                              "data" in result &&
-                              typeof result.data === "object" &&
-                              result.data !== null &&
-                              "zipCode" in result.data &&
-                              result.data.zipCode === zip &&
-                              "city" in result.data &&
-                              typeof result.data.city === "string"
-                            ) {
-                              setCity(
-                                result.data.city
-                                  .toLocaleLowerCase("nb-NO")
-                                  .replace(/^\p{L}/u, (letter) => letter.toLocaleUpperCase("nb-NO")),
-                              )
-                            }
-                          } catch {
-                            // Keep the city editable if the public lookup is unavailable.
-                          }
-                        },
-                      }
-                    : registration
-              }
+              registration={inputRegistration}
               autoComplete={autoComplete}
               type={type}
-              inputMode={key === "phone" ? "tel" : key === "zip" ? "numeric" : undefined}
+              inputMode={inputMode}
               maxLength={key === "brewery_name" ? 160 : undefined}
               pattern={key === "zip" ? "[0-9]{4}" : undefined}
               required={key !== "middle_name" && key !== "brewery_name"}

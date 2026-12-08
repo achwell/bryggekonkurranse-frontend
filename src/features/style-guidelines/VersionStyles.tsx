@@ -93,13 +93,17 @@ export const VersionStyles = ({
                 throw new InputError(t("theCategoryNumberIsAlreadyUsedInThisVersion"))
               }
               const value = { number, name, styles: original?.styles ?? [] }
-              const categories = original
-                ? entries.map((item) => (item.number === original.number ? value : item))
-                : [...entries, value]
-              const selection =
-                selectedRow && selectedRow.categoryNumber === original?.number
-                  ? styleKey(number, selectedRow.style.code)
-                  : selected
+              let categories
+              if (original) {
+                categories = entries.map((item) => {
+                  if (item.number === original.number) return value
+                  return item
+                })
+              } else categories = [...entries, value]
+              let selection = selected
+              if (selectedRow && selectedRow.categoryNumber === original?.number) {
+                selection = styleKey(number, selectedRow.style.code)
+              }
               await apply(base, categories, original ? t("categoryUpdated") : t("categoryCreated"), selection)
               setCategoryFilter(String(number))
             }}
