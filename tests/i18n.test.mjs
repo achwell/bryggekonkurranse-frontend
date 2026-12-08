@@ -470,6 +470,7 @@ test("UI labels are translated without translating user-provided content", async
         currentUserId: "2",
         onEdit: () => {},
         onDelete: () => {},
+        onToggleJudgeActive: () => {},
       }),
     ),
   )

@@ -1,5 +1,17 @@
 import { functionalUpdate, type OnChangeFn, type PaginationState, type SortingState } from "@tanstack/react-table"
+import { useEffect } from "react"
 import { useSearchParams } from "react-router"
+
+type UpdateListLocation = (values: Record<string, string | undefined>, replace?: boolean) => void
+
+export const useListLocationPageLimit = (pageIndex: number, pageCount: number, update: UpdateListLocation) => {
+  const lastPageIndex = Math.max(0, pageCount - 1)
+  useEffect(() => {
+    if (pageIndex > lastPageIndex) {
+      update({ side: lastPageIndex ? String(lastPageIndex + 1) : undefined }, true)
+    }
+  }, [lastPageIndex, pageIndex, update])
+}
 
 export const useListLocation = (defaultSort: string, sortableColumns: readonly string[]) => {
   const [params, setParams] = useSearchParams()

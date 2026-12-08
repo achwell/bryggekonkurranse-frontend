@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 
-import { AuthRequestError, deleteUser, listUsers } from "@/api/client"
+import { AuthRequestError, deleteUser, listUsers, setJudgeActive } from "@/api/client"
 import { isSessionError } from "@/features/auth/sessionErrors"
 import { t } from "@/i18n/messages"
 import { dangerButton, primaryButton, secondaryButton } from "@/shared/buttonStyles"
@@ -29,6 +29,7 @@ export const AdminUsers = ({
   const [notice, setNotice] = useState("")
   const [deleteError, setDeleteError] = useState("")
   const [deleting, setDeleting] = useState(false)
+  const [updatingJudgeId, setUpdatingJudgeId] = useState<string>()
   const list = useRef<HTMLDivElement>(null)
   const returnFocus = useRef<HTMLElement | null>(null)
   const active = result?.request === request ? result : undefined
@@ -39,9 +40,11 @@ export const AdminUsers = ({
       .then(({ data }) => {
         if (!controller.signal.aborted) setResult({ request, users: data })
       })
-      .catch((failure: unknown) => {
-        if (controller.signal.aborted) return
-        const accessLost = isSessionError(failure)
+      .catch((error_: unknown) => {
+        if (controller.signal.aborted) {
+          return
+        }
+        const accessLost = isSessionError(error_)
         setResult({
           request,
           accessLost,
@@ -91,16 +94,38 @@ export const AdminUsers = ({
     try {
       await deleteUser({ path: { id: user.id }, throwOnError: true })
       saved(t("userDeleted"))
-    } catch (failure) {
-      if (isSessionError(failure)) {
+    } catch (error_) {
+      if (isSessionError(error_)) {
         accessLost()
-      } else if (failure instanceof AuthRequestError && failure.status === 404) {
+      } else if (error_ instanceof AuthRequestError && error_.status === 404) {
         saved(t("thisUserNoLongerExists"))
       } else {
         setDeleteError(t("couldNotDeleteTheUserPleaseTryAgain"))
       }
     } finally {
       setDeleting(false)
+    }
+  }
+
+  const toggleJudgeActive = async (user: AdminUser) => {
+    setUpdatingJudgeId(user.id)
+    try {
+      await setJudgeActive({
+        path: { id: user.id },
+        body: { active: !user.judgeActive },
+        throwOnError: true,
+      })
+      saved(!user.judgeActive ? t("judgeMarkedActive") : t("judgeMarkedInactive"))
+    } catch (error_) {
+      if (isSessionError(error_)) {
+        accessLost()
+      } else if (error_ instanceof AuthRequestError && error_.status === 404) {
+        saved(t("thisUserNoLongerExists"))
+      } else {
+        setNotice(t("couldNotUpdateJudgeStatus"))
+      }
+    } finally {
+      setUpdatingJudgeId(undefined)
     }
   }
 
@@ -171,6 +196,8 @@ export const AdminUsers = ({
               currentUserId={currentUserId}
               onEdit={(user) => open({ kind: "edit", user })}
               onDelete={(user) => open({ kind: "delete", user })}
+              onToggleJudgeActive={toggleJudgeActive}
+              updatingJudgeId={updatingJudgeId}
             />
           </div>
         )}

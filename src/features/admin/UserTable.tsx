@@ -14,12 +14,11 @@ import {
   tableFeatures,
   useTable,
 } from "@tanstack/react-table"
-import { useEffect } from "react"
 
 import { t } from "@/i18n/messages"
 import { SortableHeader } from "@/shared/tables/SortableHeader"
 import { TablePagination } from "@/shared/tables/TablePagination"
-import { useListLocation } from "@/shared/tables/useListLocation"
+import { useListLocation, useListLocationPageLimit } from "@/shared/tables/useListLocation"
 import type { AdminUser, Role } from "@/types"
 
 import { roleLabels } from "./roleLabels"
@@ -60,9 +59,18 @@ type UserTableProps = {
   currentUserId: string
   onEdit: (user: AdminUser) => void
   onDelete: (user: AdminUser) => void
+  onToggleJudgeActive: (user: AdminUser) => void
+  updatingJudgeId?: string
 }
 
-export const UserTable = ({ users, currentUserId, onEdit, onDelete }: UserTableProps) => {
+export const UserTable = ({
+  users,
+  currentUserId,
+  onEdit,
+  onDelete,
+  onToggleJudgeActive,
+  updatingJudgeId,
+}: UserTableProps) => {
   const { params, sorting, pagination, update, onSortingChange, onPaginationChange } = useListLocation("displayName", [
     "displayName",
     "email",
@@ -86,13 +94,7 @@ export const UserTable = ({ users, currentUserId, onEdit, onDelete }: UserTableP
     onSortingChange,
     onPaginationChange,
   })
-  const pageIndex = table.state.pagination.pageIndex
-  const lastPageIndex = Math.max(0, table.getPageCount() - 1)
-  useEffect(() => {
-    if (pageIndex > lastPageIndex) {
-      update({ side: lastPageIndex ? String(lastPageIndex + 1) : undefined }, true)
-    }
-  }, [lastPageIndex, pageIndex, update])
+  useListLocationPageLimit(table.state.pagination.pageIndex, table.getPageCount(), update)
   const rows = table.getRowModel().rows
   const matchCount = table.getFilteredRowModel().rows.length
 
@@ -171,6 +173,20 @@ export const UserTable = ({ users, currentUserId, onEdit, onDelete }: UserTableP
                     >
                       {t("edit")}
                     </button>
+                    {row.original.roles.includes("JUDGE") && (
+                      <button
+                        type="button"
+                        className="underline"
+                        aria-label={t(!row.original.judgeActive ? "activateNamedJudge" : "deactivateNamedJudge", {
+                          name: row.original.profile.email ?? row.original.displayName,
+                        })}
+                        disabled={updatingJudgeId === row.original.id}
+                        aria-busy={updatingJudgeId === row.original.id}
+                        onClick={() => onToggleJudgeActive(row.original)}
+                      >
+                        {t(!row.original.judgeActive ? "activateJudge" : "deactivateJudge")}
+                      </button>
+                    )}
                     {row.original.id !== currentUserId && (
                       <button
                         type="button"
