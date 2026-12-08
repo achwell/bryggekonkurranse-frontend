@@ -73,7 +73,7 @@ export const UserEditor = ({ user, currentUserId, onSaved, onCancel, onAccessLos
           body: {
             profile,
             roles: selectedRoles,
-            ...(selectedRoles.includes("JUDGE") ? { judgeQualifications } : {}),
+            judgeQualifications: selectedRoles.includes("JUDGE") ? judgeQualifications : [],
           },
           throwOnError: true,
         })

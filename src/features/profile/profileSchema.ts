@@ -52,5 +52,6 @@ export const profileValues = (profile?: ProfileFields): ProfileInput => {
     phone: profile?.phone ?? "",
     email: profile?.email ?? "",
     brewery_name: profile?.brewery_name ?? "",
+    judge_qualifications: [],
   }
 }

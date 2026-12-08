@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useDispatch } from "react-redux"
 
 import { AuthRequestError, createBeerEntry, deleteBeerEntry, updateBeerEntry } from "@/api/client"
@@ -28,7 +28,16 @@ export const BeerEntries = ({
 }) => {
   const dispatch = useDispatch()
   const competitionId = competition.id
-  const [today] = useState(() => osloDateInputValue(new Date()))
+  const [today, setToday] = useState(() => osloDateInputValue(new Date()))
+  useEffect(() => {
+    const updateToday = () => setToday(osloDateInputValue(new Date()))
+    const interval = window.setInterval(updateToday, 60_000)
+    document.addEventListener("visibilitychange", updateToday)
+    return () => {
+      window.clearInterval(interval)
+      document.removeEventListener("visibilitychange", updateToday)
+    }
+  }, [])
   const registrationClosed = !!competition.registrationDeadline && competition.registrationDeadline < today
   const query = useBeerEntriesQuery(competitionId)
   const [editor, setEditor] = useState<Editor>()

@@ -41,7 +41,7 @@ const CategoryFields = ({
             type="checkbox"
             name={name}
             value={category.number}
-            defaultChecked={selectedCategories?.includes(category.number) ?? true}
+            defaultChecked={!selectedCategories?.length || selectedCategories.includes(category.number)}
             className="size-4! min-h-0! shrink-0 p-0!"
           />
           {category.number} · {category.name}

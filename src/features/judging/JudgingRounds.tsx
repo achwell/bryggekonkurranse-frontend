@@ -139,7 +139,7 @@ export const JudgingRounds = ({
                         </p>
                       )}
                     </div>
-                    {assignments(entry, reviews, !round.closed && round.panelJudgeIds == null)}
+                    {assignments(entry, reviews, !round.closed && !round.panelManaged)}
                   </div>
                 )
               })}

@@ -174,9 +174,7 @@ export const OrganizerJudgingEditor = ({
           submitLabel={t("closeRound")}
           onClose={close}
           conflictMessage={t(
-            editor.round.panelJudgeIds == null
-              ? "everyEntryMustHaveAScoreAndAllAssignments"
-              : "judgingPanelReviewsRequired",
+            !editor.round.panelManaged ? "everyEntryMustHaveAScoreAndAllAssignments" : "judgingPanelReviewsRequired",
           )}
           onSubmit={() =>
             save(

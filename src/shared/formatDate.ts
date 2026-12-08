@@ -4,7 +4,11 @@ export const formatDate = (date: string) =>
   new Intl.DateTimeFormat(getLocale(), { dateStyle: "long", timeZone: "UTC" }).format(new Date(date))
 
 export const formatDateTime = (date: string) =>
-  new Intl.DateTimeFormat(getLocale(), { dateStyle: "long", timeStyle: "short" }).format(new Date(date))
+  new Intl.DateTimeFormat(getLocale(), {
+    dateStyle: "long",
+    timeStyle: "short",
+    timeZone: "Europe/Oslo",
+  }).format(new Date(date))
 
 export const osloDateInputValue = (date: Date) => {
   const parts = new Intl.DateTimeFormat("en-GB", {
