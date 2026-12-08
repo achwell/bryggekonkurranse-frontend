@@ -14,7 +14,7 @@ import {
   tableFeatures,
   useTable,
 } from "@tanstack/react-table"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { Link, useSearchParams } from "react-router"
 
 import { paths } from "@/app/paths"
@@ -22,7 +22,7 @@ import { t } from "@/i18n/messages"
 import { formatDate } from "@/shared/formatDate"
 import { SortableHeader } from "@/shared/tables/SortableHeader"
 import { TablePagination } from "@/shared/tables/TablePagination"
-import { useListLocation } from "@/shared/tables/useListLocation"
+import { useListLocation, useListLocationPageLimit } from "@/shared/tables/useListLocation"
 import type { CompetitionDetails } from "@/types"
 
 import { competitionStatusLabel } from "./competitionStatus"
@@ -115,12 +115,7 @@ export const CompetitionTable = ({ competitions }: { competitions: CompetitionDe
     onSortingChange,
     onPaginationChange,
   })
-  const lastPageIndex = Math.max(0, table.getPageCount() - 1)
-  useEffect(() => {
-    if (pagination.pageIndex > lastPageIndex) {
-      update({ side: lastPageIndex ? String(lastPageIndex + 1) : undefined }, true)
-    }
-  }, [lastPageIndex, pagination.pageIndex, update])
+  useListLocationPageLimit(pagination.pageIndex, table.getPageCount(), update)
   const rows = table.getRowModel().rows
 
   return (

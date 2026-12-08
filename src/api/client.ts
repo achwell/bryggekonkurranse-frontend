@@ -61,6 +61,13 @@ export {
   uploadPicture,
 } from "@/api/generated"
 
+export const setJudgeActive = (options: { path: { id: string }; body: { active: boolean }; throwOnError: true }) =>
+  client.put({
+    url: "/api/v1/admin/users/{id}/judge-active",
+    ...options,
+    headers: { "Content-Type": "application/json" },
+  })
+
 export const AuthRequestError = class AuthRequestError extends Error {
   constructor(readonly status: number) {
     super(`Authentication API returned ${status}`)

@@ -14,6 +14,7 @@
     "test:i18n": "node --test tests/i18n.test.mjs tests/date-input.test.mjs tests/registration.test.mjs tests/edit-dialog.test.mjs",
     "test:catalog": "node --test tests/catalog.test.mjs",
     "test:judging": "node --test tests/organizer-judging.test.mjs",
+    "test:tables": "node --test tests/list-location.test.mjs",
     "lint": "oxlint .",
     "test:competition-page": "node --test tests/competition-page.test.mjs tests/use-competition-page.integration.test.mjs tests/competition-copy-and-list.test.mjs",
     "test:beer-entry": "node --test tests/beer-entry-components.test.mjs",

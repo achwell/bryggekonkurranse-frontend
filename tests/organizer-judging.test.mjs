@@ -964,6 +964,7 @@ test("filters users by any selected role before search and pagination", async ()
         currentUserId: "0",
         onEdit: () => {},
         onDelete: () => {},
+        onToggleJudgeActive: () => {},
       }),
     ),
   )
@@ -1069,6 +1070,58 @@ test("keeps user table filters, sorting and current page when cancelling or savi
   await user.click(view.getByRole("button", { name: "Lagre endringer" }))
   await waitFor(assertTableState)
   assert.equal(loads, 2)
+})
+
+test("toggles a judge's active status from user administration", async () => {
+  const { AdminUsers } = await server.ssrLoadModule("/src/features/admin/AdminUsers.tsx")
+  const user = userEvent.setup()
+  const judge = {
+    id: "judge-id",
+    displayName: "Dommer",
+    profile: {
+      first_name: "Test",
+      last_name: "Dommer",
+      email: "judge@example.test",
+      address: "Testveien 1",
+      zip: "0123",
+      city: "Oslo",
+      phone: "+47 999 99 999",
+    },
+    roles: ["JUDGE"],
+    judgeQualifications: ["NORBRYGG"],
+    judgeActive: true,
+  }
+  let updateBody
+  globalThis.fetch = async (request) => {
+    const url = new URL(request.url)
+    if (url.pathname === "/api/v1/auth/csrf") {
+      return Response.json({ headerName: "X-CSRF-TOKEN", token: "test-token" })
+    }
+    if (request.method === "GET" && url.pathname === "/api/v1/admin/users") return Response.json([judge])
+    if (request.method === "PUT" && url.pathname === "/api/v1/admin/users/judge-id/judge-active") {
+      updateBody = await request.json()
+      judge.judgeActive = updateBody.active
+      return new Response(null, { status: 204 })
+    }
+    throw new Error(`Unexpected request: ${request.method} ${url.pathname}`)
+  }
+
+  const view = render(
+    createElement(
+      MemoryRouter,
+      null,
+      createElement(AdminUsers, { currentUserId: "admin", refreshSession: async () => {} }),
+    ),
+  )
+
+  await user.click(await view.findByRole("button", { name: /Deaktiver dommer/ }))
+  await view.findByRole("button", { name: /Aktiver dommer/ })
+  assert.equal(updateBody.active, false)
+  assert.equal(judge.judgeActive, false)
+  await user.click(view.getByRole("button", { name: /Aktiver dommer/ }))
+  await view.findByRole("button", { name: /Deaktiver dommer/ })
+  assert.equal(updateBody.active, true)
+  assert.equal(judge.judgeActive, true)
 })
 
 test("shows the general error page for an uncaught render error outside a route", async () => {
