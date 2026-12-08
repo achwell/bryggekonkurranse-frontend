@@ -34,4 +34,22 @@ jobs:
           path: backend
           persist-credentials: false
 
+      - uses: actions/checkout@v7
+        id: checkout-paired-backend
+        continue-on-error: true
+        with:
+          repository: ${{ vars.BRYGGETEST_BACKEND_REPOSITORY }}
+          ref: ${{ github.head_ref }}
+          ssh-key: ${{ secrets.BRYGGETEST_REPOSITORY_SSH_KEY }}
+          token: ${{ secrets.BRYGGETEST_REPOSITORY_TOKEN || github.token }}
+          path: backend-paired
+          persist-credentials: false
+
+      - name: Use paired backend branch when available
+        if: steps.checkout-paired-backend.outcome == 'success'
+        shell: bash
+        run: |
+          rm -rf -- backend
+          mv backend-paired backend
+
       - uses: ./backend/.github/actions/bryggetest-e2e
