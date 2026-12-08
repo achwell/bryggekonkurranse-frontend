@@ -911,6 +911,9 @@ try {
     database,
     "-e",
     `UPDATE competitions SET status = 'JUDGING' WHERE id = '${competitionId}';
+     INSERT INTO competition_judge_numbers (competition_id, judge_id, judge_number)
+     SELECT '${competitionId}', judge_id, judge_number FROM competition_judge_numbers
+     WHERE competition_id = '${archivedCompetitionId}';
      SET @panel_id = (
        SELECT p.id FROM judging_sites s JOIN judging_panels p ON p.site_id = s.id
        WHERE s.competition_id = '${competitionId}' AND p.name LIKE 'Panel Nord%'
