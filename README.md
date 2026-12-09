@@ -12,7 +12,9 @@ npm run generate:api
 npm run dev
 ```
 
-Åpne [localhost:5173](http://localhost:5173) og velg **Opprett en konto** for å registrere en lokal bruker. Vite videresender API-kall og [Swagger UI](http://localhost:5173/swagger-ui.html) til backend.
+Åpne [localhost:5173](http://localhost:5173) og velg **Opprett en konto** for å registrere en lokal bruker. Vite videresender API-kall og [Swagger UI](http://localhost:5173/swagger-ui.html) til backend på port 8080.
+
+API-adressen velges fra domenet i nettleseren: lokal utvikling bruker Vite-proxyen til backend på port 8080, test bruker `https://test.bryggerkonkurranse.no:9090`, og produksjon bruker `https://bryggerkonkurranse.no:8080`. Bygg frontend én gang med `npm run build` og bruk samme `dist/`-artefakt i begge miljøene. Test og produksjon bruker cross-origin cookies; backendens CORS-oppsett tillater bare frontend-originen for det aktive miljøet.
 
 ## OpenAPI og TypeScript-klient
 
@@ -60,6 +62,6 @@ npm run build
 
 Bruk `npm run format` for å formatere og `npm run format:check` for å sjekke formateringen. Oxfmt og Oxlint hopper over den genererte OpenAPI-klienten. [Bryggetest-testen og felles CI-oppsett er beskrevet i backendrepoet](https://github.com/achwell/bryggekonkurranse-backend#ende-til-ende-test-for-bryggetest).
 
-Server `dist/` over HTTPS og videresend `/api/*` til backend på samme domene. Videresend også `/swagger-ui.html`, `/swagger-ui/*`, `/v3/api-docs`, `/v3/api-docs/*` og `/v3/api-docs.yaml` for Swagger. Server `index.html` for frontend-rutene slik at direktebesøk og oppdatering fungerer.
+Server samme `dist/` over HTTPS på test- eller produksjonsdomenet og videresend `/api/*` til backend på samme domene. Videresend også `/swagger-ui.html`, `/swagger-ui/*`, `/v3/api-docs`, `/v3/api-docs/*` og `/v3/api-docs.yaml` for Swagger. Server `index.html` for frontend-rutene slik at direktebesøk og oppdatering fungerer.
 
 Når frontend krever nye tekstnøkler eller variabler, må backend med de oppdaterte katalogene deployeres først. Frontend viser en feilmelding dersom katalogen mangler nødvendige nøkler eller variabler.
