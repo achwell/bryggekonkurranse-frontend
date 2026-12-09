@@ -15,6 +15,7 @@
     "test:catalog": "node --test tests/catalog.test.mjs",
     "test:judging": "node --test tests/organizer-judging.test.mjs",
     "test:tables": "node --test tests/list-location.test.mjs",
+    "test:api-url": "node --test tests/api-base-url.test.mjs",
     "lint": "oxlint .",
     "test:competition-page": "node --test tests/competition-page.test.mjs tests/use-competition-page.integration.test.mjs tests/competition-copy-and-list.test.mjs",
     "test:beer-entry": "node --test tests/beer-entry-components.test.mjs",
@@ -51,7 +52,7 @@
     "jsdom": "^31.0.1",
     "oxfmt": "^0.82.0",
     "oxlint": "^1.97.0",
-    "sass": "^1.108.2",
+    "sass": "^1.109.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
     "vite": "^8.4.2"

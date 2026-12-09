@@ -1,3 +1,4 @@
+import { getApiBaseUrl } from "@/api/apiBaseUrl"
 import { csrf } from "@/api/generated"
 import { client } from "@/api/generated/client.gen"
 import { getLocale } from "@/i18n/language"
@@ -74,7 +75,7 @@ export const AuthRequestError = class AuthRequestError extends Error {
   }
 }
 
-client.setConfig({ baseUrl: window.location.origin, credentials: "same-origin" })
+client.setConfig({ baseUrl: getApiBaseUrl(window.location), credentials: "include" })
 let csrfCache: { sessionKey: number; token: string; headerName: string } | undefined
 let csrfRequest: { sessionKey: number; promise: Promise<{ token: string; headerName: string }> } | undefined
 let sessionKey = 0
