@@ -13,7 +13,8 @@ import { LoadError } from "@/shared/LoadError"
 import { flightResults } from "./flightResults"
 import { FlightResultsList } from "./FlightResultsList"
 import { useCompetitionResultsPreviewQuery, useCompetitionResultsQuery } from "./resultsApi"
-import { ResultTable } from "./ResultTable"
+import { ResultTable, formatAverage } from "./ResultTable"
+import { formatStyleCode } from "@/shared/formatStyleCode"
 
 const Unscored = ({ count }: { count: number }) =>
   count > 0 && <p className="text-sm">{t(count === 1 ? "unscoredEntry" : "unscoredEntries", { count })}</p>
@@ -21,6 +22,7 @@ const Unscored = ({ count }: { count: number }) =>
 type CompetitionResultsProps = {
   competitionId: string
   canPublish: boolean
+  canDownloadReport?: boolean
   ownEntryIds?: string[]
   refreshSession: () => Promise<void>
 }
@@ -28,6 +30,7 @@ type CompetitionResultsProps = {
 export const CompetitionResults = ({
   competitionId,
   canPublish,
+  canDownloadReport = canPublish,
   ownEntryIds = [],
   refreshSession,
 }: CompetitionResultsProps) => {
@@ -46,15 +49,21 @@ export const CompetitionResults = ({
   const publish = async () => {
     try {
       await publishCompetitionResults({ path: { competitionId }, throwOnError: true })
-    } catch (failure) {
-      await refreshSessionOnError(failure, refreshSession)
-      if (failure instanceof AuthRequestError) {
-        if (failure.status === 409) void preview.refetch()
+    } catch (error_) {
+      await refreshSessionOnError(error_, refreshSession);
+      if (error_ instanceof AuthRequestError) {
+        if (error_.status === 409) {
+          void preview.refetch();
+        }
       }
-      throw failure
+      throw error_
     }
     await Promise.all([published.refetch(), preview.refetch()])
     setNotice(t("resultsPublished"))
+  }
+
+  const reportRows = result?.results ?? []
+  const downloadExcel = () => {
   }
 
   return (
@@ -70,6 +79,10 @@ export const CompetitionResults = ({
               <p className="text-sm">
                 {t("published")} <time dateTime={result.publishedAt}>{formatDateTime(result.publishedAt)}</time>
               </p>
+              {canDownloadReport && reportRows.length > 0 && <div className="flex flex-wrap gap-2">
+                <a className={secondaryButton} href={`/api/v1/competitions/${competitionId}/results/report.csv`} download>{t("downloadCompetitionReportExcel")}</a>
+                <a className={secondaryButton} href={`/api/v1/competitions/${competitionId}/results/report.pdf`} download>{t("downloadCompetitionReportPdf")}</a>
+              </div>}
               {canPublish && result.hasJudgeSheets && (
                 <a
                   className={clsx(secondaryButton, "justify-self-start")}

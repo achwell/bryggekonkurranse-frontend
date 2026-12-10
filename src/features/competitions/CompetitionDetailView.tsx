@@ -204,6 +204,7 @@ export const CompetitionDetailView = (props: Props) => {
               key={`results-${selected.id}`}
               competitionId={selected.id}
               canPublish={canManage(selected) && selected.status === "JUDGING"}
+              canDownloadReport={canManage(selected)}
               ownEntryIds={ownEntryIds}
               refreshSession={refreshSession}
             />

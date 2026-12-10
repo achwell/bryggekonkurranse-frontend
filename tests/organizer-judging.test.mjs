@@ -46,6 +46,7 @@ let waitFor
 let within
 let userEvent
 let setLanguage
+let CompetitionResults
 const originalFetch = globalThis.fetch
 
 before(async () => {
@@ -63,6 +64,7 @@ before(async () => {
   setLanguage("nb")
   ;({ OrganizerJudging } = await server.ssrLoadModule("/src/features/judging/OrganizerJudging.tsx"))
   ;({ authApi } = await server.ssrLoadModule("/src/features/auth/sessionApi.ts"))
+  ;({ CompetitionResults } = await server.ssrLoadModule("/src/features/results/CompetitionResults.tsx"))
 })
 
 afterEach(() => {
@@ -522,6 +524,21 @@ test("published reviews expand below their entry and PDF links use the selected 
   } finally {
     setLanguage("nb")
   }
+})
+
+test("organisers can download the published competition report as PDF and CSV", async () => {
+  const results = [{ entryId: "e1", rank: 1, name: "Sommerøl", breweryName: "Bryggeri A", style: { categoryNumber: 1, code: "A", name: "Lager" }, averageScore: 42.5, reviewCount: 3 }]
+  globalThis.fetch = async (request) => {
+    const path = new URL(request.url).pathname
+    const body = path.endsWith("/preview") ? { results: [], unscoredEntries: 0, pendingReviews: 0, rounds: [] } : { publishedAt: "2026-11-25T12:00:00Z", results, unscoredEntries: 0 }
+    return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } })
+  }
+  const store = configureStore({ reducer: { [authApi.reducerPath]: authApi.reducer }, middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(authApi.middleware) })
+  const view = render(createElement(Provider, { store }, createElement(CompetitionResults, { competitionId: "competition-1", canPublish: true, refreshSession: async () => {} })))
+  const pdf = await view.findByRole("link", { name: "Last ned PDF-rapport" })
+  assert.equal(pdf.getAttribute("href"), "/api/v1/competitions/competition-1/results/report.pdf")
+  const csv = view.getByRole("link", { name: "Last ned Excel-rapport (CSV)" })
+  assert.equal(csv.getAttribute("href"), "/api/v1/competitions/competition-1/results/report.csv")
 })
 
 test("style links work with either URL key and new selections use a fixed key", async () => {
