@@ -7,7 +7,7 @@ import { act } from "@testing-library/react"
 import { JSDOM } from "jsdom"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
-import { MemoryRouter } from "react-router"
+import { MemoryRouter, Outlet, Route, Routes } from "react-router"
 import ts from "typescript"
 import { createServer } from "vite"
 
@@ -72,6 +72,35 @@ test("translations are loaded from the backend and invalid responses fail explic
   } finally {
     globalThis.fetch = originalFetch
     installMessages("en", en)
+  }
+})
+
+test("demo sign-in shows the weekly reset notice in Norwegian and English", async () => {
+  const { Component: HomeRoute } = await server.ssrLoadModule("/src/app/routes/HomeRoute.tsx")
+  const { t: translate } = await server.ssrLoadModule("/src/i18n/messages.ts")
+  const session = { profile: null, checkingSession: false, refreshSession: async () => {} }
+  const SessionOutlet = () => createElement(Outlet, { context: session })
+
+  for (const language of ["nb", "en"]) {
+    setLanguage(language)
+    const markup = renderToStaticMarkup(
+      createElement(
+        MemoryRouter,
+        { initialEntries: ["/"] },
+        createElement(
+          Routes,
+          null,
+          createElement(
+            Route,
+            { path: "/", element: createElement(SessionOutlet) },
+            createElement(Route, { index: true, element: createElement(HomeRoute) }),
+          ),
+        ),
+      ),
+    )
+    const notice = translate("demoDataResetNotice")
+    assert.match(markup, /id="demo-login"/)
+    assert.ok(markup.includes(notice))
   }
 })
 
@@ -237,6 +266,7 @@ test("competition judging is available only to authorised organisers", async () 
   Object.defineProperty(globalThis, "navigator", { value: dom.window.navigator, configurable: true })
   const { configureStore } = await import("@reduxjs/toolkit")
   const { Provider } = await import("react-redux")
+  const { Outlet, Route, Routes } = await import("react-router")
   const { authApi } = await server.ssrLoadModule("/src/features/auth/sessionApi.ts")
   const { Competitions } = await server.ssrLoadModule("/src/features/competitions/Competitions.tsx")
   const { render, cleanup, within, waitFor } = await import("@testing-library/react")
@@ -248,6 +278,7 @@ test("competition judging is available only to authorised organisers", async () 
   })
   const competition = {
     id: "competition-1",
+    organizationId: "org",
     organizerId: "owner",
     coOrganizerIds: ["assigned"],
     name: "Konkurranse",
@@ -279,7 +310,7 @@ test("competition judging is available only to authorised organisers", async () 
     historicalSites: [],
     panels: [],
   }
-  await store.dispatch(authApi.util.upsertQueryData("competitions", undefined, [competition]))
+  await store.dispatch(authApi.util.upsertQueryData("competitions", "org", [competition]))
   await store.dispatch(authApi.util.upsertQueryData("judgingWorkspace", competition.id, workspace))
   const originalFetch = globalThis.fetch
   globalThis.fetch = async (request) => {
@@ -293,23 +324,29 @@ test("competition judging is available only to authorised organisers", async () 
     if (payload === null) throw new Error(`Unexpected request: ${request.method} ${path}`)
     return new Response(JSON.stringify(payload), { headers: { "content-type": "application/json" } })
   }
-  const viewFor = (id, roles) =>
-    render(
+  const viewFor = (id, roles) => {
+    const profile = { id, roles: roles.includes("BREWER") ? roles : [], organizations: [{ id: "org", name: "Demo", roles }] }
+    return render(
       createElement(
         Provider,
         { store },
         createElement(
           MemoryRouter,
           { initialEntries: ["/konkurranser?konkurranse=competition-1"] },
-          createElement(Competitions, { profile: { id, roles }, refreshSession: async () => {} }),
+          createElement(Routes, null,
+            createElement(Route, { element: createElement(Outlet, { context: { profile, refreshSession: async () => {} } }) },
+              createElement(Route, { path: "*", element: createElement(Competitions, { profile, refreshSession: async () => {} }) }),
+            ),
+          ),
         ),
       ),
     )
+  }
   try {
     for (const id of ["owner", "assigned"]) {
       const view = viewFor(id, ["ORGANIZER"])
       const user = userEvent.setup()
-      await act(async () => user.click(within(view.container).getByRole("tab", { name: "Bedømmingsplan" })))
+      await act(async () => user.click(await within(view.container).findByRole("tab", { name: "Bedømmingsplan" })))
       await waitFor(() => assert.match(view.container.textContent, /Rundenavn/))
       assert.match(view.container.textContent, /Dommernavn/)
       assert.match(view.container.textContent, /Uplanlagt bidrag/)

@@ -34,6 +34,7 @@ export const CompetitionDetailView = (props: Props) => {
     canOrganize: canManage(selected) && selected.status !== "ARCHIVED" && selected.status !== "COMPLETED",
     profile,
     status: selected.status,
+    organizationId: selected.organizationId,
   })
   const selectedTab = tabs.some(({ id }) => id === activeTab) ? activeTab : "results"
   const statusActions: Record<

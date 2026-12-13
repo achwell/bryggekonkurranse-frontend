@@ -4,10 +4,10 @@ import type { CompetitionDetails, CompetitionOrganizers } from "@/types"
 
 export const { useCompetitionsQuery, useCompetitionOrganizersQuery } = authApi.injectEndpoints({
   endpoints: (build) => ({
-    competitions: build.query<CompetitionDetails[], void>({
-      queryFn: async (_arg, { signal }) => {
+    competitions: build.query<CompetitionDetails[], string | undefined>({
+      queryFn: async (organizationId, { signal }) => {
         try {
-          const { data } = await listCompetitions({ cache: "no-store", signal, throwOnError: true })
+          const { data } = await listCompetitions({ query: organizationId ? { organizationId } : {}, cache: "no-store", signal, throwOnError: true })
           return { data }
         } catch (failure) {
           return { error: queryError(failure) }

@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 
-import { AuthRequestError, register as registerAccount } from "@/api/client"
+import { AuthRequestError, createOrganizationWithAdminAccount, register as registerAccount } from "@/api/client"
 import { ProfileInputs } from "@/features/profile/ProfileInputs"
 import { profileSchema, profileValues } from "@/features/profile/profileSchema"
 import { t } from "@/i18n/messages"
@@ -16,6 +16,9 @@ const registrationSchema = passwordSchema
     profile: profileSchema,
     emailConfirmation: z.string().trim().min(1, t("repeatEmail")),
     passwordConfirmation: z.string().min(1, t("repeatPassword")),
+    organization: z
+      .object({ name: z.string(), organizationNumber: z.string(), logoDataUrl: z.string().nullable() })
+      .optional(),
   })
   .refine(({ profile, emailConfirmation }) => !emailConfirmation || profile.email === emailConfirmation, {
     path: ["emailConfirmation"],
@@ -31,26 +34,59 @@ type Registration = z.infer<typeof registrationSchema>
 type RegistrationFormProps = {
   onRegistered: () => void
   onCancel: () => void
+  organizationRegistration?: boolean
 }
 
-export const RegistrationForm = ({ onRegistered, onCancel }: RegistrationFormProps) => {
+export const RegistrationForm = ({
+  onRegistered,
+  onCancel,
+  organizationRegistration = false,
+}: RegistrationFormProps) => {
   const {
     register,
     handleSubmit,
     setError,
+    clearErrors,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(registrationSchema, { error: localizedValidationError }),
-    defaultValues: { password: "", profile: profileValues(), emailConfirmation: "", passwordConfirmation: "" },
+    defaultValues: {
+      password: "",
+      profile: profileValues(),
+      emailConfirmation: "",
+      passwordConfirmation: "",
+      organization: { name: "", organizationNumber: "", logoDataUrl: null },
+    },
   })
 
-  const submit = async ({ profile, password }: Registration) => {
+  const submit = async ({ profile, password, organization }: Registration) => {
     try {
-      await registerAccount({ body: { profile, password }, throwOnError: true })
+      if (organizationRegistration) {
+        if (!organization?.name.trim()) {
+          setError("organization.name", { message: t("organizationNameRequired") }, { shouldFocus: true })
+          return
+        }
+        if (!/^\d{9}$/.test(organization.organizationNumber)) {
+          setError(
+            "organization.organizationNumber",
+            { message: t("organizationNumberMustHaveNineDigits") },
+            { shouldFocus: true },
+          )
+          return
+        }
+        await createOrganizationWithAdminAccount({
+          account: { profile, password },
+          organization: { ...organization, name: organization.name.trim() },
+        })
+      } else {
+        await registerAccount({ body: { profile, password }, throwOnError: true })
+      }
       onRegistered()
     } catch (failure) {
       if (failure instanceof AuthRequestError && failure.status === 409) {
-        setError("profile.email", { message: t("thisEmailAddressIsAlreadyInUse") }, { shouldFocus: true })
+        if (organizationRegistration) setError("root", { message: t("organizationNameOrNumberAlreadyInUse") })
+        else setError("profile.email", { message: t("thisEmailAddressIsAlreadyInUse") }, { shouldFocus: true })
       } else {
         const message =
           failure instanceof AuthRequestError && failure.status === 400
@@ -63,8 +99,56 @@ export const RegistrationForm = ({ onRegistered, onCancel }: RegistrationFormPro
 
   return (
     <>
-      <h1>{t("createAccount")}</h1>
+      <h1>{t(organizationRegistration ? "createOrganizationWithAdmin" : "createAccount")}</h1>
       <form className="grid gap-4" noValidate onSubmit={handleSubmit(submit)} aria-busy={isSubmitting}>
+        {organizationRegistration && (
+          <>
+            <p className="hint">{t("youWillBeOrganizationAdministrator")}</p>
+            <FormInput
+              label={t("organizationName")}
+              registration={register("organization.name", { onChange: () => clearErrors("organization.name") })}
+              error={errors.organization?.name?.message}
+              required
+            />
+            <FormInput
+              label={t("organizationNumber")}
+              registration={register("organization.organizationNumber", {
+                onChange: (event) => {
+                  event.target.value = event.target.value.replace(/\D/g, "").slice(0, 9)
+                  clearErrors("organization.organizationNumber")
+                },
+              })}
+              error={errors.organization?.organizationNumber?.message}
+              inputMode="numeric"
+              maxLength={9}
+              required
+            />
+            <label className="grid gap-1">
+              {t("organizationLogo")}
+              <input
+                type="file"
+                accept="image/png,image/jpeg"
+                onChange={(event) => {
+                  const file = event.target.files?.[0]
+                  if (!file) return
+                  if (!new Set(["image/png", "image/jpeg"]).has(file.type) || file.size > 2 * 1024 * 1024) {
+                    setError("root", { message: t("invalidOrganizationLogo") })
+                    event.target.value = ""
+                    return
+                  }
+                  const reader = new FileReader()
+                  reader.onload = () => {
+                    if (typeof reader.result === "string") {
+                      setValue("organization.logoDataUrl", reader.result, { shouldDirty: true })
+                      clearErrors("root")
+                    }
+                  }
+                  reader.readAsDataURL(file)
+                }}
+              />
+            </label>
+          </>
+        )}
         <ProfileInputs
           registerField={(key) =>
             register(`profile.${key}`, key === "email" ? { deps: "emailConfirmation" } : undefined)

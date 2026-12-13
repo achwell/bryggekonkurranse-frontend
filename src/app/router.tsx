@@ -1,5 +1,5 @@
 import { type ComponentType, lazy, Suspense } from "react"
-import { createBrowserRouter, Navigate } from "react-router"
+import { createBrowserRouter } from "react-router"
 
 import { NotFound } from "@/app/routes/NotFound"
 import { t } from "@/i18n/messages"
@@ -29,7 +29,7 @@ export const router = createBrowserRouter([
     ErrorBoundary: AppErrorPage,
     hydrateFallbackElement: <output className="block">{t("loadingPage")}</output>,
     children: [
-      { index: true, element: <Navigate to={paths.login} replace /> },
+      { index: true, ErrorBoundary: RouteError, element: page(() => import("@/app/routes/HomeRoute")) },
       { path: paths.login, ErrorBoundary: RouteError, element: page(() => import("@/app/routes/LoginRoute")) },
       {
         path: paths.forgotPassword,
@@ -43,6 +43,11 @@ export const router = createBrowserRouter([
       },
       {
         path: paths.registration,
+        ErrorBoundary: RouteError,
+        element: page(() => import("@/app/routes/RegistrationRoute")),
+      },
+      {
+        path: paths.createOrganization,
         ErrorBoundary: RouteError,
         element: page(() => import("@/app/routes/RegistrationRoute")),
       },
@@ -61,6 +66,11 @@ export const router = createBrowserRouter([
         path: paths.adminUsers,
         ErrorBoundary: AdminUsersRouteError,
         element: page(() => import("@/app/routes/AdminUsersRoute")),
+      },
+      {
+        path: paths.adminOrganizations,
+        ErrorBoundary: AdminUsersRouteError,
+        element: page(() => import("@/app/routes/AdminOrganizationsRoute")),
       },
       { path: "*", Component: NotFound, ErrorBoundary: RouteError },
     ],

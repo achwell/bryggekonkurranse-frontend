@@ -26,16 +26,20 @@ const LanguageFlag = ({ language }: { language: Language }) =>
   )
 
 type Props = {
+  organizations: { id: string; name: string; logoDataUrl?: string | null }[]
   isAdmin: boolean
+  isMaster: boolean
   signedIn: boolean | undefined
   logoutDisabled: boolean
   logoutFailed: boolean
   onLogout: () => void
 }
 
-const Header: FC<Props> = ({ isAdmin, signedIn, logoutDisabled, logoutFailed, onLogout }: Props) => {
+const Header: FC<Props> = ({ organizations = [], isAdmin, isMaster, signedIn, logoutDisabled, logoutFailed, onLogout }: Props) => {
   const linkClass =
     "site-nav-link flex min-h-11 items-center rounded-sm px-3 text-sm font-semibold text-accent-strong hover:bg-surface-highlight"
+  const selectedOrganizationId = localStorage.getItem("selectedOrganizationId")
+  const activeOrganization = organizations.find((organization) => organization.id === selectedOrganizationId) ?? organizations[0]
   const language = getLanguage()
   const menu = useRef<HTMLDetailsElement>(null)
   const menuButton = useRef<HTMLElement>(null)
@@ -71,7 +75,8 @@ const Header: FC<Props> = ({ isAdmin, signedIn, logoutDisabled, logoutFailed, on
             to={paths.home}
             className="min-w-0 flex-1 wrap-anywhere rounded-sm font-serif text-base font-bold tracking-tight sm:text-2xl"
           >
-            {t("appTitle")}
+            {signedIn && activeOrganization?.logoDataUrl && <img className="mr-2 inline-block size-8 object-contain align-middle" src={activeOrganization.logoDataUrl} alt={t("organizationLogo")} />}
+            {signedIn && activeOrganization ? activeOrganization.name : t("appTitle")}
           </Link>
           <fieldset aria-label={t("language")} className="flex shrink-0 items-center gap-0.5 sm:gap-1">
             {(["nb", "en"] as const).map((option) => (
@@ -122,8 +127,10 @@ const Header: FC<Props> = ({ isAdmin, signedIn, logoutDisabled, logoutFailed, on
               >
                 {signedIn ? (
                   <LoggedInHeader
+                    organizations={organizations}
                     linkClass={linkClass}
                     isAdmin={isAdmin}
+                    isMaster={isMaster}
                     logoutDisabled={logoutDisabled}
                     onLogout={() => {
                       closeMenu()

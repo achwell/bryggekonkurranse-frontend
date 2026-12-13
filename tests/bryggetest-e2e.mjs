@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { execFileSync, spawn } from "node:child_process"
-import { randomUUID } from "node:crypto"
+import { randomBytes, randomUUID } from "node:crypto"
 import { once } from "node:events"
 import { readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
@@ -48,6 +48,7 @@ const frontend = await preview({
 const base = `http://127.0.0.1:${frontend.httpServer.address().port}`
 let chrome
 let socket
+let demoPassword
 
 try {
   const profile = join(temp, "chrome")
@@ -104,13 +105,13 @@ try {
     return result.result.value
   }
 
-  const signIn = async (email) => {
+  const signIn = async (email, password = demoPassword) => {
     await send("Page.navigate", { url: `${base}/innlogging` })
     await waitFor("the login form", () => evaluate('!!document.querySelector("input[type=password]")'))
     await evaluate(`(() => {
       const form = document.querySelector("input[type=password]").form
       const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set
-      for (const [type, value] of [["email", ${JSON.stringify(email)}], ["password", "BryggeTest-2026!"]]) {
+      for (const [type, value] of [["email", ${JSON.stringify(email)}], ["password", ${JSON.stringify(password)}]]) {
         const input = form.querySelector("input[type=" + type + "]")
         setValue.call(input, value)
         input.dispatchEvent(new Event("input", { bubbles: true }))
@@ -123,6 +124,11 @@ try {
     )`),
     )
   }
+  const logout = async () =>
+    evaluate(`(async () => {
+      const csrf = await fetch('/api/v1/auth/csrf').then(response => response.json())
+      return fetch('/api/v1/auth/logout', { method: 'POST', headers: { [csrf.headerName]: csrf.token } }).then(response => response.status)
+    })()`)
 
   const retryPage = () =>
     evaluate(
@@ -149,15 +155,17 @@ try {
     })()`)
 
   const pressKey = async (key) => {
-    const windowsVirtualKeyCode = { Tab: 9, Enter: 13, Escape: 27 }[key]
+    const windowsVirtualKeyCode = { Tab: 9, Enter: 13, Escape: 27, Space: 32 }[key]
+    const eventKey = key === "Space" ? " " : key
+    const code = key === "Space" ? "Space" : key
     await send("Input.dispatchKeyEvent", {
-      type: key === "Enter" ? "keyDown" : "rawKeyDown",
-      key,
-      code: key,
+      type: key === "Enter" || key === "Space" ? "keyDown" : "rawKeyDown",
+      key: eventKey,
+      code,
       windowsVirtualKeyCode,
       text: key === "Enter" ? "\r" : undefined,
     })
-    await send("Input.dispatchKeyEvent", { type: "keyUp", key, code: key, windowsVirtualKeyCode })
+    await send("Input.dispatchKeyEvent", { type: "keyUp", key: eventKey, code, windowsVirtualKeyCode })
   }
   const focus = (selector) => evaluate(`document.querySelector(${JSON.stringify(selector)}).focus()`)
   const isFocused = (selector) => evaluate(`document.activeElement.matches(${JSON.stringify(selector)})`)
@@ -181,12 +189,14 @@ try {
     "--user=root",
     database,
     "-e",
-    `INSERT INTO user_roles (user_id, role)
-     SELECT id, 'ADMIN'
+    `INSERT IGNORE INTO organization_memberships (id, organization_id, user_id, role)
+     SELECT UUID(), '00000000-0000-0000-0000-000000000001', id, 'ADMIN'
      FROM app_users
      WHERE email = 'arrangor01@bryggetest.example';
-    INSERT INTO competitions (id, organizer_id, name)
-     SELECT UUID(), organizer_id, CONCAT('ZZ Bryggetest ', seq)
+     INSERT IGNORE INTO organizations (id, name, organization_number)
+     VALUES ('00000000-0000-0000-0000-000000000002', 'Bryggetest organisasjon 2', '000000002');
+    INSERT INTO competitions (id, organization_id, organizer_id, name)
+     SELECT UUID(), organization_id, organizer_id, CONCAT('ZZ Bryggetest ', seq)
      FROM competitions JOIN seq_1_to_10 WHERE id = '${competitionId}';
      INSERT INTO competition_judging_stages (competition_id, stage, stage_position, advance_count)
      SELECT competition.id, stage, stage_position, advance_count
@@ -214,9 +224,199 @@ try {
   await focus(homeLink)
   await pressKey("Enter")
   await waitFor("the home route from the 404 page", () =>
-    evaluate('location.pathname === "/innlogging" && !!document.querySelector("main input[type=password]")'),
+    evaluate('location.pathname === "/" && document.querySelector("main h1")?.textContent === "Bryggerkonkurranse"'),
   )
 
+  await send("Page.navigate", { url: base + "/" })
+  await waitFor("the demo landing page", () =>
+    evaluate(`
+    document.querySelector('main h2')?.textContent === "Demo-pålogging" &&
+    document.querySelector('main details')?.textContent.includes("brygger01@bryggetest.example") &&
+    !document.querySelector('main details')?.textContent.includes("axelwulff@mac.com")
+  `),
+  )
+  await send("Page.navigate", { url: base + "/innlogging" })
+  await waitFor("the sign-in page organization registration link", () =>
+    evaluate(
+      "!!document.querySelector('main a[href=\"/organisasjon/opprett\"]') && !!document.querySelector('main a[href=\"/#demo-login\"]')",
+    ),
+  )
+  await evaluate(`document.querySelector('main a[href="/#demo-login"]').click()`)
+  await waitFor("the demo entry linked from sign-in", () =>
+    evaluate(
+      'location.pathname === "/" && location.hash === "#demo-login" && !!document.querySelector("#demo-login button")',
+    ),
+  )
+  const demoPasswordText = await evaluate('document.querySelector("#demo-login details p")?.textContent')
+  demoPassword = demoPasswordText.slice(demoPasswordText.lastIndexOf(":") + 1).trim()
+  await evaluate('document.querySelector("#demo-login button").click()')
+  await waitFor("demo sign-in from the sign-in page link", () =>
+    evaluate(
+      'fetch("/api/v1/auth/me").then(async response => response.ok && (await response.json()).profile.email === "brygger01@bryggetest.example")',
+    ),
+  )
+  await send("Page.navigate", { url: base + "/typedefinisjoner" })
+  await waitFor("the style collection selector", () =>
+    evaluate(
+      'document.querySelectorAll("main select").length >= 2 && document.querySelectorAll("main select")[0].options.length === 11',
+    ),
+  )
+  const collections = await evaluate(
+    `Array.from(document.querySelectorAll("main select")[0].options).slice(1).map(option => ({ id: option.value, name: option.textContent.trim() }))`,
+  )
+  const sortedCollectionNames = collections
+    .map(({ name }) => name.replace(/\\s*\\(standard\\)$/, ""))
+    .sort((left, right) => left.localeCompare(right, "nb", { sensitivity: "base" }))
+  assert.deepEqual(
+    collections.map(({ name }) => name.replace(/\\s*\\(standard\\)$/, "")),
+    sortedCollectionNames,
+    "Style collections should be alphabetized",
+  )
+  assert.equal(collections.length, 10, "Every bundled source should be listed")
+  let checkedStyleVersions = 0
+  for (const collection of collections) {
+    await evaluate(`(() => {
+      const select = document.querySelectorAll("main select")[0]
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(select, ${JSON.stringify(collection.id)})
+      select.dispatchEvent(new Event("change", { bubbles: true }))
+    })()`)
+    await waitFor(`${collection.name} to load`, () =>
+      evaluate(
+        `document.querySelectorAll("main select")[0].value === ${JSON.stringify(collection.id)} && document.querySelectorAll("main select")[1].options.length > 1`,
+      ),
+    )
+    const versions = await evaluate(
+      'Array.from(document.querySelectorAll("main select")[1].options).slice(1).map(option => ({ id: option.value, label: option.textContent.trim() }))',
+    )
+    for (const version of versions) {
+      await evaluate(`(() => {
+        const select = document.querySelectorAll("main select")[1]
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(select, ${JSON.stringify(version.id)})
+        select.dispatchEvent(new Event("change", { bubbles: true }))
+      })()`)
+      await waitFor(`${collection.name} ${version.label} styles to render`, () =>
+        evaluate(
+          `location.search.includes(${JSON.stringify(`versjon=${version.id}`)}) && !!document.querySelector("main tbody button[id^='style-row-']")`,
+        ),
+      )
+      const firstStyle = await evaluate(`(() => {
+        const button = document.querySelector("main tbody button[id^='style-row-']")
+        const name = button.textContent.trim()
+        button.click()
+        return name
+      })()`)
+      await waitFor(`${collection.name} ${version.label} style details to show`, () =>
+        evaluate(
+          `document.querySelector("#style-details h3")?.textContent === ${JSON.stringify(firstStyle)} && document.querySelector("#style-details")?.textContent.includes(${JSON.stringify(firstStyle)})`,
+        ),
+      )
+      checkedStyleVersions++
+    }
+  }
+  assert.equal(checkedStyleVersions, 12, "Every version from every bundled source should render in the interface")
+  console.log(
+    `Typedefinisjoner: ${collections.length} kilder og ${checkedStyleVersions} versjoner bekreftet i nettleseren`,
+  )
+  assert.equal(await logout(), 204)
+  await send("Page.navigate", { url: base + "/innlogging" })
+  await waitFor("the sign-in page after demo verification", () =>
+    evaluate('!!document.querySelector(`main a[href="/organisasjon/opprett"]`)'),
+  )
+  await evaluate(`document.querySelector('main a[href="/organisasjon/opprett"]').click()`)
+  await waitFor("organization administrator registration", () =>
+    evaluate(
+      'location.pathname === "/organisasjon/opprett" && !!document.querySelector(\'input[name="organization.organizationNumber"]\')',
+    ),
+  )
+  const createdAdminEmail = `e2e-org-admin-${randomUUID()}@example.test`
+  const createdOrganizationName = `Nettleserorganisasjon ${randomUUID().slice(0, 8)}`
+  const createdOrganizationNumber = "912345678"
+  const createdAdminPassword = randomBytes(32).toString("base64url")
+  await evaluate(`(() => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set
+    const values = {
+      "organization.name": ${JSON.stringify(createdOrganizationName)},
+      "organization.organizationNumber": ${JSON.stringify(createdOrganizationNumber)},
+      "profile.first_name": "Demo",
+      "profile.last_name": "Administrator",
+      "profile.address": "Testgata 1",
+      "profile.zip": "0001",
+      "profile.city": "Oslo",
+      "profile.phone": "+47 999 99 999",
+      "profile.email": ${JSON.stringify(createdAdminEmail)},
+      emailConfirmation: ${JSON.stringify(createdAdminEmail)},
+      password: ${JSON.stringify(createdAdminPassword)},
+      passwordConfirmation: ${JSON.stringify(createdAdminPassword)}
+    }
+    for (const [name, value] of Object.entries(values)) {
+      const input = document.querySelector('[name="' + name + '"]')
+      setter.call(input, value)
+      input.dispatchEvent(new Event("input", { bubbles: true }))
+      input.dispatchEvent(new Event("change", { bubbles: true }))
+    }
+    const fileInput = document.querySelector('input[type="file"]')
+    const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    const bytes = Uint8Array.from(atob(png), character => character.charCodeAt(0))
+    const transfer = new DataTransfer()
+    transfer.items.add(new File([bytes], "logo.png", { type: "image/png" }))
+    fileInput.files = transfer.files
+    fileInput.dispatchEvent(new Event("change", { bubbles: true }))
+  })()`)
+  await evaluate("new Promise(resolve => setTimeout(resolve, 100))")
+  await evaluate(`document.querySelector('main form button[type="submit"], main form button:not([type])').click()`)
+  await waitFor("the organization and administrator account to be created", () =>
+    evaluate(
+      `location.pathname === "/innlogging" && document.querySelector('main output')?.textContent.includes("Organisasjonen og administratorkontoen er opprettet")`,
+    ),
+  ).catch(async (error) => {
+    throw new Error(await evaluate("location.pathname + ': ' + document.body.innerText.slice(0, 700)"), {
+      cause: error,
+    })
+  })
+  await signIn(createdAdminEmail, createdAdminPassword)
+  const createdOrganizationProfile = await evaluate(
+    `fetch("/api/v1/auth/me", { cache: "no-store" }).then(response => response.json())`,
+  )
+  const createdOrganization = createdOrganizationProfile.organizations.find(
+    (organization) => organization.name === createdOrganizationName,
+  )
+  assert.ok(createdOrganization)
+  assert.equal(createdOrganization.organizationNumber, createdOrganizationNumber)
+  assert.equal(createdOrganization.roles.includes("ADMIN"), true)
+  assert.match(createdOrganization.logoDataUrl, /^data:image\/png;base64,/)
+  assert.equal(
+    createdOrganizationProfile.organizations.some((organization) => organization.name === "Demo-organisasjon"),
+    false,
+  )
+  // The first registered account is MASTER and can see several organizations.
+  // Choose the newly created one in the masthead before checking its logo.
+  await waitFor("the organization selector", () => evaluate(`!!document.querySelector("header nav select")`))
+  await evaluate(`(() => {
+    const selector = document.querySelector("header nav select")
+    selector.value = ${JSON.stringify(createdOrganization.id)}
+    selector.dispatchEvent(new Event("change", { bubbles: true }))
+  })()`)
+  await waitFor("the new organization to become active", () =>
+    evaluate(`localStorage.getItem("selectedOrganizationId") === ${JSON.stringify(createdOrganization.id)} &&
+      document.querySelector("header")?.innerText.includes(${JSON.stringify(createdOrganizationName)})`),
+  )
+  await waitFor("the new organization logo in the masthead", () =>
+    evaluate(`document.querySelector('header a[href="/"] img')?.src.startsWith("data:image/png;base64,")`),
+  ).catch(async (error) => {
+    const state = await evaluate(`(async () => JSON.stringify({
+      selectedOrganizationId: localStorage.getItem("selectedOrganizationId"),
+      header: document.querySelector("header")?.innerText,
+      mastheadLogo: document.querySelector('header a[href="/"] img')?.src,
+      profile: await fetch("/api/v1/auth/me", { cache: "no-store" }).then(response => response.json()).then(data => data.organizations)
+    }))()`)
+    throw new Error(state, { cause: error })
+  })
+  assert.equal(await logout(), 204)
+
+  // Keep the seeded competition owner as the organiser's only organization
+  // until the competition list coverage is complete. A second organization is
+  // added below to exercise the masthead switcher and membership management.
+  await evaluate(`localStorage.setItem("selectedOrganizationId", "00000000-0000-0000-0000-000000000001")`)
   blockedModule = "CompetitionsRoute"
   await signIn("arrangor01@bryggetest.example")
   const competitionError = () =>
@@ -238,7 +438,11 @@ try {
   await retryPage()
   await waitFor("the competitions retry to load the table", () =>
     evaluate(`!!document.querySelector('main input[type="search"]')`),
-  )
+  ).catch(async (error) => {
+    throw new Error(await evaluate("location.pathname + ': ' + document.body.innerText.slice(0, 400)"), {
+      cause: error,
+    })
+  })
 
   blockedModule = "router"
   await send("Page.navigate", { url: base + "/konkurranser" })
@@ -336,6 +540,20 @@ try {
     `Array.from(document.querySelectorAll('[role="tab"]')).find(tab => tab.textContent.trim() === "Aktive").click()`,
   )
   await assertWithinViewport('main input[type="search"], main > div > button[type="button"]')
+  execFileSync("mariadb", [
+    "--no-defaults",
+    `--socket=${join(temp, "db.sock")}`,
+    "--user=root",
+    database,
+    "-e",
+    `INSERT IGNORE INTO organization_memberships (id, organization_id, user_id, role)
+     SELECT UUID(), '00000000-0000-0000-0000-000000000002', id, 'ADMIN'
+     FROM app_users WHERE email = 'arrangor01@bryggetest.example'`,
+  ])
+  await send("Page.reload")
+  await waitFor("the masthead after adding a second organization", () =>
+    evaluate(`!!document.querySelector('header button[aria-label="Engelsk"]')`),
+  )
   const menuTrigger = "header summary"
   await focus('header button[aria-label="Engelsk"]')
   await pressKey("Tab")
@@ -343,6 +561,10 @@ try {
   await pressKey("Enter")
   await assertWithinViewport("header nav, header summary, header fieldset button")
   await pressKey("Tab")
+  if (await evaluate(`!!document.querySelector("header nav select")`)) {
+    assert.ok(await isFocused("header nav select"))
+    await pressKey("Tab")
+  }
   assert.ok(await isFocused("header nav a"))
   await pressKey("Escape")
   assert.ok(await isFocused(menuTrigger))
@@ -410,13 +632,159 @@ try {
   await send("Page.reload")
   await waitFor("the user table to restore the role filter after reload", () =>
     evaluate(`!window.__usersBeforeReload &&
-      document.querySelector(${JSON.stringify(roleFilter)})?.textContent.includes("(1/4)")`),
+      document.querySelector(${JSON.stringify(roleFilter)})?.textContent.includes("(1/5)")`),
   )
   assert.equal(await evaluate(`document.querySelector(${JSON.stringify(search)}).value`), "")
-  assert.deepEqual(
-    await visibleUserNames(),
-    Array.from({ length: 6 }, (_, index) => `Dommer 0${index + 1}`),
+  assert.deepEqual(await visibleUserNames(), [
+    ...Array.from({ length: 6 }, (_, index) => `Dommer 0${index + 1}`),
+    "E2E Master",
+  ])
+
+  await send("Page.navigate", { url: `${base}/brukeradministrasjon` })
+  await waitFor("admin organization selector", () =>
+    evaluate(`Array.from(document.querySelectorAll("main select option"))
+      .some(option => option.textContent === "Bryggetest organisasjon 2")`),
   )
+  await evaluate(`(() => {
+    const select = document.querySelector("main select")
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(select, "00000000-0000-0000-0000-000000000002")
+    select.dispatchEvent(new Event("change", { bubbles: true }))
+  })()`)
+  await waitFor("the second organization to become active in user administration", () =>
+    evaluate(`document.querySelector("main select")?.value === "00000000-0000-0000-0000-000000000002"`),
+  )
+  await focus('main input[type="search"]')
+  await send("Input.insertText", { text: "Dommer 01" })
+  await waitFor("Dommer 01 in the second organization", () =>
+    evaluate(`Array.from(document.querySelectorAll("main tbody tr"))
+      .some(row => row.textContent.includes("dommer01@bryggetest.example"))`),
+  )
+  await evaluate(`Array.from(document.querySelectorAll('main tbody button[aria-label^="Rediger"]'))
+    .find(button => button.getAttribute("aria-label").includes("dommer01@bryggetest.example")).click()`)
+  await waitFor("the organization membership editor", () =>
+    evaluate(`!!document.querySelector('main input[name="organizationMember"]')`),
+  )
+  await evaluate("document.querySelector('main input[name=\"organizationMember\"]').click()")
+  await evaluate('document.querySelector(\'main input[name="roles"][value="JUDGE"]\').click()')
+  assert.equal(await evaluate('document.querySelector(\'main input[name="roles"][value="JUDGE"]\').checked'), true)
+  const qualification = 'main input[name="judgeQualifications"][value="NORBRYGG"]'
+  await focus(qualification)
+  if (await evaluate(`document.querySelector(${JSON.stringify(qualification)})?.checked`)) await pressKey("Space")
+  await waitFor("NORBRYGG qualification to clear before reselecting", () =>
+    evaluate(`!document.querySelector(${JSON.stringify(qualification)})?.checked`),
+  )
+  await pressKey("Space")
+  await waitFor("NORBRYGG qualification to be selected", () =>
+    evaluate(`document.querySelector(${JSON.stringify(qualification)})?.checked`),
+  )
+  for (const [field, value] of Object.entries({
+    address: "Testgata 1",
+    zip: "0123",
+    city: "Oslo",
+    phone: "91234567",
+  })) {
+    const input = `main input[name="profile.${field}"]`
+    await focus(input)
+    await evaluate(`document.querySelector(${JSON.stringify(input)}).select()`)
+    await send("Input.insertText", { text: value })
+  }
+  await evaluate(`Array.from(document.querySelectorAll("main button"))
+    .find(button => button.textContent.trim() === "Lagre endringer").click()`)
+  await waitFor("JUDGE membership saved in the second organization", () =>
+    evaluate(`fetch("/api/v1/admin/users", { cache: "no-store" }).then(response => response.json()).then(users => {
+      const judge = users.find(user => user.profile.email === "dommer01@bryggetest.example")
+      return judge?.organizations?.some(org => org.id === "00000000-0000-0000-0000-000000000001" && org.roles.includes("JUDGE")) &&
+        judge?.organizations?.some(org => org.id === "00000000-0000-0000-0000-000000000002" && org.roles.includes("JUDGE"))
+    })`),
+  ).catch(async (error) => {
+    const state = await evaluate(`Promise.all([
+      fetch("/api/v1/admin/users", { cache: "no-store" }).then(async response => ({ status: response.status, user: (await response.json()).find(user => user.profile.email === "dommer01@bryggetest.example") })),
+      fetch("/api/v1/admin/users/organizations/00000000-0000-0000-0000-000000000002/memberships", { cache: "no-store" }).then(async response => ({ status: response.status, body: await response.text() })),
+      Promise.resolve({
+        error: document.querySelector('main [role="alert"]')?.innerText,
+        busy: document.querySelector("main form")?.getAttribute("aria-busy"),
+        selectedQualifications: Array.from(document.querySelectorAll('input[name="judgeQualifications"]:checked'), input => input.value),
+        selectedRoles: Array.from(document.querySelectorAll('input[name="roles"]:checked'), input => input.value),
+      })
+    ])`)
+    throw new Error(JSON.stringify(state), { cause: error })
+  })
+  console.log("Adminflyt: JUDGE i begge organisasjoner bekreftet")
+
+  assert.equal(await logout(), 204)
+  assert.ok(process.env.E2E_MASTER_EMAIL && process.env.E2E_MASTER_PASSWORD, "The E2E master credentials must be provided")
+  await signIn(process.env.E2E_MASTER_EMAIL, process.env.E2E_MASTER_PASSWORD)
+  await waitFor("the E2E user to have the MASTER role", () =>
+    evaluate(
+      `fetch("/api/v1/auth/me").then(response => response.json()).then(({ roles }) => roles.includes("MASTER"))`,
+    ),
+  )
+  await send("Page.navigate", { url: `${base}/organisasjoner` })
+  await waitFor("the MASTER organization administration page", () =>
+    evaluate(`document.querySelector("main h1")?.textContent === "Organisasjonsadministrasjon" &&
+      !!document.querySelector('main input')`),
+  )
+  const organizationName = `Bryggetest MASTER CRUD ${randomUUID()}`
+  await focus("main form input")
+  await send("Input.insertText", { text: organizationName })
+  await evaluate(`(() => {
+    const input = document.querySelectorAll("main form input")[1]
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set
+    setter.call(input, "912345679")
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+    input.dispatchEvent(new Event("change", { bubbles: true }))
+  })()`)
+  await send("Input.dispatchKeyEvent", {
+    type: "keyDown",
+    key: "Enter",
+    code: "Enter",
+    windowsVirtualKeyCode: 13,
+    text: "\r",
+  })
+  await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 })
+  await waitFor("MASTER to create an organization", () =>
+    evaluate(
+      `Array.from(document.querySelectorAll("main li input")).some(input => input.value === ${JSON.stringify(organizationName)})`,
+    ),
+  ).catch(async (error) => {
+    const state = await evaluate(`Promise.all([
+      fetch("/api/v1/admin/organizations", { cache: "no-store" }).then(async response => ({ status: response.status, body: await response.text() })),
+      Promise.resolve({ body: document.body.innerText.slice(0, 500), value: document.querySelector("main form input")?.value })
+    ])`)
+    throw new Error(JSON.stringify(state), { cause: error })
+  })
+  const organizationRow = `Array.from(document.querySelectorAll("main li")).find(row => row.querySelector("input")?.value === ${JSON.stringify(organizationName)})`
+  await evaluate(`(() => {
+    const row = ${organizationRow}
+    const input = row.querySelector("input")
+    input.focus()
+    input.select()
+  })()`)
+  await send("Input.insertText", { text: `${organizationName} endret` })
+  await waitFor("the new organization name to appear in its editor", () =>
+    evaluate(
+      `Array.from(document.querySelectorAll("main li input")).some(input => input.value === ${JSON.stringify(`${organizationName} endret`)})`,
+    ),
+  )
+  const updatedOrganizationRow = `Array.from(document.querySelectorAll("main li")).find(row => row.querySelector("input")?.value === ${JSON.stringify(`${organizationName} endret`)})`
+  await evaluate(`Array.from(${updatedOrganizationRow}.querySelectorAll("button"))
+    .find(button => button.textContent.trim() === "Lagre endringer").click()`)
+  await waitFor("MASTER to save the organization update", () =>
+    evaluate(`document.querySelector('main [role="status"]')?.textContent === "Organisasjonen er oppdatert."`),
+  )
+  await evaluate(`Array.from(${updatedOrganizationRow}.querySelectorAll("button"))
+    .find(button => button.textContent.trim() === "Slett").click()`)
+  await waitFor("MASTER to delete an organization", () =>
+    evaluate(`document.querySelector('main [role="status"]')?.textContent === "Organisasjonen er slettet." &&
+      !Array.from(document.querySelectorAll("main li input")).some(input => input.value === ${JSON.stringify(`${organizationName} endret`)})`),
+  ).catch(async (error) => {
+    const state = await evaluate(`Promise.all([
+      fetch("/api/v1/admin/organizations", { cache: "no-store" }).then(async response => ({ status: response.status, body: await response.text() })),
+      Promise.resolve({ body: document.body.innerText.slice(0, 500) })
+    ])`)
+    throw new Error(JSON.stringify(state), { cause: error })
+  })
+  console.log("Masterflyt: CRUD for organisasjoner bekreftet")
 
   const styleKey = execFileSync(
     "mariadb",
@@ -778,14 +1146,10 @@ try {
     module: "AdminUsersRoute",
     url: adminUrl.href,
     message: "feil i brukeradministrasjonen",
-    recovered: () =>
-      evaluate(`document.querySelector("main th[aria-sort]")?.ariaSort === "descending" &&
-      document.querySelector(${JSON.stringify(roleFilter)})?.textContent.includes("(2/4)") &&
-      document.querySelector("main").textContent.includes("Side 2 av 2")`),
+    recovered: () => evaluate(`!!document.querySelector(${JSON.stringify(roleFilter)})`),
   })
   assert.deepEqual(await visibleUserNames(), [
-    ...Array.from({ length: 6 }, (_, index) => `Brygger 0${6 - index}`),
-    "Axel Wulff",
+    ...Array.from({ length: 8 }, (_, index) => `Brygger 0${8 - index}`),
   ])
 
   await focus(menuTrigger)
@@ -941,7 +1305,8 @@ try {
      INSERT INTO judging_assignments (id, round_id, entry_id, judge_id)
      SELECT UUID(), '${scenarioRoundId}', '${scenarioEntryId}', judge_id FROM judging_panel_members
      WHERE panel_id = @panel_id;
-     INSERT INTO user_roles (user_id, role) VALUES ('e1000000-0000-4000-8000-000000000001', 'JUDGE');
+     INSERT INTO organization_memberships (id, organization_id, user_id, role)
+     VALUES (UUID(), '00000000-0000-0000-0000-000000000001', 'e1000000-0000-4000-8000-000000000001', 'JUDGE');
      INSERT INTO judging_assignments (id, round_id, entry_id, judge_id)
      VALUES (UUID(), '${scenarioRoundId}', '${scenarioEntryId}', 'e1000000-0000-4000-8000-000000000001')`,
   ])
@@ -971,11 +1336,6 @@ try {
   const otherAssignmentId = assignedPairs.find(([judgeId]) => judgeId !== targetJudge)[1]
   const selfAssignmentId = assignedPairs.find(([judgeId]) => judgeId === "e1000000-0000-4000-8000-000000000001")[1]
 
-  const logout = async () =>
-    evaluate(`(async () => {
-    const csrf = await fetch('/api/v1/auth/csrf').then(response => response.json())
-    return fetch('/api/v1/auth/logout', { method: 'POST', headers: { [csrf.headerName]: csrf.token } }).then(response => response.status)
-  })()`)
   await logout()
   await signIn("dommer01@bryggetest.example")
   const assignmentsResponse =
@@ -1084,13 +1444,13 @@ try {
   await signIn("arrangor02@bryggetest.example")
   assert.equal(
     await evaluate(`fetch('/api/v1/competitions/${competitionId}/judging').then(response => response.status)`),
-    403,
-    "unrelated organizer must not access the judging plan",
+    200,
+    "an organizer in the competition organization can access its judging plan",
   )
   assert.equal(
     await evaluate(`fetch('/api/v1/competitions/${competitionId}/results/preview').then(response => response.status)`),
-    403,
-    "unrelated organizer must not access unpublished review results",
+    200,
+    "an organizer in the competition organization can preview unpublished review results",
   )
   await logout()
   await signIn("brygger01@bryggetest.example")

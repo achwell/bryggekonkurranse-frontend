@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 
-import { AuthRequestError, deleteUser, listUsers, setJudgeActive } from "@/api/client"
+import { AuthRequestError, deleteUser, listUsers, setJudgeActive, setUserLocked } from "@/api/client"
 import { isSessionError } from "@/features/auth/sessionErrors"
 import { t } from "@/i18n/messages"
 import { dangerButton, primaryButton, secondaryButton } from "@/shared/buttonStyles"
@@ -13,11 +13,16 @@ type View = { kind: "list" } | { kind: "create" } | { kind: "edit" | "delete"; u
 
 export const AdminUsers = ({
   currentUserId,
+  isMaster,
   refreshSession,
+  organizations = [],
 }: {
   currentUserId: string
+  isMaster?: boolean
   refreshSession: () => Promise<void>
+  organizations?: { id: string; name: string; roles: string[] }[]
 }) => {
+  const [organizationId, setOrganizationId] = useState(organizations.find((org) => org.roles.includes("ADMIN"))?.id ?? organizations[0]?.id ?? "")
   const [view, setView] = useState<View>({ kind: "list" })
   const [request, setRequest] = useState(0)
   const [result, setResult] = useState<{
@@ -30,6 +35,7 @@ export const AdminUsers = ({
   const [deleteError, setDeleteError] = useState("")
   const [deleting, setDeleting] = useState(false)
   const [updatingJudgeId, setUpdatingJudgeId] = useState<string>()
+  const [updatingLockId, setUpdatingLockId] = useState<string>()
   const list = useRef<HTMLDivElement>(null)
   const returnFocus = useRef<HTMLElement | null>(null)
   const active = result?.request === request ? result : undefined
@@ -129,6 +135,19 @@ export const AdminUsers = ({
     }
   }
 
+  const toggleLocked = async (user: AdminUser) => {
+    setUpdatingLockId(user.id)
+    try {
+      await setUserLocked(user.id, !user.locked)
+      saved(!user.locked ? t("userLocked") : t("userUnlocked"))
+    } catch (error_) {
+      if (isSessionError(error_)) accessLost()
+      else setNotice(t("couldNotUpdateUserLock"))
+    } finally {
+      setUpdatingLockId(undefined)
+    }
+  }
+
   const open = (next: View) => {
     returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setView(next)
@@ -140,10 +159,10 @@ export const AdminUsers = ({
       {(view.kind === "create" || view.kind === "edit") && (
         <UserEditor
           user={view.kind === "edit" ? view.user : undefined}
-          currentUserId={currentUserId}
           onSaved={saved}
           onCancel={close}
           onAccessLost={accessLost}
+          organizationId={organizationId}
         />
       )}
       {view.kind === "delete" && (
@@ -170,6 +189,7 @@ export const AdminUsers = ({
       )}
       <div ref={list} hidden={view.kind !== "list"}>
         <h1>{t("userAdministration")}</h1>
+        {organizations.length > 0 && <label className="mb-4 block">{t("organization")}<select className="ml-3 rounded border p-2" value={organizationId} onChange={(event) => setOrganizationId(event.target.value)}>{organizations.map((org) => <option key={org.id} value={org.id}>{org.name}</option>)}</select></label>}
         {active?.users && (
           <button type="button" className={`${primaryButton} mb-4 block`} onClick={() => open({ kind: "create" })}>
             {t("createUser")}
@@ -197,7 +217,10 @@ export const AdminUsers = ({
               onEdit={(user) => open({ kind: "edit", user })}
               onDelete={(user) => open({ kind: "delete", user })}
               onToggleJudgeActive={toggleJudgeActive}
+              onToggleLocked={toggleLocked}
+              canLockUsers={isMaster}
               updatingJudgeId={updatingJudgeId}
+              updatingLockId={updatingLockId}
             />
           </div>
         )}

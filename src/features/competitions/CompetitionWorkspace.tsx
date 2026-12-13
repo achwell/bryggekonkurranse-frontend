@@ -62,6 +62,8 @@ export const CompetitionWorkspace = ({ context, onNotice }: Props) => {
             onStatusChange: (status) =>
               mutations.update(selected, {
                 name: selected.name,
+                organizationId: selected.organizationId,
+                openToAllBrewers: selected.openToAllBrewers,
                 eventDate: selected.eventDate,
                 description: selected.description,
                 styleVersionIds: selected.styleVersions.map(({ versionId }) => versionId),

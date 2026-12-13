@@ -69,6 +69,82 @@ export const setJudgeActive = (options: { path: { id: string }; body: { active: 
     headers: { "Content-Type": "application/json" },
   })
 
+export const setUserLocked = (id: string, locked: boolean) =>
+  client.put({
+    url: "/api/v1/admin/users/{id}/lock",
+    path: { id },
+    body: { locked },
+    headers: { "Content-Type": "application/json" },
+    throwOnError: true,
+  })
+
+export const setOrganizationMembership = (
+  organizationId: string,
+  userId: string,
+  roles: Array<"ADMIN" | "ORGANIZER" | "JUDGE">,
+  member: boolean,
+) =>
+  client.put({
+    url: "/api/v1/admin/users/organizations/{organizationId}/memberships",
+    path: { organizationId },
+    body: { userId, roles, member },
+    headers: { "Content-Type": "application/json" },
+    throwOnError: true,
+  })
+
+export type OrganizationRecord = { id: string; name: string; organizationNumber: string; logoDataUrl: string | null; locked: boolean }
+
+export const listOrganizations = async (): Promise<OrganizationRecord[]> => {
+  const response = (await client.get({ url: "/api/v1/admin/organizations", throwOnError: true })) as unknown as {
+    data: OrganizationRecord[]
+  }
+  return response.data
+}
+
+export const createOrganization = (name: string, organizationNumber: string, logoDataUrl: string | null) =>
+  client.post({
+    url: "/api/v1/admin/organizations",
+    body: { name, organizationNumber, logoDataUrl },
+    headers: { "Content-Type": "application/json" },
+    throwOnError: true,
+  })
+
+export const createOrganizationWithAdminAccount = (body: {
+  account: { profile: unknown; password: string }
+  organization: { name: string; organizationNumber: string; logoDataUrl: string | null }
+}) =>
+  client.post({
+    url: "/api/v1/auth/register-organization",
+    body,
+    headers: { "Content-Type": "application/json" },
+    throwOnError: true,
+  })
+
+export const updateOrganization = (id: string, name: string, organizationNumber: string, logoDataUrl: string | null) =>
+  client.put({
+    url: "/api/v1/admin/organizations/{id}",
+    path: { id },
+    body: { name, organizationNumber, logoDataUrl },
+    headers: { "Content-Type": "application/json" },
+    throwOnError: true,
+  })
+
+export const setOrganizationLocked = (id: string, locked: boolean) =>
+  client.put({
+    url: "/api/v1/admin/organizations/{id}/lock",
+    path: { id },
+    body: { locked },
+    headers: { "Content-Type": "application/json" },
+    throwOnError: true,
+  })
+
+export const deleteOrganization = (id: string) =>
+  client.delete({
+    url: "/api/v1/admin/organizations/{id}",
+    path: { id },
+    throwOnError: true,
+  })
+
 export const AuthRequestError = class AuthRequestError extends Error {
   constructor(readonly status: number) {
     super(`Authentication API returned ${status}`)

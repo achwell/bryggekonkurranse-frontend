@@ -3,8 +3,8 @@ import { useEffect } from "react"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import { z } from "zod"
 
-import { AuthRequestError, createUser, updateUser } from "@/api/client"
-import { zAdminUserUpdate, zJudgeQualification, zRole } from "@/api/generated/zod.gen"
+import { AuthRequestError, createUser, setOrganizationMembership, updateUser } from "@/api/client"
+import { zAdminUserUpdate, zJudgeQualification } from "@/api/generated/zod.gen"
 import { localizedValidationError, passwordSchema } from "@/features/auth/localCredentials"
 import { isSessionError } from "@/features/auth/sessionErrors"
 import { JudgeQualificationFields } from "@/features/judging/JudgeQualificationFields"
@@ -17,25 +17,25 @@ import type { AdminUser } from "@/types"
 
 import { roleLabels } from "./roleLabels"
 
-const roles = zRole.options
+const roles = ["ADMIN", "ORGANIZER", "JUDGE"] as const
 const credentials = z.object({ password: z.string() })
 const fields = {
   profile: profileSchema,
-  roles: zAdminUserUpdate.shape.roles,
+  roles: z.array(z.enum(roles)),
   judgeQualifications: z.array(zJudgeQualification),
+  organizationMember: z.boolean(),
 }
 
 type UserEditorProps = {
   user?: AdminUser
-  currentUserId: string
   onSaved: (message: string) => void
   onCancel: () => void
   onAccessLost: () => void
+  organizationId: string
 }
 
-export const UserEditor = ({ user, currentUserId, onSaved, onCancel, onAccessLost }: UserEditorProps) => {
+export const UserEditor = ({ user, onSaved, onCancel, onAccessLost, organizationId }: UserEditorProps) => {
   const schema = (user ? credentials : passwordSchema).extend(fields)
-  const ownAccount = user?.id === currentUserId
   const {
     register,
     control,
@@ -49,7 +49,8 @@ export const UserEditor = ({ user, currentUserId, onSaved, onCancel, onAccessLos
     defaultValues: {
       password: "",
       profile: profileValues(user?.profile),
-      roles: roles.filter((role) => user?.roles.includes(role)),
+      roles: roles.filter((role) => user?.organizations?.find((org) => org.id === organizationId)?.roles.includes(role)),
+      organizationMember: user?.organizations?.some((org) => org.id === organizationId) ?? true,
       judgeQualifications: user?.judgeQualifications?.length ? user.judgeQualifications : ["NOT_CERTIFIED" as const],
     },
   })
@@ -59,24 +60,26 @@ export const UserEditor = ({ user, currentUserId, onSaved, onCancel, onAccessLos
   }, [setFocus])
 
   const formRoles = useWatch({ control, name: "roles" })
+  const organizationMember = useWatch({ control, name: "organizationMember" })
 
-  const submit = async ({ password, profile, roles, judgeQualifications }: z.infer<typeof schema>) => {
+  const submit = async ({ password, profile, roles, judgeQualifications, organizationMember }: z.infer<typeof schema>) => {
     if (user && roles.includes("JUDGE") && judgeQualifications.length === 0) {
       setError("judgeQualifications", { message: t("selectAtLeastOneJudgeQualification") })
       return
     }
     try {
       if (user) {
-        const selectedRoles = ownAccount ? [...new Set([...roles, "ADMIN" as const])] : roles
+        const selectedRoles = roles
         await updateUser({
           path: { id: user.id },
           body: {
             profile,
-            roles: selectedRoles,
+          roles: ["BREWER"],
             judgeQualifications: selectedRoles.includes("JUDGE") ? judgeQualifications : [],
           },
           throwOnError: true,
         })
+        await setOrganizationMembership(organizationId, user.id, selectedRoles, organizationMember)
       } else {
         await createUser({
           body: { password, profile },
@@ -114,8 +117,14 @@ export const UserEditor = ({ user, currentUserId, onSaved, onCancel, onAccessLos
           setCity={(city) => setValue("profile.city", city, { shouldDirty: true, shouldValidate: true })}
         />
         {user && (
-          <fieldset className="flex flex-wrap gap-4">
-            <legend className="mb-2 font-semibold">{t("rolesLabel")}</legend>
+          <label className="inline-flex! w-fit items-center gap-2">
+            <input type="checkbox" {...register("organizationMember")} />
+            {t("memberOfOrganization")}
+          </label>
+        )}
+        {user && (
+          <fieldset disabled={!organizationMember} className="flex flex-wrap gap-4">
+            <legend className="mb-2 font-semibold">{t("organizationRoles")}</legend>
             <Controller
               name="roles"
               control={control}
@@ -137,7 +146,7 @@ export const UserEditor = ({ user, currentUserId, onSaved, onCancel, onAccessLos
                               : field.value.filter((item) => item !== role),
                           )
                         }
-                        disabled={ownAccount && role === "ADMIN"}
+                        disabled={false}
                       />
                       {roleLabels[role]}
                     </label>

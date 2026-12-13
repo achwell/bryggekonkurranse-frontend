@@ -179,6 +179,7 @@ test("return to registration is disabled after the registration deadline", async
           context: {
             selected: {
               id: "competition-1",
+              organizationId: "org",
               name: "Dømmekonkurranse",
               organizerId: "organizer-1",
               coOrganizerIds: [],
@@ -195,7 +196,7 @@ test("return to registration is disabled after the registration deadline", async
               hasEntries: true,
               hasJudgingBeenDone: false,
             },
-            profile: { id: "organizer-1", roles: ["ORGANIZER"] },
+            profile: { id: "organizer-1", roles: [], organizations: [{ id: "org", roles: ["ORGANIZER"] }] },
             onBack: () => {},
             onEdit: () => {},
             onStatusChange: async () => {},

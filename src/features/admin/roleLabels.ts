@@ -1,9 +1,10 @@
 import { t } from "@/i18n/messages"
-import type { Role } from "@/types"
+import type { OrganizationRole, Role } from "@/types"
 
-export const roleLabels: Record<Role, string> = {
+export const roleLabels: Record<OrganizationRole | Role, string> = {
   ADMIN: t("administrator"),
   ORGANIZER: t("competitionOrganizer"),
-  BREWER: t("brewer"),
   JUDGE: t("judge"),
+  BREWER: t("brewer"),
+  MASTER: t("masterRole"),
 }
