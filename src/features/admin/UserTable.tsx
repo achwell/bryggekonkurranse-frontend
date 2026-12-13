@@ -19,12 +19,13 @@ import { t } from "@/i18n/messages"
 import { SortableHeader } from "@/shared/tables/SortableHeader"
 import { TablePagination } from "@/shared/tables/TablePagination"
 import { useListLocation, useListLocationPageLimit } from "@/shared/tables/useListLocation"
-import type { AdminUser, Role } from "@/types"
+import type { AdminUser } from "@/types"
 
 import { roleLabels } from "./roleLabels"
 import {
   rolesFromSearch,
   rolesToSearch,
+  type AdminRole,
   roleOptions,
   useRoleFilterPanel,
   UserRoleFilterButton,
@@ -47,10 +48,10 @@ const columns: ColumnDef<typeof features, AdminUser>[] = [
   { id: "email", accessorFn: (user) => user.profile.email ?? "", header: t("email") },
   {
     id: "roles",
-    accessorFn: (user) => user.roles.map((role) => roleLabels[role]).join(", "),
+    accessorFn: (user) => [...user.roles, ...(user.organizations ?? []).flatMap((org) => org.roles)].map((role) => roleLabels[role]).join(", "),
     header: t("rolesLabel"),
-    filterFn: (row, _columnId, selectedRoles: Role[]) =>
-      row.original.roles.some((role) => selectedRoles.includes(role)),
+    filterFn: (row, _columnId, selectedRoles: AdminRole[]) =>
+      [...row.original.roles, ...(row.original.organizations ?? []).flatMap((org) => org.roles)].some((role) => selectedRoles.includes(role)),
   },
 ]
 
@@ -60,7 +61,10 @@ type UserTableProps = {
   onEdit: (user: AdminUser) => void
   onDelete: (user: AdminUser) => void
   onToggleJudgeActive: (user: AdminUser) => void
+  onToggleLocked?: (user: AdminUser) => void
+  canLockUsers?: boolean
   updatingJudgeId?: string
+  updatingLockId?: string
 }
 
 export const UserTable = ({
@@ -69,7 +73,10 @@ export const UserTable = ({
   onEdit,
   onDelete,
   onToggleJudgeActive,
+  onToggleLocked,
+  canLockUsers = false,
   updatingJudgeId,
+  updatingLockId,
 }: UserTableProps) => {
   const { params, sorting, pagination, update, onSortingChange, onPaginationChange } = useListLocation("displayName", [
     "displayName",
@@ -173,7 +180,7 @@ export const UserTable = ({
                     >
                       {t("edit")}
                     </button>
-                    {row.original.roles.includes("JUDGE") && (
+                    {(row.original.organizations ?? []).some((org) => org.roles.includes("JUDGE")) && (
                       <button
                         type="button"
                         className="underline"
@@ -185,6 +192,18 @@ export const UserTable = ({
                         onClick={() => onToggleJudgeActive(row.original)}
                       >
                         {t(!row.original.judgeActive ? "activateJudge" : "deactivateJudge")}
+                      </button>
+                    )}
+                    {canLockUsers && row.original.id !== currentUserId && (
+                      <button
+                        type="button"
+                        className="underline"
+                        aria-label={t(row.original.locked ? "unlockNamedUser" : "lockNamedUser", { name: row.original.profile.email ?? row.original.displayName })}
+                        disabled={updatingLockId === row.original.id}
+                        aria-busy={updatingLockId === row.original.id}
+                        onClick={() => onToggleLocked?.(row.original)}
+                      >
+                        {t(row.original.locked ? "unlockUser" : "lockUser")}
                       </button>
                     )}
                     {row.original.id !== currentUserId && (

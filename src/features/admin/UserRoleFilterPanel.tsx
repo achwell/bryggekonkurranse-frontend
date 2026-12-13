@@ -1,22 +1,22 @@
 import { type RefObject, useEffect, useId, useRef, useState } from "react"
 
-import { zRole } from "@/api/generated/zod.gen"
 import { t } from "@/i18n/messages"
 import { SelectionButtons } from "@/shared/forms/SelectionButtons"
-import type { Role } from "@/types"
+import type { OrganizationRole, Role } from "@/types"
 
 import { roleLabels } from "./roleLabels"
 
-export const roleOptions = zRole.options
+export type AdminRole = OrganizationRole | Role
+export const roleOptions: AdminRole[] = ["ADMIN", "ORGANIZER", "BREWER", "JUDGE", "MASTER"]
 
-export const rolesFromSearch = (value: string | null): Role[] => {
+export const rolesFromSearch = (value: string | null): AdminRole[] => {
   if (value === "ingen") return []
   const values = value?.split(",") ?? []
   const roles = roleOptions.filter((role) => values.includes(role))
   return roles.length ? roles : roleOptions
 }
 
-export const rolesToSearch = (roles: Role[]) =>
+export const rolesToSearch = (roles: AdminRole[]) =>
   roles.length === roleOptions.length
     ? undefined
     : roleOptions.filter((role) => roles.includes(role)).join(",") || "ingen"
@@ -59,7 +59,7 @@ export const UserRoleFilterButton = ({
   triggerRef,
   onToggle,
 }: {
-  selected: Role[]
+  selected: AdminRole[]
   open: boolean
   id: string
   triggerRef: RefObject<HTMLButtonElement | null>
@@ -86,12 +86,12 @@ export const UserRoleFilterPanel = ({
   colSpan,
   onChange,
 }: {
-  selected: Role[]
+  selected: AdminRole[]
   id: string
   firstRoleRef: RefObject<HTMLInputElement | null>
   panelRef: RefObject<HTMLTableSectionElement | null>
   colSpan: number
-  onChange: (roles: Role[]) => void
+  onChange: (roles: AdminRole[]) => void
 }) => (
   <tbody ref={panelRef} id={id} className="border-b border-line-subtle bg-surface-subtle">
     <tr>

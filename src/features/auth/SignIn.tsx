@@ -88,6 +88,12 @@ export const SignIn = ({ checkingSession, refreshSession }: SignInProps) => {
         <Link className="switch" to={paths.registration}>
           {t("createAnAccount")}
         </Link>
+        <Link className="switch" to={paths.createOrganization}>
+          {t("createOrganizationWithAdmin")}
+        </Link>
+        <Link className="switch" to={`${paths.home}#demo-login`}>
+          {t("demoLogin")}
+        </Link>
       </nav>
     </>
   )

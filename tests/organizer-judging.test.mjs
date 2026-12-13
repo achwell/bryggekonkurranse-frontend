@@ -1018,6 +1018,7 @@ test("keeps user table filters, sorting and current page when cancelling or savi
       id: number,
       displayName: index === 0 ? "Gjest" : `Testbruker ${number}`,
       roles: index === 13 ? ["JUDGE"] : ["BREWER"],
+      organizations: [],
       profile: {
         first_name: "Test",
         last_name: number,
@@ -1043,6 +1044,7 @@ test("keeps user table filters, sorting and current page when cancelling or savi
       users[2].profile = (await request.json()).profile
       return Response.json(users[2])
     }
+    if (request.method === "PUT" && path === "/api/v1/admin/users/organizations/org/memberships") return new Response(null, { status: 204 })
     throw new Error(`Unexpected request: ${request.method} ${path}`)
   }
   const view = render(
@@ -1052,6 +1054,7 @@ test("keeps user table filters, sorting and current page when cancelling or savi
       createElement(AdminUsers, {
         currentUserId: "admin",
         refreshSession: async () => {},
+        organizations: [{ id: "org", name: "Demo", roles: ["ADMIN"] }],
       }),
     ),
   )
@@ -1104,7 +1107,8 @@ test("toggles a judge's active status from user administration", async () => {
       city: "Oslo",
       phone: "+47 999 99 999",
     },
-    roles: ["JUDGE"],
+    roles: [],
+    organizations: [{ id: "org", roles: ["JUDGE"] }],
     judgeQualifications: ["NORBRYGG"],
     judgeActive: true,
   }
@@ -1127,7 +1131,7 @@ test("toggles a judge's active status from user administration", async () => {
     createElement(
       MemoryRouter,
       null,
-      createElement(AdminUsers, { currentUserId: "admin", refreshSession: async () => {} }),
+      createElement(AdminUsers, { currentUserId: "admin", refreshSession: async () => {}, organizations: [{ id: "org", name: "Demo", roles: ["ADMIN"] }] }),
     ),
   )
 

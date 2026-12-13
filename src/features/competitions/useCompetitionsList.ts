@@ -1,7 +1,12 @@
 import { useCompetitionsQuery } from "./competitionsApi"
+import { useRouteSession } from "@/app/Layout"
 
 export const useCompetitionsList = () => {
-  const query = useCompetitionsQuery()
+  const { profile } = useRouteSession()
+  const organizations = profile?.organizations ?? []
+  const stored = typeof localStorage === "undefined" ? null : localStorage.getItem("selectedOrganizationId")
+  const activeId = organizations.some((org) => org.id === stored) ? stored ?? undefined : organizations[0]?.id
+  const query = useCompetitionsQuery(activeId)
 
   return {
     competitions: query.data,

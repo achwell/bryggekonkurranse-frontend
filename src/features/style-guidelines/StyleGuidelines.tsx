@@ -24,6 +24,9 @@ export const StyleGuidelines = ({
   const [search, setSearch] = useSearchParams()
   const list = styleGuidelinesApi.useStyleGuidelinesQuery()
   const guidelineId = search.get("samling") ?? list.data?.[0]?.id ?? ""
+  const sortedGuidelines = list.data
+    ?.slice()
+    .sort((left, right) => left.name.localeCompare(right.name, "nb", { sensitivity: "base" }))
   const guidelineQuery = styleGuidelinesApi.useStyleGuidelineQuery(guidelineId || skipToken)
   const guideline = guidelineQuery.currentData
   const versionId = search.get("versjon") ?? guideline?.versions[0]?.id ?? ""
@@ -84,7 +87,7 @@ export const StyleGuidelines = ({
                 <option value="" disabled>
                   {t("selectACollection")}
                 </option>
-                {list.data.map((item) => (
+                {sortedGuidelines?.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.name}
                     {item.isDefault ? t("default") : ""}

@@ -10,9 +10,9 @@ import { StatusPage } from "./StatusPage"
 export const Component = () => {
   const { profile, refreshSession } = useRouteSession()
   if (!profile) return <Navigate to={paths.login} replace />
-  if (!profile.roles.includes("ADMIN")) {
+  if (!profile.roles.includes("MASTER") && !profile.organizations.some((org) => org.roles.includes("ADMIN"))) {
     return <StatusPage title={t("forbiddenPageTitle")} message={t("forbiddenPageMessage")} />
   }
 
-  return <AdminUsers currentUserId={profile.id} refreshSession={refreshSession} />
+  return <AdminUsers currentUserId={profile.id} isMaster={profile.roles.includes("MASTER")} refreshSession={refreshSession} organizations={profile.organizations} />
 }

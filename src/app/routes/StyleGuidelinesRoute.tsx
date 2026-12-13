@@ -8,7 +8,7 @@ export const Component = () => {
   const { profile, refreshSession } = useRouteSession()
 
   return profile ? (
-    <StyleGuidelines isAdmin={profile.roles.includes("ADMIN")} refreshSession={refreshSession} />
+    <StyleGuidelines isAdmin={profile.roles.includes("MASTER") || profile.organizations.some((org) => org.roles.includes("ADMIN"))} refreshSession={refreshSession} />
   ) : (
     <Navigate to={paths.login} replace />
   )

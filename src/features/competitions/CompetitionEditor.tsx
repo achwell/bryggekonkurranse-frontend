@@ -81,6 +81,8 @@ export const CompetitionEditor = ({ competition, copySources = [], onSave, onClo
         if (!selectedStages.length) throw new InputError(t("selectAtLeastOneStage"))
         return onSave({
           name: coreFieldsEditable ? nameValue(form, "name") : (competition?.name ?? nameValue(form, "name")),
+          organizationId: competition?.organizationId ?? localStorage.getItem("selectedOrganizationId") ?? undefined,
+          openToAllBrewers: competition?.openToAllBrewers ?? false,
           eventDate: coreFieldsEditable ? textValue(form, "eventDate") || null : (competition?.eventDate ?? null),
           registrationDeadline: coreFieldsEditable
             ? textValue(form, "registrationDeadline") || null

@@ -11,6 +11,7 @@ const roleNames = {
   ORGANIZER: t("organizer"),
   BREWER: t("brewer"),
   JUDGE: t("judge"),
+  MASTER: t("masterRole"),
 }
 
 type AccountProps = {
@@ -20,7 +21,7 @@ type AccountProps = {
 }
 
 export const Account: FC<AccountProps> = ({ profile, checkingSession, refreshSession }) => {
-  const judgeQualifications = profile.roles.includes("JUDGE") ? (profile.judgeQualifications ?? []) : undefined
+  const judgeQualifications = profile.organizations.some((org) => org.roles.includes("JUDGE")) ? (profile.judgeQualifications ?? []) : undefined
 
   return (
     <>
