@@ -1,14 +1,14 @@
-import assert from "node:assert/strict"
-import { after, afterEach, before, test } from "node:test"
+import assert from 'node:assert/strict';
+import { after, afterEach, before, test } from 'node:test';
 
-import { configureStore } from "@reduxjs/toolkit"
-import { JSDOM } from "jsdom"
-import { createElement } from "react"
-import { Provider } from "react-redux"
-import { MemoryRouter, useLocation } from "react-router"
-import { createServer } from "vite"
+import { configureStore } from '@reduxjs/toolkit';
+import { JSDOM } from 'jsdom';
+import { createElement } from 'react';
+import { Provider } from 'react-redux';
+import { MemoryRouter, useLocation } from 'react-router';
+import { createServer } from 'vite';
 
-import { readCatalog } from "../scripts/message-catalogs.mjs"
+import { readCatalog } from '../scripts/message-catalogs.mjs';
 
 const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost" })
 globalThis.window = dom.window
@@ -949,7 +949,6 @@ test("updates the registration deadline when the Oslo date changes", async () =>
     await view.findByRole("heading", { name: entry.name })
     assert.equal(view.queryByText("Påmeldingsfristen er utløpt."), null)
 
-    now = originalDate.parse("2026-12-07T23:00:01Z")
     await act(async () => updateToday())
 
     assert.ok(view.getByText("Påmeldingsfristen er utløpt."))

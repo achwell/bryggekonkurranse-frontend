@@ -1,21 +1,20 @@
-import { zodResolver } from "@hookform/resolvers/zod"
-import { useEffect } from "react"
-import { Controller, useForm, useWatch } from "react-hook-form"
-import { z } from "zod"
+import { AuthRequestError, createUser, setOrganizationMembership, updateUser } from "@/api/client";
+import { zJudgeQualification } from "@/api/generated/zod.gen";
+import { localizedValidationError, passwordSchema } from "@/features/auth/localCredentials";
+import { isSessionError } from "@/features/auth/sessionErrors";
+import { JudgeQualificationFields } from "@/features/judging/JudgeQualificationFields";
+import { ProfileInputs } from "@/features/profile/ProfileInputs";
+import { profileSchema, profileValues } from "@/features/profile/profileSchema";
+import { t } from "@/i18n/messages";
+import { primaryButton, secondaryButton } from "@/shared/buttonStyles";
+import { FormInput } from "@/shared/forms/FormInput";
+import type { AdminUser } from "@/types";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useEffect } from "react";
+import { Controller, useForm, useWatch } from "react-hook-form";
+import { z } from "zod";
 
-import { AuthRequestError, createUser, setOrganizationMembership, updateUser } from "@/api/client"
-import { zAdminUserUpdate, zJudgeQualification } from "@/api/generated/zod.gen"
-import { localizedValidationError, passwordSchema } from "@/features/auth/localCredentials"
-import { isSessionError } from "@/features/auth/sessionErrors"
-import { JudgeQualificationFields } from "@/features/judging/JudgeQualificationFields"
-import { ProfileInputs } from "@/features/profile/ProfileInputs"
-import { profileSchema, profileValues } from "@/features/profile/profileSchema"
-import { t } from "@/i18n/messages"
-import { primaryButton, secondaryButton } from "@/shared/buttonStyles"
-import { FormInput } from "@/shared/forms/FormInput"
-import type { AdminUser } from "@/types"
-
-import { roleLabels } from "./roleLabels"
+import { roleLabels } from "./roleLabels";
 
 const roles = ["ADMIN", "ORGANIZER", "JUDGE"] as const
 const credentials = z.object({ password: z.string() })

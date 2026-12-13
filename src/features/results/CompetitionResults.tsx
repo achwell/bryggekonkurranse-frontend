@@ -1,20 +1,18 @@
-import clsx from "clsx"
-import { useState } from "react"
+import { AuthRequestError, publishCompetitionResults } from "@/api/client";
+import { refreshSessionOnError } from "@/features/auth/sessionErrors";
+import { getLanguage } from "@/i18n/language";
+import { t } from "@/i18n/messages";
+import { primaryButton, secondaryButton } from "@/shared/buttonStyles";
+import { formatDateTime } from "@/shared/formatDate";
+import { EditDialog } from "@/shared/forms/EditDialog";
+import { LoadError } from "@/shared/LoadError";
+import clsx from "clsx";
+import { useState } from "react";
 
-import { AuthRequestError, publishCompetitionResults } from "@/api/client"
-import { refreshSessionOnError } from "@/features/auth/sessionErrors"
-import { getLanguage } from "@/i18n/language"
-import { t } from "@/i18n/messages"
-import { primaryButton, secondaryButton } from "@/shared/buttonStyles"
-import { formatDateTime } from "@/shared/formatDate"
-import { EditDialog } from "@/shared/forms/EditDialog"
-import { LoadError } from "@/shared/LoadError"
-
-import { flightResults } from "./flightResults"
-import { FlightResultsList } from "./FlightResultsList"
-import { useCompetitionResultsPreviewQuery, useCompetitionResultsQuery } from "./resultsApi"
-import { ResultTable, formatAverage } from "./ResultTable"
-import { formatStyleCode } from "@/shared/formatStyleCode"
+import { flightResults } from "./flightResults";
+import { FlightResultsList } from "./FlightResultsList";
+import { useCompetitionResultsPreviewQuery, useCompetitionResultsQuery } from "./resultsApi";
+import { ResultTable } from "./ResultTable";
 
 const Unscored = ({ count }: { count: number }) =>
   count > 0 && <p className="text-sm">{t(count === 1 ? "unscoredEntry" : "unscoredEntries", { count })}</p>

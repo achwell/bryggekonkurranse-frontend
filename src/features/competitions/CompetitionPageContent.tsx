@@ -1,14 +1,15 @@
-import { t } from "@/i18n/messages"
+import { t } from "@/i18n/messages";
+import { RefObject } from "react";
 
-import { CompetitionTable } from "./CompetitionTable"
-import type { CompetitionPageModel } from "./useCompetitionPage"
+import { CompetitionTable } from "./CompetitionTable";
+import type { CompetitionPageModel } from "./useCompetitionPage";
 
 export const CompetitionPageContent = ({
   model,
   listRef,
 }: {
   model: Extract<CompetitionPageModel, { status: "ready" }>
-  listRef: React.RefObject<HTMLDivElement | null>
+    listRef: RefObject<HTMLDivElement | null>
 }) => {
   const list = (
     <div ref={listRef}>
