@@ -457,8 +457,12 @@ try {
   })
 
   await send("Emulation.setDeviceMetricsOverride", { width: 1024, height: 768, deviceScaleFactor: 1, mobile: false })
-  await focus(search)
-  await send("Input.insertText", { text: "Bryggetest" })
+  await evaluate(`(() => {
+    const input = document.querySelector(${JSON.stringify(search)})
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set
+    setValue.call(input, "Bryggetest")
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+  })()`)
   await waitFor("the search to be saved in the URL", () =>
     evaluate('new URL(location.href).searchParams.get("sok") === "Bryggetest"'),
   ).catch(async (error) => {
