@@ -140,7 +140,12 @@ try {
     await waitFor(`the error for ${module}`, () =>
       evaluate(`location.href === ${JSON.stringify(url)} &&
         document.querySelector('main [role="alert"]')?.textContent.includes(${JSON.stringify(message)})`),
-    )
+    ).catch(async (error) => {
+      throw new Error(await evaluate(`JSON.stringify({
+        location: location.href,
+        body: document.body.innerText.slice(0, 600),
+      })`), { cause: error })
+    })
     assert.equal(await evaluate("location.href"), url)
     blockedModule = undefined
     await retryPage()
