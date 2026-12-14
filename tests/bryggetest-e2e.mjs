@@ -436,7 +436,7 @@ try {
   const revealCompetitionList = async () => {
     if (await evaluate(competitionListReady)) return
     if (await evaluate(`!!document.querySelector("main #all-competitions summary")`)) {
-      await evaluate(`document.querySelector("main #all-competitions").open = true`)
+      await evaluate(`document.querySelector("main #all-competitions summary").click()`)
     }
   }
   await revealCompetitionList()
