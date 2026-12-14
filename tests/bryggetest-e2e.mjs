@@ -435,9 +435,12 @@ try {
   })()`
   const revealCompetitionList = async () => {
     if (await evaluate(competitionListReady)) return
-    if (await evaluate(`!!document.querySelector("main #all-competitions button")`)) {
-      await evaluate(`location.hash = "#all-competitions"`)
-    }
+    const point = await evaluate(`(() => {
+      const rect = document.querySelector("main #all-competitions button").getBoundingClientRect()
+      return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
+    })()`)
+    await send("Input.dispatchMouseEvent", { type: "mousePressed", ...point, button: "left", clickCount: 1 })
+    await send("Input.dispatchMouseEvent", { type: "mouseReleased", ...point, button: "left", clickCount: 1 })
   }
   await revealCompetitionList()
   await waitFor("the competition list for the seeded organizer", () =>
