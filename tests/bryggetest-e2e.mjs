@@ -833,7 +833,7 @@ try {
   await assertRouteRetry({
     module: "StyleGuidelinesRoute",
     url: styleUrl.href,
-    message: "feil på siden for typedefinisjoner",
+    message: "feil på siden for stilguider",
     recovered: () => evaluate('!!document.querySelector("#style-details")'),
   })
 
