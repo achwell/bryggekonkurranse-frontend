@@ -442,6 +442,9 @@ try {
     await send("Input.dispatchMouseEvent", { type: "mousePressed", ...point, button: "left", clickCount: 1 })
     await send("Input.dispatchMouseEvent", { type: "mouseReleased", ...point, button: "left", clickCount: 1 })
   }
+  await waitFor("the mobile all-competitions toggle", () =>
+    evaluate(`!!document.querySelector("main #all-competitions button")`),
+  )
   await revealCompetitionList()
   await waitFor("the competition list for the seeded organizer", () =>
     evaluate(competitionListReady),
