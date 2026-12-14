@@ -468,7 +468,13 @@ try {
   await send("Input.insertText", { text: "Bryggetest" })
   await waitFor("the search to be saved in the URL", () =>
     evaluate('new URL(location.href).searchParams.get("sok") === "Bryggetest"'),
-  )
+  ).catch(async (error) => {
+    throw new Error(await evaluate(`JSON.stringify({
+      location: location.href,
+      searchValue: document.querySelector(${JSON.stringify(search)})?.value,
+      main: document.querySelector("main")?.innerText.slice(0, 500),
+    })`), { cause: error })
+  })
   await evaluate(`document.querySelector(${JSON.stringify(sortHeader + " button")}).click()`)
   await waitFor("descending competition names", () =>
     evaluate(`document.querySelector(${JSON.stringify(sortHeader)})?.ariaSort === "descending"`),
