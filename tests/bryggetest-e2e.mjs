@@ -431,7 +431,13 @@ try {
   const sortHeader = "main th[aria-sort]"
   await waitFor("the competition list for the seeded organizer", () =>
     evaluate(`!!document.querySelector('main input[type="search"]')`),
-  )
+  ).catch(async (error) => {
+    throw new Error(await evaluate(`JSON.stringify({
+      location: location.pathname + location.search,
+      body: document.body.innerText.slice(0, 800),
+      main: document.querySelector("main")?.innerHTML.slice(0, 1200),
+    })`), { cause: error })
+  })
 
   blockedModule = "router"
   await send("Page.navigate", { url: base + "/konkurranser" })
