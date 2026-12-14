@@ -432,7 +432,7 @@ try {
   const revealCompetitionList = async () => {
     if (await evaluate(`!!document.querySelector(${JSON.stringify(search)})`)) return
     if (await evaluate(`!!document.querySelector('.mobile-bottom-nav a[href="/konkurranser#all-competitions"]')`)) {
-      await evaluate(`document.querySelector('.mobile-bottom-nav a[href="/konkurranser#all-competitions"]').click()`)
+      await send("Page.navigate", { url: base + "/konkurranser#all-competitions" })
     } else if (await evaluate(`!!document.querySelector("main #all-competitions summary")`)) {
       await evaluate(`document.querySelector("main #all-competitions summary").click()`)
     }
