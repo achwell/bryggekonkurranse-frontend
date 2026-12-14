@@ -390,9 +390,9 @@ try {
   )
   // The first registered account is MASTER and can see several organizations.
   // Choose the newly created one in the masthead before checking its logo.
-  await waitFor("the organization selector", () => evaluate(`!!document.querySelector("header nav select")`))
+  await waitFor("the organization selector", () => evaluate(`!!document.querySelector("header select")`))
   await evaluate(`(() => {
-    const selector = document.querySelector("header nav select")
+    const selector = document.querySelector("header select")
     selector.value = ${JSON.stringify(createdOrganization.id)}
     selector.dispatchEvent(new Event("change", { bubbles: true }))
   })()`)
