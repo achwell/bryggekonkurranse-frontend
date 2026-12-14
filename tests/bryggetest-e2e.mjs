@@ -457,7 +457,15 @@ try {
   blockedModule = undefined
   await retryPage()
   await revealCompetitionList()
-  await waitFor("the competition list", () => evaluate(`!!document.querySelector(${JSON.stringify(search)})`))
+  await waitFor("the competition list", () => evaluate(`!!document.querySelector(${JSON.stringify(search)})`)).catch(
+    async (error) => {
+      throw new Error(await evaluate(`JSON.stringify({
+        location: location.pathname + location.search + location.hash,
+        body: document.body.innerText.slice(0, 800),
+        main: document.querySelector("main")?.innerHTML.slice(0, 1200),
+      })`), { cause: error })
+    },
+  )
   await focus(search)
   await send("Input.insertText", { text: "Bryggetest" })
   await waitFor("the search to be saved in the URL", () =>
