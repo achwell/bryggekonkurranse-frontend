@@ -456,6 +456,7 @@ try {
     })`), { cause: error })
   })
 
+  await send("Emulation.setDeviceMetricsOverride", { width: 1024, height: 768, deviceScaleFactor: 1, mobile: false })
   await focus(search)
   await send("Input.insertText", { text: "Bryggetest" })
   await waitFor("the search to be saved in the URL", () =>
