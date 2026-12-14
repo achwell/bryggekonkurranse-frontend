@@ -429,8 +429,15 @@ try {
   const search = 'main input[type="search"]'
   const findCompetition = `main a[data-competition-id="${competitionId}"]`
   const sortHeader = "main th[aria-sort]"
+  const revealCompetitionList = async () => {
+    if (await evaluate(`!!document.querySelector(${JSON.stringify(search)})`)) return
+    if (await evaluate(`!!document.querySelector("main #all-competitions summary")`)) {
+      await evaluate(`document.querySelector("main #all-competitions summary").click()`)
+    }
+  }
+  await revealCompetitionList()
   await waitFor("the competition list for the seeded organizer", () =>
-    evaluate(`!!document.querySelector('main input[type="search"]')`),
+    evaluate(`!!document.querySelector(${JSON.stringify(search)})`),
   ).catch(async (error) => {
     throw new Error(await evaluate(`JSON.stringify({
       location: location.pathname + location.search,
@@ -447,6 +454,7 @@ try {
   )
   blockedModule = undefined
   await retryPage()
+  await revealCompetitionList()
   await waitFor("the competition list", () => evaluate(`!!document.querySelector(${JSON.stringify(search)})`))
   await focus(search)
   await send("Input.insertText", { text: "Bryggetest" })
