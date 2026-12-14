@@ -1,5 +1,5 @@
-import { RefObject, useEffect, useState } from "react"
-import { Link, useLocation } from "react-router"
+import { RefObject } from "react"
+import { Link, useLocation, useNavigate } from "react-router"
 
 import { t } from "@/i18n/messages"
 import { formatDate } from "@/shared/formatDate"
@@ -18,11 +18,9 @@ export const CompetitionPageContent = ({
 }) => {
   const isMobile = useIsMobile()
   const location = useLocation()
-  const [showAll, setShowAll] = useState(() => location.hash === "#all-competitions")
+  const navigate = useNavigate()
+  const showAll = location.hash === "#all-competitions"
   const roleView = new URLSearchParams(location.search).get("mobil")
-  useEffect(() => {
-    if (location.hash === "#all-competitions") setShowAll(true)
-  }, [location.hash])
   const profile = model.profile
   const isJudge = profile.roles.includes("MASTER") || profile.organizations.some((org) => org.roles.includes("JUDGE"))
   const isBrewer = profile.roles.includes("BREWER")
@@ -190,7 +188,9 @@ export const CompetitionPageContent = ({
                     <button
                       type="button"
                       aria-expanded={showAll}
-                      onClick={() => setShowAll((current) => !current)}
+                      onClick={() =>
+                        navigate(`${location.pathname}${location.search}${showAll ? "" : "#all-competitions"}`)
+                      }
                     >
                       {t("allCompetitions")} <span aria-hidden="true">↓</span>
                     </button>
