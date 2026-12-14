@@ -429,15 +429,19 @@ try {
   const search = 'main input[type="search"]'
   const findCompetition = `main a[data-competition-id="${competitionId}"]`
   const sortHeader = "main th[aria-sort]"
+  const competitionListReady = `(() => {
+    const accordion = document.querySelector("main #all-competitions")
+    return !!document.querySelector(${JSON.stringify(search)}) && (!accordion || accordion.open)
+  })()`
   const revealCompetitionList = async () => {
-    if (await evaluate(`!!document.querySelector(${JSON.stringify(search)})?.getClientRects().length`)) return
+    if (await evaluate(competitionListReady)) return
     if (await evaluate(`!!document.querySelector("main #all-competitions summary")`)) {
       await evaluate(`document.querySelector("main #all-competitions summary").click()`)
     }
   }
   await revealCompetitionList()
   await waitFor("the competition list for the seeded organizer", () =>
-    evaluate(`!!document.querySelector(${JSON.stringify(search)})?.getClientRects().length`),
+    evaluate(competitionListReady),
   ).catch(async (error) => {
     throw new Error(await evaluate(`JSON.stringify({
       location: location.pathname + location.search,
