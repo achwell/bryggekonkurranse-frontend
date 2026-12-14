@@ -186,21 +186,16 @@ export const CompetitionPageContent = ({
               )}
               {model.competitions.length > 1 && (
                 <section className="mobile-home-section">
-                  <details
-                    id="all-competitions"
-                    className="mobile-all-competitions"
-                    open={showAll}
-                  >
-                    <summary
-                      onClick={(event) => {
-                        event.preventDefault()
-                        setShowAll((current) => !current)
-                      }}
+                  <div id="all-competitions" className="mobile-all-competitions">
+                    <button
+                      type="button"
+                      aria-expanded={showAll}
+                      onClick={() => setShowAll((current) => !current)}
                     >
                       {t("allCompetitions")} <span aria-hidden="true">↓</span>
-                    </summary>
+                    </button>
                     {showAll && <div className="mobile-all-competitions-content">{list}</div>}
-                  </details>
+                  </div>
                 </section>
               )}
             </div>

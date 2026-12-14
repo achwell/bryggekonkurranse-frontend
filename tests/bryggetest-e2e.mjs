@@ -430,13 +430,13 @@ try {
   const findCompetition = `main a[data-competition-id="${competitionId}"]`
   const sortHeader = "main th[aria-sort]"
   const competitionListReady = `(() => {
-    const accordion = document.querySelector("main #all-competitions")
-    return !!document.querySelector(${JSON.stringify(search)}) && (!accordion || accordion.open)
+    const toggle = document.querySelector("main #all-competitions button")
+    return !!document.querySelector(${JSON.stringify(search)}) && (!toggle || toggle.getAttribute("aria-expanded") === "true")
   })()`
   const revealCompetitionList = async () => {
     if (await evaluate(competitionListReady)) return
-    if (await evaluate(`!!document.querySelector("main #all-competitions summary")`)) {
-      await evaluate(`document.querySelector("main #all-competitions summary").click()`)
+    if (await evaluate(`!!document.querySelector("main #all-competitions button")`)) {
+      await evaluate(`document.querySelector("main #all-competitions button").click()`)
     }
   }
   await revealCompetitionList()

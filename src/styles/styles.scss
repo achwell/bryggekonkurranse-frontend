@@ -284,21 +284,21 @@ button {
     border-radius: 0.8rem;
     background: white;
   }
-  .mobile-all-competitions > summary {
+  .mobile-all-competitions > button {
     display: flex;
+    width: 100%;
     min-height: 3.25rem;
     align-items: center;
     justify-content: space-between;
     padding: 0.75rem 1rem;
+    border: 0;
+    background: transparent;
     color: var(--color-accent-strong);
     cursor: pointer;
     font-weight: 650;
-    list-style: none;
+    text-align: left;
   }
-  .mobile-all-competitions > summary::-webkit-details-marker {
-    display: none;
-  }
-  .mobile-all-competitions[open] > summary {
+  .mobile-all-competitions > button[aria-expanded="true"] {
     border-bottom: 1px solid var(--color-line-subtle);
   }
   .mobile-all-competitions-content {
