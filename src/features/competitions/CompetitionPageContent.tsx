@@ -1,4 +1,4 @@
-import { RefObject, useEffect, useState } from "react"
+import { RefObject, useEffect } from "react"
 import { Link, useLocation } from "react-router"
 
 import { t } from "@/i18n/messages"
@@ -16,12 +16,13 @@ export const CompetitionPageContent = ({
   model: Extract<CompetitionPageModel, { status: "ready" }>
   listRef: RefObject<HTMLDivElement | null>
 }) => {
-  const [showAll, setShowAll] = useState(false)
   const isMobile = useIsMobile()
   const location = useLocation()
   const roleView = new URLSearchParams(location.search).get("mobil")
   useEffect(() => {
-    if (location.hash === "#all-competitions") setShowAll(true)
+    if (location.hash === "#all-competitions") {
+      document.getElementById("all-competitions")?.setAttribute("open", "")
+    }
   }, [location.hash])
   const profile = model.profile
   const isJudge = profile.roles.includes("MASTER") || profile.organizations.some((org) => org.roles.includes("JUDGE"))
@@ -189,17 +190,11 @@ export const CompetitionPageContent = ({
                   <details
                     id="all-competitions"
                     className="mobile-all-competitions"
-                    open={showAll}
                   >
-                    <summary
-                      onClick={(event) => {
-                        event.preventDefault()
-                        setShowAll((current) => !current)
-                      }}
-                    >
+                    <summary>
                       {t("allCompetitions")} <span aria-hidden="true">↓</span>
                     </summary>
-                    {showAll && <div className="mobile-all-competitions-content">{list}</div>}
+                    <div className="mobile-all-competitions-content">{list}</div>
                   </details>
                 </section>
               )}
