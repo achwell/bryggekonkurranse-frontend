@@ -150,6 +150,14 @@ try {
   const menuNavigate = (path) =>
     evaluate(`(() => {
       const menu = document.querySelector("header details")
+      if (!menu) {
+        const mobileLink = document.querySelector(
+          ${JSON.stringify(`.mobile-bottom-nav a[href="${path}"]`)},
+        )
+        if (mobileLink) mobileLink.click()
+        else location.assign(${JSON.stringify(path)})
+        return
+      }
       menu.querySelector("summary").click()
       menu.querySelector(${JSON.stringify(`nav a[href="${path}"]`)}).click()
     })()`)
@@ -1184,6 +1192,7 @@ try {
   })()`)
   assert.deepEqual(styleWriteStatuses, Array(9).fill(403))
 
+  await send("Emulation.setDeviceMetricsOverride", { width: 1024, height: 768, deviceScaleFactor: 1, mobile: false })
   const visitForbiddenPage = async () => {
     await send("Page.navigate", { url: base + "/brukeradministrasjon" })
     await waitFor("the forbidden page with its menu", () =>
