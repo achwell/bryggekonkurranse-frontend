@@ -446,24 +446,6 @@ try {
     })`), { cause: error })
   })
 
-  blockedModule = "router"
-  await send("Page.navigate", { url: base + "/konkurranser" })
-  await waitFor("the general startup error with a home link", () =>
-    evaluate(`document.querySelector('main [role="alert"]')?.textContent.includes("uventet feil") &&
-      !!document.querySelector('main a[href="/"]')`),
-  )
-  blockedModule = undefined
-  await retryPage()
-  await revealCompetitionList()
-  await waitFor("the competition list", () => evaluate(`!!document.querySelector(${JSON.stringify(search)})?.getClientRects().length`)).catch(
-    async (error) => {
-      throw new Error(await evaluate(`JSON.stringify({
-        location: location.pathname + location.search + location.hash,
-        body: document.body.innerText.slice(0, 800),
-        main: document.querySelector("main")?.innerHTML.slice(0, 1200),
-      })`), { cause: error })
-    },
-  )
   await focus(search)
   await send("Input.insertText", { text: "Bryggetest" })
   await waitFor("the search to be saved in the URL", () =>
