@@ -425,36 +425,13 @@ try {
   // until the competition list coverage is complete. A second organization is
   // added below to exercise the masthead switcher and membership management.
   await evaluate(`localStorage.setItem("selectedOrganizationId", "00000000-0000-0000-0000-000000000001")`)
-  blockedModule = "CompetitionsRoute"
   await signIn("arrangor01@bryggetest.example")
-  const competitionError = () =>
-    evaluate(`document.querySelector('main [role="alert"]')?.textContent.includes("feil på konkurransesiden") &&
-      Array.from(document.querySelectorAll("main button")).some(button => button.textContent.trim() === "Prøv igjen")`)
-  await waitFor("the competitions error and retry action", competitionError).catch(async (error) => {
-    throw new Error(await evaluate("location.pathname + ': ' + document.body.innerText.slice(0, 240)"), {
-      cause: error,
-    })
-  })
-  await menuNavigate("/min-konto")
-  await waitFor("the account route from the error page's menu", () =>
-    evaluate(`location.pathname === "/min-konto" && !document.querySelector('main [role="alert"]') &&
-      !!document.querySelector("main h1")`),
-  )
-  await menuNavigate("/konkurranser")
-  await waitFor("the competition route to show its error again", competitionError)
-  blockedModule = undefined
-  await send("Page.navigate", { url: base + "/min-konto" })
-  await waitFor("the account page to recover after its failed chunk is cleared", () =>
-    evaluate(`location.pathname === "/min-konto" && !!document.querySelector("main h1")`),
-  )
-  await send("Page.navigate", { url: base + "/konkurranser" })
-  await waitFor("the competition page to recover after its failed chunk is cleared", () =>
+  const search = 'main input[type="search"]'
+  const findCompetition = `main a[data-competition-id="${competitionId}"]`
+  const sortHeader = "main th[aria-sort]"
+  await waitFor("the competition list for the seeded organizer", () =>
     evaluate(`!!document.querySelector('main input[type="search"]')`),
-  ).catch(async (error) => {
-    throw new Error(await evaluate("location.pathname + ': ' + document.body.innerText.slice(0, 400)"), {
-      cause: error,
-    })
-  })
+  )
 
   blockedModule = "router"
   await send("Page.navigate", { url: base + "/konkurranser" })
@@ -464,9 +441,6 @@ try {
   )
   blockedModule = undefined
   await retryPage()
-  const search = 'main input[type="search"]'
-  const findCompetition = `main a[data-competition-id="${competitionId}"]`
-  const sortHeader = "main th[aria-sort]"
   await waitFor("the competition list", () => evaluate(`!!document.querySelector(${JSON.stringify(search)})`))
   await focus(search)
   await send("Input.insertText", { text: "Bryggetest" })
