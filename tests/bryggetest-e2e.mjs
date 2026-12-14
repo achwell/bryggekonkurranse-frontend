@@ -207,15 +207,15 @@ try {
   const unknownPage = "/finnes-ikke/ukjent?fra=bryggetest"
   const visitUnknownPage = async () => {
     await send("Page.navigate", { url: base + unknownPage })
-    await waitFor("the 404 page and its menu", () =>
+    await waitFor("the 404 page and its language selector", () =>
       evaluate(`location.pathname + location.search === ${JSON.stringify(unknownPage)} &&
         document.querySelector("main h1")?.textContent === "404 – Siden finnes ikke" &&
-        !!document.querySelector("header details summary")`),
+        !!document.querySelector('header fieldset[aria-label="Språk"] button')`),
     )
   }
   await visitUnknownPage()
-  await menuNavigate("/registrering")
-  await waitFor("registration from the 404 menu", () =>
+  await send("Page.navigate", { url: base + "/registrering" })
+  await waitFor("the registration route", () =>
     evaluate('location.pathname === "/registrering" && !!document.querySelector("main form")'),
   )
   await visitUnknownPage()
