@@ -48,10 +48,15 @@ const columns: ColumnDef<typeof features, AdminUser>[] = [
   { id: "email", accessorFn: (user) => user.profile.email ?? "", header: t("email") },
   {
     id: "roles",
-    accessorFn: (user) => [...user.roles, ...(user.organizations ?? []).flatMap((org) => org.roles)].map((role) => roleLabels[role]).join(", "),
+    accessorFn: (user) =>
+      [...user.roles, ...(user.organizations ?? []).flatMap((org) => org.roles)]
+        .map((role) => roleLabels[role])
+        .join(", "),
     header: t("rolesLabel"),
     filterFn: (row, _columnId, selectedRoles: AdminRole[]) =>
-      [...row.original.roles, ...(row.original.organizations ?? []).flatMap((org) => org.roles)].some((role) => selectedRoles.includes(role)),
+      [...row.original.roles, ...(row.original.organizations ?? []).flatMap((org) => org.roles)].some((role) =>
+        selectedRoles.includes(role),
+      ),
   },
 ]
 
@@ -198,7 +203,9 @@ export const UserTable = ({
                       <button
                         type="button"
                         className="underline"
-                        aria-label={t(row.original.locked ? "unlockNamedUser" : "lockNamedUser", { name: row.original.profile.email ?? row.original.displayName })}
+                        aria-label={t(row.original.locked ? "unlockNamedUser" : "lockNamedUser", {
+                          name: row.original.profile.email ?? row.original.displayName,
+                        })}
                         disabled={updatingLockId === row.original.id}
                         aria-busy={updatingLockId === row.original.id}
                         onClick={() => onToggleLocked?.(row.original)}

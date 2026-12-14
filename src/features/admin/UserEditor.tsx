@@ -1,20 +1,21 @@
-import { AuthRequestError, createUser, setOrganizationMembership, updateUser } from "@/api/client";
-import { zJudgeQualification } from "@/api/generated/zod.gen";
-import { localizedValidationError, passwordSchema } from "@/features/auth/localCredentials";
-import { isSessionError } from "@/features/auth/sessionErrors";
-import { JudgeQualificationFields } from "@/features/judging/JudgeQualificationFields";
-import { ProfileInputs } from "@/features/profile/ProfileInputs";
-import { profileSchema, profileValues } from "@/features/profile/profileSchema";
-import { t } from "@/i18n/messages";
-import { primaryButton, secondaryButton } from "@/shared/buttonStyles";
-import { FormInput } from "@/shared/forms/FormInput";
-import type { AdminUser } from "@/types";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
-import { Controller, useForm, useWatch } from "react-hook-form";
-import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod"
+import { useEffect } from "react"
+import { Controller, useForm, useWatch } from "react-hook-form"
+import { z } from "zod"
 
-import { roleLabels } from "./roleLabels";
+import { AuthRequestError, createUser, setOrganizationMembership, updateUser } from "@/api/client"
+import { zJudgeQualification } from "@/api/generated/zod.gen"
+import { localizedValidationError, passwordSchema } from "@/features/auth/localCredentials"
+import { isSessionError } from "@/features/auth/sessionErrors"
+import { JudgeQualificationFields } from "@/features/judging/JudgeQualificationFields"
+import { ProfileInputs } from "@/features/profile/ProfileInputs"
+import { profileSchema, profileValues } from "@/features/profile/profileSchema"
+import { t } from "@/i18n/messages"
+import { primaryButton, secondaryButton } from "@/shared/buttonStyles"
+import { FormInput } from "@/shared/forms/FormInput"
+import type { AdminUser } from "@/types"
+
+import { roleLabels } from "./roleLabels"
 
 const roles = ["ADMIN", "ORGANIZER", "JUDGE"] as const
 const credentials = z.object({ password: z.string() })
@@ -48,7 +49,9 @@ export const UserEditor = ({ user, onSaved, onCancel, onAccessLost, organization
     defaultValues: {
       password: "",
       profile: profileValues(user?.profile),
-      roles: roles.filter((role) => user?.organizations?.find((org) => org.id === organizationId)?.roles.includes(role)),
+      roles: roles.filter((role) =>
+        user?.organizations?.find((org) => org.id === organizationId)?.roles.includes(role),
+      ),
       organizationMember: user?.organizations?.some((org) => org.id === organizationId) ?? true,
       judgeQualifications: user?.judgeQualifications?.length ? user.judgeQualifications : ["NOT_CERTIFIED" as const],
     },
@@ -61,7 +64,13 @@ export const UserEditor = ({ user, onSaved, onCancel, onAccessLost, organization
   const formRoles = useWatch({ control, name: "roles" })
   const organizationMember = useWatch({ control, name: "organizationMember" })
 
-  const submit = async ({ password, profile, roles, judgeQualifications, organizationMember }: z.infer<typeof schema>) => {
+  const submit = async ({
+    password,
+    profile,
+    roles,
+    judgeQualifications,
+    organizationMember,
+  }: z.infer<typeof schema>) => {
     if (user && roles.includes("JUDGE") && judgeQualifications.length === 0) {
       setError("judgeQualifications", { message: t("selectAtLeastOneJudgeQualification") })
       return
@@ -73,7 +82,7 @@ export const UserEditor = ({ user, onSaved, onCancel, onAccessLost, organization
           path: { id: user.id },
           body: {
             profile,
-          roles: ["BREWER"],
+            roles: ["BREWER"],
             judgeQualifications: selectedRoles.includes("JUDGE") ? judgeQualifications : [],
           },
           throwOnError: true,

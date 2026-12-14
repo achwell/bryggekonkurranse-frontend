@@ -10,4 +10,7 @@ export const paths = {
   competitions: "/konkurranser",
   styleGuidelines: "/typedefinisjoner",
   account: "/min-konto",
+  unauthorized: "/401",
+  forbidden: "/403",
+  notFound: "/404",
 }

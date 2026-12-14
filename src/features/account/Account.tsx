@@ -21,7 +21,9 @@ type AccountProps = {
 }
 
 export const Account: FC<AccountProps> = ({ profile, checkingSession, refreshSession }) => {
-  const judgeQualifications = profile.organizations.some((org) => org.roles.includes("JUDGE")) ? (profile.judgeQualifications ?? []) : undefined
+  const judgeQualifications = profile.organizations.some((org) => org.roles.includes("JUDGE"))
+    ? (profile.judgeQualifications ?? [])
+    : undefined
 
   return (
     <>

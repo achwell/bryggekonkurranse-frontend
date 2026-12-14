@@ -1,18 +1,19 @@
-import { AuthRequestError, publishCompetitionResults } from "@/api/client";
-import { refreshSessionOnError } from "@/features/auth/sessionErrors";
-import { getLanguage } from "@/i18n/language";
-import { t } from "@/i18n/messages";
-import { primaryButton, secondaryButton } from "@/shared/buttonStyles";
-import { formatDateTime } from "@/shared/formatDate";
-import { EditDialog } from "@/shared/forms/EditDialog";
-import { LoadError } from "@/shared/LoadError";
-import clsx from "clsx";
-import { useState } from "react";
+import clsx from "clsx"
+import { useState } from "react"
 
-import { flightResults } from "./flightResults";
-import { FlightResultsList } from "./FlightResultsList";
-import { useCompetitionResultsPreviewQuery, useCompetitionResultsQuery } from "./resultsApi";
-import { ResultTable } from "./ResultTable";
+import { AuthRequestError, publishCompetitionResults } from "@/api/client"
+import { refreshSessionOnError } from "@/features/auth/sessionErrors"
+import { getLanguage } from "@/i18n/language"
+import { t } from "@/i18n/messages"
+import { primaryButton, secondaryButton } from "@/shared/buttonStyles"
+import { formatDateTime } from "@/shared/formatDate"
+import { EditDialog } from "@/shared/forms/EditDialog"
+import { LoadError } from "@/shared/LoadError"
+
+import { flightResults } from "./flightResults"
+import { FlightResultsList } from "./FlightResultsList"
+import { useCompetitionResultsPreviewQuery, useCompetitionResultsQuery } from "./resultsApi"
+import { ResultTable } from "./ResultTable"
 
 const Unscored = ({ count }: { count: number }) =>
   count > 0 && <p className="text-sm">{t(count === 1 ? "unscoredEntry" : "unscoredEntries", { count })}</p>
@@ -48,10 +49,10 @@ export const CompetitionResults = ({
     try {
       await publishCompetitionResults({ path: { competitionId }, throwOnError: true })
     } catch (error_) {
-      await refreshSessionOnError(error_, refreshSession);
+      await refreshSessionOnError(error_, refreshSession)
       if (error_ instanceof AuthRequestError) {
         if (error_.status === 409) {
-          void preview.refetch();
+          void preview.refetch()
         }
       }
       throw error_
@@ -61,8 +62,7 @@ export const CompetitionResults = ({
   }
 
   const reportRows = result?.results ?? []
-  const downloadExcel = () => {
-  }
+  const downloadExcel = () => {}
 
   return (
     <section className="grid grid-cols-1 gap-3 border-t border-line-subtle pt-4" aria-label={t("results")}>
@@ -77,10 +77,24 @@ export const CompetitionResults = ({
               <p className="text-sm">
                 {t("published")} <time dateTime={result.publishedAt}>{formatDateTime(result.publishedAt)}</time>
               </p>
-              {canDownloadReport && reportRows.length > 0 && <div className="flex flex-wrap gap-2">
-                <a className={secondaryButton} href={`/api/v1/competitions/${competitionId}/results/report.csv`} download>{t("downloadCompetitionReportExcel")}</a>
-                <a className={secondaryButton} href={`/api/v1/competitions/${competitionId}/results/report.pdf`} download>{t("downloadCompetitionReportPdf")}</a>
-              </div>}
+              {canDownloadReport && reportRows.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  <a
+                    className={secondaryButton}
+                    href={`/api/v1/competitions/${competitionId}/results/report.csv`}
+                    download
+                  >
+                    {t("downloadCompetitionReportExcel")}
+                  </a>
+                  <a
+                    className={secondaryButton}
+                    href={`/api/v1/competitions/${competitionId}/results/report.pdf`}
+                    download
+                  >
+                    {t("downloadCompetitionReportPdf")}
+                  </a>
+                </div>
+              )}
               {canPublish && result.hasJudgeSheets && (
                 <a
                   className={clsx(secondaryButton, "justify-self-start")}

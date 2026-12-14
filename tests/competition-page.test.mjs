@@ -5,6 +5,7 @@ import { createServer } from "vite"
 
 let server
 let resolveCompetitionPageView
+let filterJudgeAssignmentCompetitions
 
 before(async () => {
   server = await createServer({
@@ -12,6 +13,9 @@ before(async () => {
     appType: "custom",
   })
   ;({ resolveCompetitionPageView } = await server.ssrLoadModule("/src/features/competitions/competitionPageView.ts"))
+  ;({ filterJudgeAssignmentCompetitions } = await server.ssrLoadModule(
+    "/src/features/competitions/competitionPageModel.ts",
+  ))
 })
 
 after(async () => {
@@ -20,6 +24,14 @@ after(async () => {
 
 test("competition page resolves the list when no competition is selected", () => {
   assert.deepEqual(resolveCompetitionPageView([{ id: "c1", name: "Contest" }], null), { kind: "list" })
+})
+
+test("judge view contains only competitions with an assigned judging task", () => {
+  const competitions = [
+    { id: "assigned", name: "Assigned", status: "JUDGING" },
+    { id: "unassigned", name: "Unassigned", status: "JUDGING" },
+  ]
+  assert.deepEqual(filterJudgeAssignmentCompetitions(competitions, ["assigned"]), [competitions[0]])
 })
 
 test("competition page resolves the selected competition to detail", () => {

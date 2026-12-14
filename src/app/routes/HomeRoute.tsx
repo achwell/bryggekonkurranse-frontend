@@ -62,7 +62,9 @@ export const Component = () => {
           <div>
             <h2 className="font-serif text-2xl font-bold">{t("demoLogin")}</h2>
             <p className="mt-2 text-ink-muted">{t("demoLoginDescription")}</p>
-            <p className="mt-2 text-sm text-ink-muted" role="note">{t("demoDataResetNotice")}</p>
+            <p className="mt-2 text-sm text-ink-muted" role="note">
+              {t("demoDataResetNotice")}
+            </p>
           </div>
           <div className="grid gap-2">
             {demoGroups.map((group) => (
