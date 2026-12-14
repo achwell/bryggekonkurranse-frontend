@@ -443,7 +443,11 @@ try {
   await menuNavigate("/konkurranser")
   await waitFor("the competition route to show its error again", competitionError)
   blockedModule = undefined
-  await send("Page.reload")
+  await send("Page.navigate", { url: base + "/" })
+  await waitFor("the home page to recover after its failed chunk is cleared", () =>
+    evaluate(`location.pathname === "/" && document.querySelector("main h1")?.textContent === "Bryggerkonkurranse"`),
+  )
+  await send("Page.navigate", { url: base + "/konkurranser" })
   await waitFor("the competition page to recover after its failed chunk is cleared", () =>
     evaluate(`!!document.querySelector('main input[type="search"]')`),
   ).catch(async (error) => {
