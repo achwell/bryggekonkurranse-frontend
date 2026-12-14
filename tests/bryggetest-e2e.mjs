@@ -430,14 +430,14 @@ try {
   const findCompetition = `main a[data-competition-id="${competitionId}"]`
   const sortHeader = "main th[aria-sort]"
   const revealCompetitionList = async () => {
-    if (await evaluate(`!!document.querySelector(${JSON.stringify(search)})`)) return
+    if (await evaluate(`!!document.querySelector(${JSON.stringify(search)})?.getClientRects().length`)) return
     if (await evaluate(`!!document.querySelector("main #all-competitions summary")`)) {
       await evaluate(`document.querySelector("main #all-competitions summary").click()`)
     }
   }
   await revealCompetitionList()
   await waitFor("the competition list for the seeded organizer", () =>
-    evaluate(`!!document.querySelector(${JSON.stringify(search)})`),
+    evaluate(`!!document.querySelector(${JSON.stringify(search)})?.getClientRects().length`),
   ).catch(async (error) => {
     throw new Error(await evaluate(`JSON.stringify({
       location: location.pathname + location.search,
@@ -455,7 +455,7 @@ try {
   blockedModule = undefined
   await retryPage()
   await revealCompetitionList()
-  await waitFor("the competition list", () => evaluate(`!!document.querySelector(${JSON.stringify(search)})`)).catch(
+  await waitFor("the competition list", () => evaluate(`!!document.querySelector(${JSON.stringify(search)})?.getClientRects().length`)).catch(
     async (error) => {
       throw new Error(await evaluate(`JSON.stringify({
         location: location.pathname + location.search + location.hash,
