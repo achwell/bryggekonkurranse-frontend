@@ -1169,6 +1169,7 @@ try {
   })
   assert.deepEqual(await visibleUserNames(), [...Array.from({ length: 8 }, (_, index) => `Brygger 0${8 - index}`)])
 
+  await send("Emulation.setDeviceMetricsOverride", { width: 1024, height: 768, deviceScaleFactor: 1, mobile: false })
   await focus(menuTrigger)
   await pressKey("Enter")
   await evaluate('document.querySelector("header nav button").click()')
