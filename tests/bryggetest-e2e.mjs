@@ -443,8 +443,8 @@ try {
   await menuNavigate("/konkurranser")
   await waitFor("the competition route to show its error again", competitionError)
   blockedModule = undefined
-  await retryPage()
-  await waitFor("the competitions retry to load the table", () =>
+  await send("Page.reload")
+  await waitFor("the competition page to recover after its failed chunk is cleared", () =>
     evaluate(`!!document.querySelector('main input[type="search"]')`),
   ).catch(async (error) => {
     throw new Error(await evaluate("location.pathname + ': ' + document.body.innerText.slice(0, 400)"), {
