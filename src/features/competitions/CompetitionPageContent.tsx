@@ -190,9 +190,13 @@ export const CompetitionPageContent = ({
                     id="all-competitions"
                     className="mobile-all-competitions"
                     open={showAll}
-                    onToggle={(event) => setShowAll(event.currentTarget.open)}
                   >
-                    <summary>
+                    <summary
+                      onClick={(event) => {
+                        event.preventDefault()
+                        setShowAll((current) => !current)
+                      }}
+                    >
                       {t("allCompetitions")} <span aria-hidden="true">↓</span>
                     </summary>
                     {showAll && <div className="mobile-all-competitions-content">{list}</div>}
