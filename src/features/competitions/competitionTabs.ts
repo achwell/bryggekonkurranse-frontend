@@ -18,7 +18,10 @@ export const getCompetitionTabs = ({
 }): CompetitionTabOption[] => [
   { id: "results", label: t("results") },
   ...(canOrganize ? [{ id: "organizing" as const, label: t("judgingPlan") }] : []),
-  ...((profile.roles.includes("MASTER") || (profile.organizations ?? []).find((org) => org.id === organizationId)?.roles.includes("JUDGE")) && status !== "ARCHIVED" && status !== "COMPLETED"
+  ...((profile.roles.includes("MASTER") ||
+    (profile.organizations ?? []).find((org) => org.id === organizationId)?.roles.includes("JUDGE")) &&
+  status !== "ARCHIVED" &&
+  status !== "COMPLETED"
     ? [{ id: "judging" as const, label: t("judge") }]
     : []),
   ...(profile.roles.includes("BREWER") ? [{ id: "entries" as const, label: t("myEntries") }] : []),

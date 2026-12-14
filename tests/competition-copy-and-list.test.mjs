@@ -5,12 +5,13 @@ import { configureStore } from "@reduxjs/toolkit"
 import { JSDOM } from "jsdom"
 import { createElement } from "react"
 import { Provider } from "react-redux"
-import { MemoryRouter } from "react-router"
+import { Link, MemoryRouter, useLocation } from "react-router"
 import { createServer } from "vite"
 
 import { readCatalog } from "../scripts/message-catalogs.mjs"
 
 const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost" })
+const originalMatchMedia = dom.window.matchMedia
 globalThis.window = dom.window
 globalThis.document = dom.window.document
 globalThis.localStorage = dom.window.localStorage
@@ -42,6 +43,8 @@ let authApi
 let CompetitionEditor
 let CompetitionTable
 let CompetitionDetailView
+let CompetitionPageContent
+let filterJudgeAssignmentCompetitions
 let render
 let cleanup
 let waitFor
@@ -63,11 +66,16 @@ before(async () => {
   ;({ CompetitionEditor } = await server.ssrLoadModule("/src/features/competitions/CompetitionEditor.tsx"))
   ;({ CompetitionTable } = await server.ssrLoadModule("/src/features/competitions/CompetitionTable.tsx"))
   ;({ CompetitionDetailView } = await server.ssrLoadModule("/src/features/competitions/CompetitionDetailView.tsx"))
+  ;({ CompetitionPageContent } = await server.ssrLoadModule("/src/features/competitions/CompetitionPageContent.tsx"))
+  ;({ filterJudgeAssignmentCompetitions } = await server.ssrLoadModule(
+    "/src/features/competitions/competitionPageModel.ts",
+  ))
 })
 
 afterEach(() => {
   cleanup()
   globalThis.fetch = originalFetch
+  dom.window.matchMedia = originalMatchMedia
 })
 
 after(async () => {
@@ -160,6 +168,145 @@ test("active and archived tabs filter competitions by archived status", async ()
 
   await userEvent.setup().click(view.getByRole("tab", { name: "Aktive" }))
   assert.deepEqual(ids(), new Set(["planning", "completed"]))
+})
+
+test("all-competitions bottom-nav destination opens the all-competitions section on mobile", async () => {
+  dom.window.matchMedia = (query) => ({
+    matches: query === "(max-width: 639px)",
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  })
+  const view = render(
+    createElement(
+      MemoryRouter,
+      { initialEntries: ["/konkurranser"] },
+      createElement(
+        "div",
+        null,
+        createElement(Link, { to: "/konkurranser#all-competitions" }, "Alle konkurranser"),
+        createElement(CompetitionPageContent, {
+          model: {
+            status: "ready",
+            profile: { roles: [], organizations: [] },
+            competitions: [
+              { id: "one", name: "Konkurranse én", status: "PLANNING", styleVersions: [] },
+              { id: "two", name: "Konkurranse to", status: "REGISTRATION", styleVersions: [] },
+            ],
+            view: { kind: "list" },
+            ownEntriesLoading: false,
+          },
+          listRef: { current: null },
+        }),
+      ),
+    ),
+  )
+  assert.equal(view.container.querySelector("#all-competitions").open, false)
+  await userEvent.setup().click(view.getByRole("link", { name: "Alle konkurranser" }))
+  await waitFor(() => assert.equal(view.container.querySelector("#all-competitions").open, true))
+})
+
+test("all-competitions section is hidden when there is only one competition", () => {
+  dom.window.matchMedia = (query) => ({
+    matches: query === "(max-width: 639px)",
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  })
+  const view = render(
+    createElement(
+      MemoryRouter,
+      null,
+      createElement(CompetitionPageContent, {
+        model: {
+          status: "ready",
+          profile: { roles: [], organizations: [] },
+          competitions: [{ id: "one", name: "Konkurranse én", status: "PLANNING", styleVersions: [] }],
+          view: { kind: "list" },
+          ownEntriesLoading: false,
+        },
+        listRef: { current: null },
+      }),
+    ),
+  )
+  assert.equal(view.container.querySelector("#all-competitions"), null)
+})
+
+test("mobile judge tab shows only competitions with an actual assignment", () => {
+  dom.window.matchMedia = (query) => ({
+    matches: query === "(max-width: 639px)",
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+  })
+  const competitions = [
+    { id: "assigned", name: "Tildelt konkurranse", status: "JUDGING", styleVersions: [] },
+    { id: "other", name: "Annen pågående konkurranse", status: "JUDGING", styleVersions: [] },
+  ]
+  const visible = filterJudgeAssignmentCompetitions(competitions, ["assigned"])
+  const view = render(
+    createElement(
+      MemoryRouter,
+      { initialEntries: ["/konkurranser?mobil=dommer"] },
+      createElement(CompetitionPageContent, {
+        model: {
+          status: "ready",
+          profile: { roles: [], organizations: [] },
+          competitions: visible,
+          view: { kind: "list" },
+          ownEntriesLoading: false,
+        },
+        listRef: { current: null },
+      }),
+    ),
+  )
+  assert.ok(view.getByText("Tildelt konkurranse"))
+  assert.equal(view.queryByText("Annen pågående konkurranse"), null)
+  assert.equal(view.container.querySelector(".mobile-start-screen") !== null, true)
+})
+
+test("mobile judge flow opens the assigned competition and renders its assigned entries", async () => {
+  dom.window.matchMedia = (query) => ({ matches: query === "(max-width: 639px)", media: query, addEventListener() {}, removeEventListener() {} })
+  const assignment = {
+    id: "assignment-1", entryId: "entry-1", style: { categoryNumber: 1, code: "1A", name: "Pilsner", guidelineName: "Styleguide", versionLabel: "2025", categoryName: "Lys lager" },
+    review: null, round: { id: "round-1", name: "Runde 1", siteName: "Bord 1", stage: "PRELIMINARY", closed: false },
+    beverageType: "CIDER", judgeName: "Dommer", judgeQualifications: [], customFields: [],
+  }
+  let savedReview
+  globalThis.fetch = async (input, init = {}) => {
+    const url = typeof input === "string" ? input : input.url
+    const method = init.method ?? input.method
+    if (url.includes("judge-assignments/assignment-1") && method === "PUT") {
+      savedReview = JSON.parse(init.body ?? await input.clone().text())
+      return new Response(null, { status: 200 })
+    }
+    return new Response(JSON.stringify([assignment]), { status: 200, headers: { "content-type": "application/json" } })
+  }
+  const competition = { id: "assigned", name: "Tildelt konkurranse", organizationId: "org-1", organizerId: null, coOrganizerIds: [], status: "JUDGING", eventDate: null, registrationDeadline: null, description: null, styleVersions: [], judgingStages: ["PRELIMINARY"], preliminaryAdvances: 1, categoryFinalAdvances: 1, shareCategoryReviews: false, showJudgeNames: false, hasEntries: true, hasJudgingBeenDone: false }
+  const profile = { id: "judge-1", roles: [], organizations: [{ id: "org-1", roles: ["JUDGE"] }] }
+  const store = configureStore({ reducer: { [authApi.reducerPath]: authApi.reducer }, middleware: (getDefault) => getDefault().concat(authApi.middleware) })
+  const Screen = () => {
+    const location = useLocation()
+    const params = new URLSearchParams(location.search)
+    if (params.has("konkurranse")) return createElement(CompetitionDetailView, { context: {
+      selected: competition, profile, ownEntryIds: [], ownEntriesLoading: false, onBack: () => {}, onEdit: () => {}, onStatusChange: async () => {}, refreshSession: async () => {},
+    } })
+    return createElement("div", null,
+      createElement(CompetitionPageContent, { model: { status: "ready", profile, competitions: filterJudgeAssignmentCompetitions([competition], ["assigned"]), view: { kind: "list" }, ownEntriesLoading: false }, listRef: { current: null } }),
+    )
+  }
+  const view = render(createElement(Provider, { store }, createElement(MemoryRouter, { initialEntries: ["/konkurranser?mobil=dommer"] }, createElement(Screen))))
+  const user = userEvent.setup()
+  await user.click(view.getByRole("link", { name: /Tildelt konkurranse/ }))
+  await view.findByRole("tab", { name: /judge/i }).catch(async () => view.findByRole("tabpanel"))
+  await waitFor(() => assert.ok(view.getByText(/Pilsner/)))
+  assert.ok(view.getByText(/ENTRY1/))
+  await user.click(view.getByRole("button", { name: "Bedøm bidrag" }))
+  await user.clear(view.container.querySelector('input[name="score"]'))
+  await user.type(view.container.querySelector('input[name="score"]'), "42")
+  await user.click(view.getByRole("button", { name: "Lagre" }))
+  await waitFor(() => assert.equal(savedReview?.score, 42))
+  assert.ok(view.getByText(/lagret/i))
 })
 
 test("return to registration is disabled after the registration deadline", async () => {

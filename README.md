@@ -16,6 +16,10 @@ npm run dev
 
 API-adressen velges fra domenet i nettleseren: lokal utvikling bruker Vite-proxyen til backend på port 8080, test bruker `https://test.bryggerkonkurranse.no:9090`, og produksjon bruker `https://bryggerkonkurranse.no:8080`. Bygg frontend én gang med `npm run build` og bruk samme `dist/`-artefakt i begge miljøene. Test og produksjon bruker cross-origin cookies; backendens CORS-oppsett tillater bare frontend-originen for det aktive miljøet.
 
+## Apache-produksjonsserver
+
+`public/.htaccess` kopieres til `dist/.htaccess` ved bygging. Apache må ha `mod_rewrite` aktivert og tillate `AllowOverride FileInfo` for frontendens document root. Regelen beholder HTTP-status 401, 403 og 404 på de tilsvarende sidene, returnerer 404 for ukjente React-ruter, og sender gyldige React-ruter til `index.html` med status 200. URL-fragmenter som `#all-competitions` håndteres i nettleseren og krever ingen egen Apache-regel.
+
 ## OpenAPI og TypeScript-klient
 
 Frontendbygget bruker den lokalt genererte TypeScript-klienten under `frontend/src/api/generated/` og trenger språkfilene fra backend. Ingen backendserver trenger å kjøre under byggingen når du har eksportert OpenAPI på forhånd. Generer klienten på nytt når API-et endres. Fra frontendkatalogen kan du bruke `OPENAPI_FILE=/absolutt/sti/til/openapi.json npm run generate:api` med en eksportert spesifikasjon. Generatoren lager også Zod-skjemaer i `frontend/src/api/generated/zod.gen.ts`. Alternativt kan du bruke `npm run generate:api` mot en kjørende backend; den leser `http://127.0.0.1:8080/v3/api-docs` som standard, og `OPENAPI_URL` kan brukes for en annen adresse.

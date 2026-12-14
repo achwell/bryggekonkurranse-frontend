@@ -7,6 +7,7 @@ import { LoggedInHeader } from "@/app/header/LoggedInHeader"
 import { paths } from "@/app/paths"
 import { getLanguage, setLanguage, type Language } from "@/i18n/language"
 import { t } from "@/i18n/messages"
+import { useIsMobile } from "@/shared/useIsMobile"
 
 const LanguageFlag = ({ language }: { language: Language }) =>
   language === "nb" ? (
@@ -35,12 +36,22 @@ type Props = {
   onLogout: () => void
 }
 
-const Header: FC<Props> = ({ organizations = [], isAdmin, isMaster, signedIn, logoutDisabled, logoutFailed, onLogout }: Props) => {
+const Header: FC<Props> = ({
+  organizations = [],
+  isAdmin,
+  isMaster,
+  signedIn,
+  logoutDisabled,
+  logoutFailed,
+  onLogout,
+}: Props) => {
   const linkClass =
     "site-nav-link flex min-h-11 items-center rounded-sm px-3 text-sm font-semibold text-accent-strong hover:bg-surface-highlight"
   const selectedOrganizationId = localStorage.getItem("selectedOrganizationId")
-  const activeOrganization = organizations.find((organization) => organization.id === selectedOrganizationId) ?? organizations[0]
+  const activeOrganization =
+    organizations.find((organization) => organization.id === selectedOrganizationId) ?? organizations[0]
   const language = getLanguage()
+  const isMobile = useIsMobile()
   const menu = useRef<HTMLDetailsElement>(null)
   const menuButton = useRef<HTMLElement>(null)
   const closeMenu = () => {
@@ -75,9 +86,34 @@ const Header: FC<Props> = ({ organizations = [], isAdmin, isMaster, signedIn, lo
             to={paths.home}
             className="min-w-0 flex-1 wrap-anywhere rounded-sm font-serif text-base font-bold tracking-tight sm:text-2xl"
           >
-            {signedIn && activeOrganization?.logoDataUrl && <img className="mr-2 inline-block size-8 object-contain align-middle" src={activeOrganization.logoDataUrl} alt={t("organizationLogo")} />}
+            {signedIn && activeOrganization?.logoDataUrl && (
+              <img
+                className="mr-2 inline-block size-8 object-contain align-middle"
+                src={activeOrganization.logoDataUrl}
+                alt={t("organizationLogo")}
+              />
+            )}
             {signedIn && activeOrganization ? activeOrganization.name : t("appTitle")}
           </Link>
+          {isMobile && signedIn && organizations.length > 1 && (
+            <label className="mobile-org-picker sm:hidden">
+              <span className="sr-only">{t("organization")}</span>
+              <select
+                aria-label={t("organization")}
+                value={activeOrganization?.id ?? ""}
+                onChange={(event) => {
+                  localStorage.setItem("selectedOrganizationId", event.target.value)
+                  window.location.reload()
+                }}
+              >
+                {organizations.map((organization) => (
+                  <option key={organization.id} value={organization.id}>
+                    {organization.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <fieldset aria-label={t("language")} className="flex shrink-0 items-center gap-0.5 sm:gap-1">
             {(["nb", "en"] as const).map((option) => (
               <button
@@ -103,7 +139,7 @@ const Header: FC<Props> = ({ organizations = [], isAdmin, isMaster, signedIn, lo
               </button>
             ))}
           </fieldset>
-          {signedIn !== undefined && (
+          {!isMobile && signedIn !== undefined && (
             <details ref={menu} className="group relative shrink-0">
               <summary
                 ref={menuButton}

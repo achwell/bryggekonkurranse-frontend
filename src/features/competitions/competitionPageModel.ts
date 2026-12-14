@@ -2,6 +2,9 @@ import type { CompetitionDetails, Profile } from "@/types"
 
 import { resolveCompetitionPageView, type CompetitionPageView } from "./competitionPageView"
 
+export const filterJudgeAssignmentCompetitions = (competitions: CompetitionDetails[], assignmentIds?: string[]) =>
+  competitions.filter(({ id }) => assignmentIds?.includes(id))
+
 export type CompetitionPageModel =
   | { status: "loading"; refetch: () => unknown; profile: Profile; refreshSession: () => Promise<void> }
   | { status: "error"; refetch: () => unknown; profile: Profile; refreshSession: () => Promise<void> }

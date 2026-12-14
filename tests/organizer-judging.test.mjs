@@ -1,14 +1,14 @@
-import assert from 'node:assert/strict';
-import { after, afterEach, before, test } from 'node:test';
+import assert from "node:assert/strict"
+import { after, afterEach, before, test } from "node:test"
 
-import { configureStore } from '@reduxjs/toolkit';
-import { JSDOM } from 'jsdom';
-import { createElement } from 'react';
-import { Provider } from 'react-redux';
-import { MemoryRouter, useLocation } from 'react-router';
-import { createServer } from 'vite';
+import { configureStore } from "@reduxjs/toolkit"
+import { JSDOM } from "jsdom"
+import { createElement } from "react"
+import { Provider } from "react-redux"
+import { MemoryRouter, useLocation } from "react-router"
+import { createServer } from "vite"
 
-import { readCatalog } from '../scripts/message-catalogs.mjs';
+import { readCatalog } from "../scripts/message-catalogs.mjs"
 
 const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost" })
 globalThis.window = dom.window
@@ -527,14 +527,39 @@ test("published reviews expand below their entry and PDF links use the selected 
 })
 
 test("organisers can download the published competition report as PDF and CSV", async () => {
-  const results = [{ entryId: "e1", rank: 1, name: "Sommerøl", breweryName: "Bryggeri A", style: { categoryNumber: 1, code: "A", name: "Lager" }, averageScore: 42.5, reviewCount: 3 }]
+  const results = [
+    {
+      entryId: "e1",
+      rank: 1,
+      name: "Sommerøl",
+      breweryName: "Bryggeri A",
+      style: { categoryNumber: 1, code: "A", name: "Lager" },
+      averageScore: 42.5,
+      reviewCount: 3,
+    },
+  ]
   globalThis.fetch = async (request) => {
     const path = new URL(request.url).pathname
-    const body = path.endsWith("/preview") ? { results: [], unscoredEntries: 0, pendingReviews: 0, rounds: [] } : { publishedAt: "2026-11-25T12:00:00Z", results, unscoredEntries: 0 }
+    const body = path.endsWith("/preview")
+      ? { results: [], unscoredEntries: 0, pendingReviews: 0, rounds: [] }
+      : { publishedAt: "2026-11-25T12:00:00Z", results, unscoredEntries: 0 }
     return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } })
   }
-  const store = configureStore({ reducer: { [authApi.reducerPath]: authApi.reducer }, middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(authApi.middleware) })
-  const view = render(createElement(Provider, { store }, createElement(CompetitionResults, { competitionId: "competition-1", canPublish: true, refreshSession: async () => {} })))
+  const store = configureStore({
+    reducer: { [authApi.reducerPath]: authApi.reducer },
+    middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(authApi.middleware),
+  })
+  const view = render(
+    createElement(
+      Provider,
+      { store },
+      createElement(CompetitionResults, {
+        competitionId: "competition-1",
+        canPublish: true,
+        refreshSession: async () => {},
+      }),
+    ),
+  )
   const pdf = await view.findByRole("link", { name: "Last ned PDF-rapport" })
   assert.equal(pdf.getAttribute("href"), "/api/v1/competitions/competition-1/results/report.pdf")
   const csv = view.getByRole("link", { name: "Last ned Excel-rapport (CSV)" })
@@ -1043,7 +1068,8 @@ test("keeps user table filters, sorting and current page when cancelling or savi
       users[2].profile = (await request.json()).profile
       return Response.json(users[2])
     }
-    if (request.method === "PUT" && path === "/api/v1/admin/users/organizations/org/memberships") return new Response(null, { status: 204 })
+    if (request.method === "PUT" && path === "/api/v1/admin/users/organizations/org/memberships")
+      return new Response(null, { status: 204 })
     throw new Error(`Unexpected request: ${request.method} ${path}`)
   }
   const view = render(
@@ -1130,7 +1156,11 @@ test("toggles a judge's active status from user administration", async () => {
     createElement(
       MemoryRouter,
       null,
-      createElement(AdminUsers, { currentUserId: "admin", refreshSession: async () => {}, organizations: [{ id: "org", name: "Demo", roles: ["ADMIN"] }] }),
+      createElement(AdminUsers, {
+        currentUserId: "admin",
+        refreshSession: async () => {},
+        organizations: [{ id: "org", name: "Demo", roles: ["ADMIN"] }],
+      }),
     ),
   )
 

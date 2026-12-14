@@ -325,7 +325,11 @@ test("competition judging is available only to authorised organisers", async () 
     return new Response(JSON.stringify(payload), { headers: { "content-type": "application/json" } })
   }
   const viewFor = (id, roles) => {
-    const profile = { id, roles: roles.includes("BREWER") ? roles : [], organizations: [{ id: "org", name: "Demo", roles }] }
+    const profile = {
+      id,
+      roles: roles.includes("BREWER") ? roles : [],
+      organizations: [{ id: "org", name: "Demo", roles }],
+    }
     return render(
       createElement(
         Provider,
@@ -333,9 +337,16 @@ test("competition judging is available only to authorised organisers", async () 
         createElement(
           MemoryRouter,
           { initialEntries: ["/konkurranser?konkurranse=competition-1"] },
-          createElement(Routes, null,
-            createElement(Route, { element: createElement(Outlet, { context: { profile, refreshSession: async () => {} } }) },
-              createElement(Route, { path: "*", element: createElement(Competitions, { profile, refreshSession: async () => {} }) }),
+          createElement(
+            Routes,
+            null,
+            createElement(
+              Route,
+              { element: createElement(Outlet, { context: { profile, refreshSession: async () => {} } }) },
+              createElement(Route, {
+                path: "*",
+                element: createElement(Competitions, { profile, refreshSession: async () => {} }),
+              }),
             ),
           ),
         ),

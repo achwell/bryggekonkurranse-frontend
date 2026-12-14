@@ -1,10 +1,14 @@
+import { skipToken } from "@reduxjs/toolkit/query"
 import clsx from "clsx"
 import { useEffect, useState } from "react"
 import { Outlet, useLocation, useOutletContext } from "react-router"
 
 import { Header } from "@/app/header/Header"
+import { MobileBottomNav } from "@/app/MobileBottomNav"
 import { useLogoutMutation, useProfileQuery } from "@/features/auth/sessionApi"
+import { useCompetitionsQuery } from "@/features/competitions/competitionsApi"
 import { t } from "@/i18n/messages"
+import { useIsMobile } from "@/shared/useIsMobile"
 import type { Profile } from "@/types"
 
 import { paths } from "./paths"
@@ -25,7 +29,11 @@ export const Layout = () => {
     localStorage.getItem("selectedOrganizationId"),
   )
 
-  const { pathname } = useLocation()
+  const { pathname, search, hash } = useLocation()
+  const isMobile = useIsMobile()
+  const activeOrganizationId =
+    profile?.organizations.find((org) => org.id === selectedOrganizationId)?.id ?? profile?.organizations[0]?.id
+  const { data: competitions } = useCompetitionsQuery(profile ? activeOrganizationId : skipToken)
   const compactForm = [
     paths.login,
     paths.registration,
@@ -100,6 +108,15 @@ export const Layout = () => {
           )}
         </div>
       </main>
+      {isMobile && profile && (
+        <MobileBottomNav
+          profile={profile}
+          pathname={pathname}
+          search={search}
+          hash={hash}
+          competitionCount={competitions?.length ?? 0}
+        />
+      )}
     </div>
   )
 }

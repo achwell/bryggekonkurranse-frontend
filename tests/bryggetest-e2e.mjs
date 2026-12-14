@@ -712,7 +712,10 @@ try {
   console.log("Adminflyt: JUDGE i begge organisasjoner bekreftet")
 
   assert.equal(await logout(), 204)
-  assert.ok(process.env.E2E_MASTER_EMAIL && process.env.E2E_MASTER_PASSWORD, "The E2E master credentials must be provided")
+  assert.ok(
+    process.env.E2E_MASTER_EMAIL && process.env.E2E_MASTER_PASSWORD,
+    "The E2E master credentials must be provided",
+  )
   await signIn(process.env.E2E_MASTER_EMAIL, process.env.E2E_MASTER_PASSWORD)
   await waitFor("the E2E user to have the MASTER role", () =>
     evaluate(
@@ -1148,9 +1151,7 @@ try {
     message: "feil i brukeradministrasjonen",
     recovered: () => evaluate(`!!document.querySelector(${JSON.stringify(roleFilter)})`),
   })
-  assert.deepEqual(await visibleUserNames(), [
-    ...Array.from({ length: 8 }, (_, index) => `Brygger 0${8 - index}`),
-  ])
+  assert.deepEqual(await visibleUserNames(), [...Array.from({ length: 8 }, (_, index) => `Brygger 0${8 - index}`)])
 
   await focus(menuTrigger)
   await pressKey("Enter")

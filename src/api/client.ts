@@ -92,7 +92,13 @@ export const setOrganizationMembership = (
     throwOnError: true,
   })
 
-export type OrganizationRecord = { id: string; name: string; organizationNumber: string; logoDataUrl: string | null; locked: boolean }
+export type OrganizationRecord = {
+  id: string
+  name: string
+  organizationNumber: string
+  logoDataUrl: string | null
+  locked: boolean
+}
 
 export const listOrganizations = async (): Promise<OrganizationRecord[]> => {
   const response = (await client.get({ url: "/api/v1/admin/organizations", throwOnError: true })) as unknown as {

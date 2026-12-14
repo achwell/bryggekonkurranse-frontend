@@ -1,5 +1,5 @@
 import { useRef, useState } from "react"
-import { Link } from "react-router"
+import { Link, useSearchParams } from "react-router"
 
 import { paths } from "@/app/paths"
 import { JudgeAssignments } from "@/features/judging/JudgeAssignments"
@@ -25,8 +25,13 @@ type Props = { context: DetailContext }
 
 export const CompetitionDetailView = (props: Props) => {
   const { selected, profile, onBack, onEdit, onStatusChange, refreshSession, ownEntryIds } = props.context
+  const [searchParams] = useSearchParams()
   const { canManage, canManageOrganizers } = useCompetitionAccess(profile)
-  const [activeTab, setActiveTab] = useState<CompetitionTab>("results")
+  const [activeTab, setActiveTab] = useState<CompetitionTab>(() => {
+    if (searchParams.get("mobil") === "dommer") return "judging"
+    if (searchParams.get("mobil") === "brygger") return "entries"
+    return "results"
+  })
   const [statusChangeError, setStatusChangeError] = useState(false)
   const today = useOsloToday()
   const tabRefs = useRef(new Map<string, HTMLButtonElement>())
@@ -162,10 +167,36 @@ export const CompetitionDetailView = (props: Props) => {
         )}
       </div>
       <div className="grid gap-4">
+        <nav className="mobile-role-home grid gap-2 sm:hidden" aria-label={t("competitionStatus")}>
+          {tabs.some(({ id }) => id === "judging") && (
+            <button type="button" className="mobile-role-action" onClick={() => setActiveTab("judging")}>
+              <span className="mobile-role-icon" aria-hidden="true">
+                ✦
+              </span>
+              <span>
+                <strong>{t("myJudgingAssignments")}</strong>
+                <small>{t("reviewEntry")}</small>
+              </span>
+              <span aria-hidden="true">›</span>
+            </button>
+          )}
+          {tabs.some(({ id }) => id === "entries") && (
+            <button type="button" className="mobile-role-action" onClick={() => setActiveTab("entries")}>
+              <span className="mobile-role-icon" aria-hidden="true">
+                ◉
+              </span>
+              <span>
+                <strong>{t("myEntries")}</strong>
+                <small>{t("enterAnItem")}</small>
+              </span>
+              <span aria-hidden="true">›</span>
+            </button>
+          )}
+        </nav>
         <div
           role="tablist"
           aria-label={selected.name}
-          className="flex gap-2 overflow-x-auto border-b border-line-subtle"
+          className="competition-tabs flex gap-2 overflow-x-auto border-b border-line-subtle"
         >
           {tabs.map((tab, index) => (
             <button

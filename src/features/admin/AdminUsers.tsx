@@ -22,7 +22,9 @@ export const AdminUsers = ({
   refreshSession: () => Promise<void>
   organizations?: { id: string; name: string; roles: string[] }[]
 }) => {
-  const [organizationId, setOrganizationId] = useState(organizations.find((org) => org.roles.includes("ADMIN"))?.id ?? organizations[0]?.id ?? "")
+  const [organizationId, setOrganizationId] = useState(
+    organizations.find((org) => org.roles.includes("ADMIN"))?.id ?? organizations[0]?.id ?? "",
+  )
   const [view, setView] = useState<View>({ kind: "list" })
   const [request, setRequest] = useState(0)
   const [result, setResult] = useState<{
@@ -189,7 +191,22 @@ export const AdminUsers = ({
       )}
       <div ref={list} hidden={view.kind !== "list"}>
         <h1>{t("userAdministration")}</h1>
-        {organizations.length > 0 && <label className="mb-4 block">{t("organization")}<select className="ml-3 rounded border p-2" value={organizationId} onChange={(event) => setOrganizationId(event.target.value)}>{organizations.map((org) => <option key={org.id} value={org.id}>{org.name}</option>)}</select></label>}
+        {organizations.length > 0 && (
+          <label className="mb-4 block">
+            {t("organization")}
+            <select
+              className="ml-3 rounded border p-2"
+              value={organizationId}
+              onChange={(event) => setOrganizationId(event.target.value)}
+            >
+              {organizations.map((org) => (
+                <option key={org.id} value={org.id}>
+                  {org.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {active?.users && (
           <button type="button" className={`${primaryButton} mb-4 block`} onClick={() => open({ kind: "create" })}>
             {t("createUser")}

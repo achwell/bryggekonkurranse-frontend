@@ -11,7 +11,7 @@ export const Component = () => {
   const { profile } = useRouteSession()
   if (!profile) return <Navigate to={paths.login} replace />
   if (!profile.roles.includes("MASTER")) {
-    return <StatusPage title={t("forbiddenPageTitle")} message={t("forbiddenPageMessage")} />
+    return <StatusPage statusCode={403} title={t("forbiddenPageTitle")} message={t("forbiddenPageMessage")} />
   }
   return <Organizations />
 }
