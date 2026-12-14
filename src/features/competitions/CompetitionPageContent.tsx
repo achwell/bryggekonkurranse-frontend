@@ -16,9 +16,9 @@ export const CompetitionPageContent = ({
   model: Extract<CompetitionPageModel, { status: "ready" }>
   listRef: RefObject<HTMLDivElement | null>
 }) => {
-  const [showAll, setShowAll] = useState(false)
   const isMobile = useIsMobile()
   const location = useLocation()
+  const [showAll, setShowAll] = useState(() => location.hash === "#all-competitions")
   const roleView = new URLSearchParams(location.search).get("mobil")
   useEffect(() => {
     if (location.hash === "#all-competitions") setShowAll(true)
