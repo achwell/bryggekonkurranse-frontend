@@ -436,7 +436,7 @@ try {
   const revealCompetitionList = async () => {
     if (await evaluate(competitionListReady)) return
     if (await evaluate(`!!document.querySelector("main #all-competitions button")`)) {
-      await evaluate(`document.querySelector("main #all-competitions button").click()`)
+      await send("Page.navigate", { url: base + "/konkurranser#all-competitions" })
     }
   }
   await revealCompetitionList()
