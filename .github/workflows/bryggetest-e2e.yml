@@ -10,6 +10,8 @@ jobs:
   bryggetest:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      MAVEN_ARGS: --settings frontend/.github/maven-settings.xml
     steps:
       - uses: actions/checkout@v7
         with:
