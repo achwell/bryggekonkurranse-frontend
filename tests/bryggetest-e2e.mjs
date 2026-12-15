@@ -477,6 +477,9 @@ try {
       main: document.querySelector("main")?.innerText.slice(0, 500),
     })`), { cause: error })
   })
+  await waitFor("the desktop competition sort button", () =>
+    evaluate(`!!document.querySelector(${JSON.stringify(sortHeader + " button")})`),
+  )
   await evaluate(`document.querySelector(${JSON.stringify(sortHeader + " button")}).click()`)
   await waitFor("descending competition names", () =>
     evaluate(`document.querySelector(${JSON.stringify(sortHeader)})?.ariaSort === "descending"`),
