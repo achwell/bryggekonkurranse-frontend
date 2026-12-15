@@ -974,7 +974,10 @@ test("updates the registration deadline when the Oslo date changes", async () =>
     await view.findByRole("heading", { name: entry.name })
     assert.equal(view.queryByText("Påmeldingsfristen er utløpt."), null)
 
-    await act(async () => updateToday())
+    await act(async () => {
+      now = originalDate.parse("2026-12-07T23:00:00Z")
+      updateToday()
+    })
 
     assert.ok(view.getByText("Påmeldingsfristen er utløpt."))
     assert.equal(view.queryByRole("button", { name: "Slett påmelding" }), null)
@@ -1241,6 +1244,37 @@ test("ignores whitespace-only differences within style text, profiles and catego
     }),
   )
   assert.ok(view.getByText(/Test\s+kategori\s+· Endret/))
+})
+
+test("treats a style with the same code and a new name as removed and added", async () => {
+  const { StyleVersionChanges } = await server.ssrLoadModule("/src/features/style-guidelines/StyleVersionChanges.tsx")
+  const category = (styles) => [{ number: 4, name: "Lys Ale", styles }]
+  const view = render(
+    createElement(StyleVersionChanges, {
+      before: category([
+        { code: "E", name: "California common/Steam beer", entryFields: [] },
+        { code: "F", name: "Kölsch", entryFields: [] },
+      ]),
+      after: category([
+        { code: "E", name: "Kölsch", entryFields: [] },
+        { code: "F", name: "Irsk rød", entryFields: [] },
+      ]),
+      positionalCodes: false,
+    }),
+  )
+
+  const categoryDetails = view.getByText(/4\. Lys Ale · Endret/).parentElement
+  await act(async () => {
+    categoryDetails.open = true
+    categoryDetails.dispatchEvent(new dom.window.Event("toggle"))
+  })
+  assert.ok(view.getByText(/4E · California common\/Steam beer · Fjernet/))
+  const summaries = [...view.container.querySelectorAll("summary")].map((summary) => summary.textContent)
+  assert.ok(summaries.includes("4F → 4E · Kölsch · Endret"))
+  assert.ok(summaries.includes("4F · Irsk rød · Lagt til"))
+  const kolschSummary = [...view.container.querySelectorAll("summary")].find((summary) => summary.textContent === "4F → 4E · Kölsch · Endret")
+  assert.equal(kolschSummary.querySelector("mark")?.className.includes("bg-red-100"), true)
+  assert.equal(kolschSummary.querySelectorAll("mark")[1]?.className.includes("bg-green-100"), true)
 })
 
 test("marks changed words and numbers without including whitespace or shared words", async () => {
