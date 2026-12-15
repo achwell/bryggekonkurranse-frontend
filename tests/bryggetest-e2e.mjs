@@ -792,12 +792,12 @@ try {
   await evaluate(`Array.from(${updatedOrganizationRow}.querySelectorAll("button"))
     .find(button => button.textContent.trim() === "Lagre endringer").click()`)
   await waitFor("MASTER to save the organization update", () =>
-    evaluate(`document.querySelector('main [role="status"]')?.textContent === "Organisasjonen er oppdatert."`),
+    evaluate(`document.querySelector("main output.notice")?.textContent === "Organisasjonen er oppdatert."`),
   )
   await evaluate(`Array.from(${updatedOrganizationRow}.querySelectorAll("button"))
     .find(button => button.textContent.trim() === "Slett").click()`)
   await waitFor("MASTER to delete an organization", () =>
-    evaluate(`document.querySelector('main [role="status"]')?.textContent === "Organisasjonen er slettet." &&
+    evaluate(`document.querySelector("main output.notice")?.textContent === "Organisasjonen er slettet." &&
       !Array.from(document.querySelectorAll("main li input")).some(input => input.value === ${JSON.stringify(`${organizationName} endret`)})`),
   ).catch(async (error) => {
     const state = await evaluate(`Promise.all([
