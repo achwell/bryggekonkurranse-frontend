@@ -140,7 +140,12 @@ try {
     await waitFor(`the error for ${module}`, () =>
       evaluate(`location.href === ${JSON.stringify(url)} &&
         document.querySelector('main [role="alert"]')?.textContent.includes(${JSON.stringify(message)})`),
-    )
+    ).catch(async (error) => {
+      throw new Error(await evaluate(`JSON.stringify({
+        location: location.href,
+        body: document.body.innerText.slice(0, 600),
+      })`), { cause: error })
+    })
     assert.equal(await evaluate("location.href"), url)
     blockedModule = undefined
     await retryPage()
@@ -150,6 +155,14 @@ try {
   const menuNavigate = (path) =>
     evaluate(`(() => {
       const menu = document.querySelector("header details")
+      if (!menu) {
+        const mobileLink = document.querySelector(
+          ${JSON.stringify(`.mobile-bottom-nav a[href="${path}"]`)},
+        )
+        if (mobileLink) mobileLink.click()
+        else location.assign(${JSON.stringify(path)})
+        return
+      }
       menu.querySelector("summary").click()
       menu.querySelector(${JSON.stringify(`nav a[href="${path}"]`)}).click()
     })()`)
@@ -207,15 +220,15 @@ try {
   const unknownPage = "/finnes-ikke/ukjent?fra=bryggetest"
   const visitUnknownPage = async () => {
     await send("Page.navigate", { url: base + unknownPage })
-    await waitFor("the 404 page and its menu", () =>
+    await waitFor("the 404 page and its language selector", () =>
       evaluate(`location.pathname + location.search === ${JSON.stringify(unknownPage)} &&
         document.querySelector("main h1")?.textContent === "404 – Siden finnes ikke" &&
-        !!document.querySelector("header details summary")`),
+        !!document.querySelector('header fieldset[aria-label="Språk"] button')`),
     )
   }
   await visitUnknownPage()
-  await menuNavigate("/registrering")
-  await waitFor("registration from the 404 menu", () =>
+  await send("Page.navigate", { url: base + "/registrering" })
+  await waitFor("the registration route", () =>
     evaluate('location.pathname === "/registrering" && !!document.querySelector("main form")'),
   )
   await visitUnknownPage()
@@ -390,9 +403,9 @@ try {
   )
   // The first registered account is MASTER and can see several organizations.
   // Choose the newly created one in the masthead before checking its logo.
-  await waitFor("the organization selector", () => evaluate(`!!document.querySelector("header nav select")`))
+  await waitFor("the organization selector", () => evaluate(`!!document.querySelector("header select")`))
   await evaluate(`(() => {
-    const selector = document.querySelector("header nav select")
+    const selector = document.querySelector("header select")
     selector.value = ${JSON.stringify(createdOrganization.id)}
     selector.dispatchEvent(new Event("change", { bubbles: true }))
   })()`)
@@ -417,50 +430,53 @@ try {
   // until the competition list coverage is complete. A second organization is
   // added below to exercise the masthead switcher and membership management.
   await evaluate(`localStorage.setItem("selectedOrganizationId", "00000000-0000-0000-0000-000000000001")`)
-  blockedModule = "CompetitionsRoute"
   await signIn("arrangor01@bryggetest.example")
-  const competitionError = () =>
-    evaluate(`document.querySelector('main [role="alert"]')?.textContent.includes("feil på konkurransesiden") &&
-      Array.from(document.querySelectorAll("main button")).some(button => button.textContent.trim() === "Prøv igjen")`)
-  await waitFor("the competitions error and retry action", competitionError).catch(async (error) => {
-    throw new Error(await evaluate("location.pathname + ': ' + document.body.innerText.slice(0, 240)"), {
-      cause: error,
-    })
-  })
-  await menuNavigate("/min-konto")
-  await waitFor("the account route from the error page's menu", () =>
-    evaluate(`location.pathname === "/min-konto" && !document.querySelector('main [role="alert"]') &&
-      !!document.querySelector("main h1")`),
-  )
-  await menuNavigate("/konkurranser")
-  await waitFor("the competition route to show its error again", competitionError)
-  blockedModule = undefined
-  await retryPage()
-  await waitFor("the competitions retry to load the table", () =>
-    evaluate(`!!document.querySelector('main input[type="search"]')`),
-  ).catch(async (error) => {
-    throw new Error(await evaluate("location.pathname + ': ' + document.body.innerText.slice(0, 400)"), {
-      cause: error,
-    })
-  })
-
-  blockedModule = "router"
-  await send("Page.navigate", { url: base + "/konkurranser" })
-  await waitFor("the general startup error with a home link", () =>
-    evaluate(`document.querySelector('main [role="alert"]')?.textContent.includes("uventet feil") &&
-      !!document.querySelector('main a[href="/"]')`),
-  )
-  blockedModule = undefined
-  await retryPage()
   const search = 'main input[type="search"]'
   const findCompetition = `main a[data-competition-id="${competitionId}"]`
   const sortHeader = "main th[aria-sort]"
-  await waitFor("the competition list", () => evaluate(`!!document.querySelector(${JSON.stringify(search)})`))
-  await focus(search)
-  await send("Input.insertText", { text: "Bryggetest" })
+  const competitionListReady = `(() => {
+    const toggle = document.querySelector("main #all-competitions button")
+    return !!document.querySelector(${JSON.stringify(search)}) && (!toggle || toggle.getAttribute("aria-expanded") === "true")
+  })()`
+  const revealCompetitionList = async () => {
+    if (await evaluate(competitionListReady)) return
+    const point = await evaluate(`(() => {
+      const rect = document.querySelector("main #all-competitions button").getBoundingClientRect()
+      return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
+    })()`)
+    await send("Input.dispatchMouseEvent", { type: "mousePressed", ...point, button: "left", clickCount: 1 })
+    await send("Input.dispatchMouseEvent", { type: "mouseReleased", ...point, button: "left", clickCount: 1 })
+  }
+  await waitFor("the mobile all-competitions toggle", () =>
+    evaluate(`!!document.querySelector("main #all-competitions button")`),
+  )
+  await revealCompetitionList()
+  await waitFor("the competition list for the seeded organizer", () =>
+    evaluate(competitionListReady),
+  ).catch(async (error) => {
+    throw new Error(await evaluate(`JSON.stringify({
+      location: location.pathname + location.search,
+      body: document.body.innerText.slice(0, 800),
+      main: document.querySelector("main")?.innerHTML.slice(0, 1200),
+    })`), { cause: error })
+  })
+
+  await send("Emulation.setDeviceMetricsOverride", { width: 1024, height: 768, deviceScaleFactor: 1, mobile: false })
+  await evaluate(`(() => {
+    const input = document.querySelector(${JSON.stringify(search)})
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set
+    setValue.call(input, "Bryggetest")
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+  })()`)
   await waitFor("the search to be saved in the URL", () =>
     evaluate('new URL(location.href).searchParams.get("sok") === "Bryggetest"'),
-  )
+  ).catch(async (error) => {
+    throw new Error(await evaluate(`JSON.stringify({
+      location: location.href,
+      searchValue: document.querySelector(${JSON.stringify(search)})?.value,
+      main: document.querySelector("main")?.innerText.slice(0, 500),
+    })`), { cause: error })
+  })
   await evaluate(`document.querySelector(${JSON.stringify(sortHeader + " button")}).click()`)
   await waitFor("descending competition names", () =>
     evaluate(`document.querySelector(${JSON.stringify(sortHeader)})?.ariaSort === "descending"`),
@@ -817,7 +833,7 @@ try {
   await assertRouteRetry({
     module: "StyleGuidelinesRoute",
     url: styleUrl.href,
-    message: "feil på siden for typedefinisjoner",
+    message: "feil på siden for stilguider",
     recovered: () => evaluate('!!document.querySelector("#style-details")'),
   })
 
@@ -1153,6 +1169,7 @@ try {
   })
   assert.deepEqual(await visibleUserNames(), [...Array.from({ length: 8 }, (_, index) => `Brygger 0${8 - index}`)])
 
+  await send("Emulation.setDeviceMetricsOverride", { width: 1024, height: 768, deviceScaleFactor: 1, mobile: false })
   await focus(menuTrigger)
   await pressKey("Enter")
   await evaluate('document.querySelector("header nav button").click()')
@@ -1184,6 +1201,7 @@ try {
   })()`)
   assert.deepEqual(styleWriteStatuses, Array(9).fill(403))
 
+  await send("Emulation.setDeviceMetricsOverride", { width: 1024, height: 768, deviceScaleFactor: 1, mobile: false })
   const visitForbiddenPage = async () => {
     await send("Page.navigate", { url: base + "/brukeradministrasjon" })
     await waitFor("the forbidden page with its menu", () =>

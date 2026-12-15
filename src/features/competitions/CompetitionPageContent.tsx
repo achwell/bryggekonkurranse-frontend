@@ -1,5 +1,5 @@
-import { RefObject, useEffect, useState } from "react"
-import { Link, useLocation } from "react-router"
+import { RefObject } from "react"
+import { Link, useLocation, useNavigate } from "react-router"
 
 import { t } from "@/i18n/messages"
 import { formatDate } from "@/shared/formatDate"
@@ -16,13 +16,11 @@ export const CompetitionPageContent = ({
   model: Extract<CompetitionPageModel, { status: "ready" }>
   listRef: RefObject<HTMLDivElement | null>
 }) => {
-  const [showAll, setShowAll] = useState(false)
   const isMobile = useIsMobile()
   const location = useLocation()
+  const navigate = useNavigate()
+  const showAll = location.hash === "#all-competitions"
   const roleView = new URLSearchParams(location.search).get("mobil")
-  useEffect(() => {
-    if (location.hash === "#all-competitions") setShowAll(true)
-  }, [location.hash])
   const profile = model.profile
   const isJudge = profile.roles.includes("MASTER") || profile.organizations.some((org) => org.roles.includes("JUDGE"))
   const isBrewer = profile.roles.includes("BREWER")
@@ -186,17 +184,18 @@ export const CompetitionPageContent = ({
               )}
               {model.competitions.length > 1 && (
                 <section className="mobile-home-section">
-                  <details
-                    id="all-competitions"
-                    className="mobile-all-competitions"
-                    open={showAll}
-                    onToggle={(event) => setShowAll(event.currentTarget.open)}
-                  >
-                    <summary>
+                  <div id="all-competitions" className="mobile-all-competitions">
+                    <button
+                      type="button"
+                      aria-expanded={showAll}
+                      onClick={() =>
+                        navigate(`${location.pathname}${location.search}${showAll ? "" : "#all-competitions"}`)
+                      }
+                    >
                       {t("allCompetitions")} <span aria-hidden="true">↓</span>
-                    </summary>
+                    </button>
                     {showAll && <div className="mobile-all-competitions-content">{list}</div>}
-                  </details>
+                  </div>
                 </section>
               )}
             </div>
