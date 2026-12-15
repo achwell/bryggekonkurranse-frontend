@@ -4,7 +4,7 @@ import { useForm } from "react-hook-form"
 import { Link, useLocation, useNavigate } from "react-router"
 import { z } from "zod"
 
-import { AuthRequestError } from "@/api/client"
+import { ApiRequestError } from "@/api/client"
 import { confirmPasswordReset, requestPasswordReset } from "@/api/generated"
 import { zPasswordResetConfirmation, zPasswordResetRequest } from "@/api/generated/zod.gen"
 import { useRouteSession } from "@/app/Layout"
@@ -79,9 +79,9 @@ export const Component = () => {
         setResult({ path, sent: true })
       }
     } catch (failure) {
-      if (confirming && failure instanceof AuthRequestError && failure.status === 400) {
+      if (confirming && failure instanceof ApiRequestError && failure.status === 400) {
         setError("root", { message: t("thisLinkIsInvalidOrHasExpiredRequestA") })
-      } else if (!confirming && failure instanceof AuthRequestError && failure.status === 503) {
+      } else if (!confirming && failure instanceof ApiRequestError && failure.status === 503) {
         setError("root", { message: t("passwordResetIsTemporarilyUnavailable") })
       } else {
         setError("root", { message: t("somethingWentWrongPleaseTryAgain") })

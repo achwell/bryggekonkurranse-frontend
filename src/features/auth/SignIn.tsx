@@ -3,7 +3,7 @@ import { useForm } from "react-hook-form"
 import { Link, useLocation } from "react-router"
 import { z } from "zod"
 
-import { AuthRequestError, login } from "@/api/client"
+import { ApiRequestError, login } from "@/api/client"
 import { paths } from "@/app/paths"
 import { localizedValidationError } from "@/features/auth/localCredentials"
 import { t } from "@/i18n/messages"
@@ -42,7 +42,7 @@ export const SignIn = ({ checkingSession, refreshSession }: SignInProps) => {
     } catch (failure) {
       setError("root", {
         message:
-          failure instanceof AuthRequestError && failure.status === 401
+          failure instanceof ApiRequestError && failure.status === 401
             ? t("incorrectEmailAddressOrPassword")
             : t("somethingWentWrongPleaseTryAgain"),
       })

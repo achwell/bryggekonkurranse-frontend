@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 
-import { AuthRequestError, createOrganizationWithAdminAccount, register as registerAccount } from "@/api/client"
+import { ApiRequestError, createOrganizationWithAdminAccount, register as registerAccount } from "@/api/client"
 import { ProfileInputs } from "@/features/profile/ProfileInputs"
 import { profileSchema, profileValues } from "@/features/profile/profileSchema"
 import { t } from "@/i18n/messages"
@@ -84,12 +84,12 @@ export const RegistrationForm = ({
       }
       onRegistered()
     } catch (failure) {
-      if (failure instanceof AuthRequestError && failure.status === 409) {
+      if (failure instanceof ApiRequestError && failure.status === 409) {
         if (organizationRegistration) setError("root", { message: t("organizationNameOrNumberAlreadyInUse") })
         else setError("profile.email", { message: t("thisEmailAddressIsAlreadyInUse") }, { shouldFocus: true })
       } else {
         const message =
-          failure instanceof AuthRequestError && failure.status === 400
+          failure instanceof ApiRequestError && failure.status === 400
             ? t("checkTheProfileInformationAndPassword")
             : t("couldNotCreateTheAccountPleaseTryAgain")
         setError("root", { message })

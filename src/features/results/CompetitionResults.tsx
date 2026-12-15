@@ -1,7 +1,7 @@
 import clsx from "clsx"
 import { useState } from "react"
 
-import { AuthRequestError, publishCompetitionResults } from "@/api/client"
+import { ApiRequestError, publishCompetitionResults } from "@/api/client"
 import { refreshSessionOnError } from "@/features/auth/sessionErrors"
 import { getLanguage } from "@/i18n/language"
 import { t } from "@/i18n/messages"
@@ -50,7 +50,7 @@ export const CompetitionResults = ({
       await publishCompetitionResults({ path: { competitionId }, throwOnError: true })
     } catch (error_) {
       await refreshSessionOnError(error_, refreshSession)
-      if (error_ instanceof AuthRequestError) {
+      if (error_ instanceof ApiRequestError) {
         if (error_.status === 409) {
           void preview.refetch()
         }

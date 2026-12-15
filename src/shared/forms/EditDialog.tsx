@@ -3,7 +3,7 @@ import { type ReactNode, type SubmitEvent, useEffect, useId, useRef, useState } 
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 
-import { AuthRequestError } from "@/api/client"
+import { ApiRequestError } from "@/api/client"
 import { localizedValidationError } from "@/features/auth/localCredentials"
 import { isSessionError } from "@/features/auth/sessionErrors"
 import { t } from "@/i18n/messages"
@@ -14,7 +14,7 @@ export class InputError extends Error {}
 const errorMessage = (failure: unknown, conflictMessage?: string) => {
   if (failure instanceof InputError) return failure.message
   if (isSessionError(failure)) return t("youNoLongerHavePermissionToMakeThisChange")
-  if (failure instanceof AuthRequestError) {
+  if (failure instanceof ApiRequestError) {
     switch (failure.status) {
       case 400:
         return t("checkTheFieldsAndTryAgain")

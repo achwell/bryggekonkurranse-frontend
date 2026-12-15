@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { Link, Navigate, useNavigate } from "react-router"
 
-import { AuthRequestError, login } from "@/api/client"
+import { ApiRequestError, login } from "@/api/client"
 import { useRouteSession } from "@/app/Layout"
 import { paths } from "@/app/paths"
 import { t } from "@/i18n/messages"
@@ -42,7 +42,7 @@ export const Component = () => {
       await refreshSession()
       navigate(paths.competitions, { replace: true })
     } catch (failure) {
-      setError(failure instanceof AuthRequestError ? t("demoLoginUnavailable") : t("somethingWentWrongPleaseTryAgain"))
+      setError(failure instanceof ApiRequestError ? t("demoLoginUnavailable") : t("somethingWentWrongPleaseTryAgain"))
       setBusyEmail(null)
     }
   }

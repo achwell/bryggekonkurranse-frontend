@@ -2,7 +2,7 @@ import clsx from "clsx"
 import { useState } from "react"
 import { useDispatch } from "react-redux"
 
-import { AuthRequestError } from "@/api/client"
+import { ApiRequestError } from "@/api/client"
 import { refreshSessionOnError } from "@/features/auth/sessionErrors"
 import { invalidateJudgingChange } from "@/features/competitions/competitionChanges"
 import { t } from "@/i18n/messages"
@@ -48,7 +48,7 @@ export const OrganizerJudging = ({
       await action()
     } catch (failure) {
       await refreshSessionOnError(failure, refreshSession)
-      if (failure instanceof AuthRequestError) {
+      if (failure instanceof ApiRequestError) {
         if ([404, 409, 422].includes(failure.status)) void query.refetch()
         if (failure.status === 422) throw new InputError(t("checkThatJudgesAndEntriesAreAvailableForThis"))
       }

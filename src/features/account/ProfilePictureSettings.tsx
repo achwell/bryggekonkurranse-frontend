@@ -3,7 +3,7 @@ import { FC, useId, useState } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 
-import { AuthRequestError, choosePicture, uploadPicture } from "@/api/client"
+import { ApiRequestError, choosePicture, uploadPicture } from "@/api/client"
 import { localizedValidationError } from "@/features/auth/localCredentials"
 import { t } from "@/i18n/messages"
 import { primaryButton } from "@/shared/buttonStyles"
@@ -51,7 +51,7 @@ export const ProfilePictureSettings: FC<ProfilePictureSettingsProps> = ({
       await change()
       await onSaved()
     } catch (failure) {
-      const status = failure instanceof AuthRequestError ? failure.status : undefined
+      const status = failure instanceof ApiRequestError ? failure.status : undefined
       const messages: Record<number, string> = {
         400: t("chooseAValidPngOrJpegImageUpTo"),
         409: t("uploadACustomPictureBeforeSelectingIt"),

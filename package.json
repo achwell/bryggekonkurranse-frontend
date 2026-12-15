@@ -11,15 +11,18 @@
     "generate:messages": "node scripts/generate-messages.mjs && oxfmt src/i18n/manifest.ts",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
+    "lint": "oxlint .",
     "test:i18n": "node --test tests/i18n.test.mjs tests/date-input.test.mjs tests/registration.test.mjs tests/edit-dialog.test.mjs",
     "test:catalog": "node --test tests/catalog.test.mjs",
     "test:judging": "node --test tests/organizer-judging.test.mjs",
     "test:tables": "node --test tests/list-location.test.mjs",
     "test:api-url": "node --test tests/api-base-url.test.mjs",
-    "lint": "oxlint .",
     "test:competition-page": "node --test tests/competition-page.test.mjs tests/use-competition-page.integration.test.mjs tests/competition-copy-and-list.test.mjs",
     "test:beer-entry": "node --test tests/beer-entry-components.test.mjs",
-    "test:style-guidelines": "node --test tests/style-guideline-admin-dialog.test.mjs"
+    "test:style-guidelines": "node --test tests/style-guideline-admin-dialog.test.mjs",
+    "test:client": "node --test tests/csrf-client.test.mjs",
+    "test:organizer-access": "vitest run --environment jsdom tests/organizer-access.test.jsx",
+    "test": "npm run test:i18n && npm run test:catalog && npm run test:judging && npm run test:tables && npm run test:api-url && npm run test:competition-page && npm run test:beer-entry && npm run test:style-guidelines && npm run test:client && npm run test:organizer-access"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.20",
@@ -55,7 +58,8 @@
     "sass": "^1.109.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
-    "vite": "^8.4.3"
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "@hey-api/json-schema-ref-parser": {

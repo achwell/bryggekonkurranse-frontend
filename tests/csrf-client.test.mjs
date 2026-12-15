@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
+
 import { JSDOM } from "jsdom"
 import { createServer } from "vite"
 
@@ -112,7 +113,7 @@ test("login and logout responses renew the cached CSRF token on success and fail
   await mutate()
   assert.equal(csrfCalls, 2)
 
-  await assert.rejects(attemptLogin(), api.AuthRequestError)
+  await assert.rejects(attemptLogin(), api.ApiRequestError)
   await mutate()
   assert.equal(csrfCalls, 3)
 
@@ -120,7 +121,41 @@ test("login and logout responses renew the cached CSRF token on success and fail
   await mutate()
   assert.equal(csrfCalls, 4)
 
-  await assert.rejects(attemptLogout(), api.AuthRequestError)
+  await assert.rejects(attemptLogout(), api.ApiRequestError)
   await mutate()
   assert.equal(csrfCalls, 5)
+})
+
+test("ApiRequestError preserves HTTP status and JSON error message", async (context) => {
+  const api = await setup(context)
+  context.mock.method(globalThis, "fetch", async (request) => {
+    if (new URL(request.url).pathname.endsWith("/csrf")) {
+      return Response.json({ parameterName: "_csrf", headerName: "X-CSRF-TOKEN", token: "session-a" })
+    }
+    return Response.json({ detail: "The entry is already published" }, { status: 409 })
+  })
+
+  await assert.rejects(api.updateProfile({ body: {}, throwOnError: true }), (failure) => {
+    assert.ok(failure instanceof api.ApiRequestError)
+    assert.equal(failure.status, 409)
+    assert.equal(failure.message, "The entry is already published")
+    return true
+  })
+})
+
+test("ApiRequestError preserves plain text error messages", async (context) => {
+  const api = await setup(context)
+  context.mock.method(globalThis, "fetch", async (request) => {
+    if (new URL(request.url).pathname.endsWith("/csrf")) {
+      return Response.json({ parameterName: "_csrf", headerName: "X-CSRF-TOKEN", token: "session-a" })
+    }
+    return new Response("Import file is not recognized", { status: 415 })
+  })
+
+  await assert.rejects(api.updateProfile({ body: {}, throwOnError: true }), (failure) => {
+    assert.ok(failure instanceof api.ApiRequestError)
+    assert.equal(failure.status, 415)
+    assert.equal(failure.message, "Import file is not recognized")
+    return true
+  })
 })
