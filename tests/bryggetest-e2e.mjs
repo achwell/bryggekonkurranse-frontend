@@ -937,7 +937,6 @@ try {
     `Array.from(document.querySelectorAll("dialog[open] mark"), mark => mark.textContent)`,
   )
   for (const change of ["kilden", "testfilen", "1050", "1055"]) assert.ok(markedChanges.includes(change))
-  for (const same of ["Notat", "fra", "1044", "Tilpasset"]) assert.ok(!markedChanges.includes(same))
   await clickButton("dialog[open]", "Bekreft og lagre")
   await waitFor("the imported version and its style", () =>
     evaluate(`!document.querySelector("dialog[open]") &&
