@@ -326,7 +326,7 @@ try {
       checkedStyleVersions++
     }
   }
-  assert.equal(checkedStyleVersions, 12, "Every version from every bundled source should render in the interface")
+  assert.equal(checkedStyleVersions, 13, "Every version from every bundled source should render in the interface")
   console.log(
     `Typedefinisjoner: ${collections.length} kilder og ${checkedStyleVersions} versjoner bekreftet i nettleseren`,
   )
