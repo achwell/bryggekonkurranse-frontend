@@ -4,20 +4,12 @@ import { useDispatch } from "react-redux"
 import { refreshSessionOnError } from "@/features/auth/sessionErrors"
 import { t } from "@/i18n/messages"
 import { dangerButton, secondaryButton } from "@/shared/buttonStyles"
-import { EditDialog, InputError, nameValue, textValue } from "@/shared/forms/EditDialog"
-import { FieldLabel } from "@/shared/forms/FieldLabel"
-import type { StyleCategoryData, StyleRow, VersionSnapshot } from "@/types"
+import type { StyleCategoryData, VersionSnapshot } from "@/types"
 
 import { StyleDetails } from "./StyleDetails"
-import { readStyle, StyleFieldsForm } from "./StyleFieldsForm"
 import { styleKey, StyleTable } from "./StyleTable"
-import { needsVersionRefresh, saveVersion, versionInvalidation, withoutStyle } from "./versionChanges"
-
-type Change =
-  | { kind: "category"; category?: StyleCategoryData }
-  | { kind: "style"; row?: StyleRow }
-  | { kind: "deleteCategory"; category: StyleCategoryData }
-  | { kind: "deleteStyle"; row: StyleRow }
+import { needsVersionRefresh, saveVersion, versionInvalidation } from "./versionChanges"
+import { type StyleChange, VersionStyleEditor } from "./VersionStyleEditor"
 
 type VersionStylesProps = {
   guidelineId: string
@@ -39,7 +31,7 @@ export const VersionStyles = ({
   refreshSession,
 }: VersionStylesProps) => {
   const [categoryFilter, setCategoryFilter] = useState("")
-  const [edit, setEdit] = useState<{ change: Change; snapshot: VersionSnapshot }>()
+  const [edit, setEdit] = useState<{ change: StyleChange; snapshot: VersionSnapshot }>()
   const dispatch = useDispatch()
   const { version } = snapshot
   const category = version.categories.find((item) => String(item.number) === categoryFilter)
@@ -54,7 +46,7 @@ export const VersionStyles = ({
     )
     .find((row) => row.key === selected)
 
-  const open = (change: Change) => setEdit({ change, snapshot })
+  const open = (change: StyleChange) => setEdit({ change, snapshot })
   const close = () => setEdit(undefined)
 
   const apply = async (
@@ -73,145 +65,6 @@ export const VersionStyles = ({
     dispatch(versionInvalidation(base.version.id))
     onSelection(selection)
     onSaved(message)
-  }
-
-  const renderEditor = () => {
-    if (!isAdmin || !edit) return null
-    const { change, snapshot: base } = edit
-    const entries = base.version.categories
-    switch (change.kind) {
-      case "category": {
-        const original = change.category
-        return (
-          <EditDialog
-            title={original ? t("editCategory") : t("createCategory")}
-            onClose={close}
-            onSubmit={async (data) => {
-              const number = Number(textValue(data, "number"))
-              const name = nameValue(data, "name")
-              if (entries.some((item) => item.number === number && item.number !== original?.number)) {
-                throw new InputError(t("theCategoryNumberIsAlreadyUsedInThisVersion"))
-              }
-              const value = { number, name, styles: original?.styles ?? [] }
-              let categories
-              if (original) {
-                categories = entries.map((item) => {
-                  if (item.number === original.number) return value
-                  return item
-                })
-              } else categories = [...entries, value]
-              let selection = selected
-              if (selectedRow && selectedRow.categoryNumber === original?.number) {
-                selection = styleKey(number, selectedRow.style.code)
-              }
-              await apply(base, categories, original ? t("categoryUpdated") : t("categoryCreated"), selection)
-              setCategoryFilter(String(number))
-            }}
-          >
-            <label>
-              <FieldLabel required>{t("categoryNumber")}</FieldLabel>{" "}
-              <input
-                name="number"
-                type="number"
-                min="1"
-                max="2147483647"
-                step="1"
-                required
-                defaultValue={original?.number}
-              />
-            </label>
-            <label>
-              <FieldLabel required>{t("categoryName")}</FieldLabel>{" "}
-              <input name="name" maxLength={160} required defaultValue={original?.name} />
-            </label>
-          </EditDialog>
-        )
-      }
-      case "deleteCategory": {
-        const target = change.category
-        return (
-          <EditDialog
-            title={t("deleteCategory")}
-            submitLabel={t("deleteCategory")}
-            destructive
-            onClose={close}
-            onSubmit={async () => {
-              await apply(
-                base,
-                entries.filter((item) => item.number !== target.number),
-                t("categoryDeleted"),
-                selectedRow?.categoryNumber === target.number ? "" : selected,
-              )
-              setCategoryFilter("")
-            }}
-          >
-            <p>
-              {t("delete")} <strong>{target.name}</strong> {t("andAllStylesInTheCategoryFromThisVersion")}
-            </p>
-          </EditDialog>
-        )
-      }
-      case "style": {
-        const original = change.row
-        return (
-          <EditDialog
-            title={original ? t("editStyle") : t("createStyle")}
-            onClose={close}
-            onSubmit={async (data) => {
-              const target = Number(textValue(data, "category"))
-              const style = readStyle(data)
-              const remaining = entries.map((item) =>
-                original?.categoryNumber === item.number ? withoutStyle(item, original.style.code) : item,
-              )
-              const targetCategory = remaining.find((item) => item.number === target)
-              if (!targetCategory) throw new InputError(t("selectACategory"))
-              if (targetCategory.styles.some((item) => item.code === style.code)) {
-                throw new InputError(t("theStyleCodeIsAlreadyUsedInThisCategory"))
-              }
-              const categories = remaining.map((item) =>
-                item.number === target ? { ...item, styles: [...item.styles, style] } : item,
-              )
-              await apply(
-                base,
-                categories,
-                original ? t("styleUpdated") : t("styleCreated"),
-                styleKey(target, style.code),
-              )
-              if (categoryFilter) setCategoryFilter(String(target))
-            }}
-          >
-            <StyleFieldsForm
-              categories={entries}
-              categoryNumber={original?.categoryNumber ?? category?.number}
-              style={original?.style}
-            />
-          </EditDialog>
-        )
-      }
-      case "deleteStyle": {
-        const { row } = change
-        return (
-          <EditDialog
-            title={t("deleteStyle")}
-            submitLabel={t("deleteStyle")}
-            destructive
-            onClose={close}
-            onSubmit={() =>
-              apply(
-                base,
-                entries.map((item) => (item.number === row.categoryNumber ? withoutStyle(item, row.style.code) : item)),
-                t("styleDeleted"),
-                selected === row.key ? "" : selected,
-              )
-            }
-          >
-            <p>
-              {t("delete")} <strong>{row.style.name}</strong> {t("fromThisVersion")}
-            </p>
-          </EditDialog>
-        )
-      }
-    }
   }
 
   return (
@@ -262,7 +115,9 @@ export const VersionStyles = ({
           onDelete={isAdmin ? () => open({ kind: "deleteStyle", row: selectedRow }) : undefined}
         />
       )}
-      {renderEditor()}
+      {isAdmin && edit && (
+        <VersionStyleEditor change={edit.change} snapshot={edit.snapshot} categoryNumber={category?.number} selected={selected} selectedRow={selectedRow} onClose={close} onApply={apply} onCategoryFilter={setCategoryFilter} />
+      )}
     </section>
   )
 }

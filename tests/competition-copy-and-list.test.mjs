@@ -201,9 +201,9 @@ test("all-competitions bottom-nav destination opens the all-competitions section
       ),
     ),
   )
-  assert.equal(view.container.querySelector("#all-competitions").open, false)
+  assert.equal(view.container.querySelector("#all-competitions button").getAttribute("aria-expanded"), "false")
   await userEvent.setup().click(view.getByRole("link", { name: "Alle konkurranser" }))
-  await waitFor(() => assert.equal(view.container.querySelector("#all-competitions").open, true))
+  await waitFor(() => assert.equal(view.container.querySelector("#all-competitions button").getAttribute("aria-expanded"), "true"))
 })
 
 test("all-competitions section is hidden when there is only one competition", () => {
@@ -236,8 +236,8 @@ test("mobile judge tab shows only competitions with an actual assignment", () =>
   dom.window.matchMedia = (query) => ({
     matches: query === "(max-width: 639px)",
     media: query,
-    addEventListener() {},
-    removeEventListener() {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
   })
   const competitions = [
     { id: "assigned", name: "Tildelt konkurranse", status: "JUDGING", styleVersions: [] },
@@ -266,7 +266,7 @@ test("mobile judge tab shows only competitions with an actual assignment", () =>
 })
 
 test("mobile judge flow opens the assigned competition and renders its assigned entries", async () => {
-  dom.window.matchMedia = (query) => ({ matches: query === "(max-width: 639px)", media: query, addEventListener() {}, removeEventListener() {} })
+  dom.window.matchMedia = (query) => ({ matches: query === "(max-width: 639px)", media: query, addEventListener: () => {}, removeEventListener: () => {} })
   const assignment = {
     id: "assignment-1", entryId: "entry-1", style: { categoryNumber: 1, code: "1A", name: "Pilsner", guidelineName: "Styleguide", versionLabel: "2025", categoryName: "Lys lager" },
     review: null, round: { id: "round-1", name: "Runde 1", siteName: "Bord 1", stage: "PRELIMINARY", closed: false },

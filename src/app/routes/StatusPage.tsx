@@ -18,7 +18,7 @@ export const StatusPage = ({
   actionLabel?: string
 }) => (
   <>
-    {statusCode && <p className="mb-1 text-sm font-semibold uppercase tracking-wide text-accent">HTTP {statusCode}</p>}
+    {statusCode && <p className="mb-1 text-sm font-semibold uppercase tracking-wide text-accent">{t("httpStatus", { statusCode })}</p>}
     <h1>{title}</h1>
     <p className="mb-4">{message}</p>
     <Link to={actionPath} className={secondaryButton}>
