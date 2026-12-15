@@ -7,7 +7,7 @@ import { formatStyleCode } from "@/shared/formatStyleCode"
 
 import { StyleDescription, type StyleValueRenderer } from "./StyleDetails"
 import { changedText, withoutWhitespace } from "./styleTextDiff"
-import { compareStyleVersions, styleList } from "./styleVersionComparison"
+import { compareStyleVersions } from "./styleVersionComparison"
 
 export { styleList } from "./styleVersionComparison"
 
