@@ -1163,7 +1163,7 @@ try {
     message: "feil i brukeradministrasjonen",
     recovered: () => evaluate(`!!document.querySelector(${JSON.stringify(roleFilter)})`),
   })
-  assert.deepEqual(await visibleUserNames(), [...Array.from({ length: 8 }, (_, index) => `Brygger 0${8 - index}`)])
+  assert.deepEqual(await visibleUserNames(), Array.from({ length: 8 }, (_, index) => `Brygger 0${8 - index}`))
 
   await send("Emulation.setDeviceMetricsOverride", { width: 1024, height: 768, deviceScaleFactor: 1, mobile: false })
   await waitFor("the desktop header menu to receive focus", () =>
