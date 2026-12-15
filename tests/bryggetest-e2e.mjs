@@ -931,11 +931,8 @@ try {
   )
   await expandPreview("Vis endringer fra forrige versjon")
   await expandPreview("1. Importtest · Endret")
-  await expandPreview("Importert teststil · Endret")
-  await waitFor("the old and new style descriptions", () =>
-    evaluate(`document.querySelector("dialog[open]").textContent.includes("Forrige versjon · Internasjonal lager") &&
-      document.querySelector("dialog[open]").textContent.includes("Ny versjon · Importert teststil")`),
-  )
+  await expandPreview("1A · Internasjonal lager · Fjernet")
+  await expandPreview("1A · Importert teststil · Lagt til")
   const markedChanges = await evaluate(
     `Array.from(document.querySelectorAll("dialog[open] mark"), mark => mark.textContent)`,
   )
@@ -1008,11 +1005,8 @@ try {
   await chooseComparisonVersion("Fra versjon", styleKey[1])
   await chooseComparisonVersion("Til versjon", importedVersionId)
   await expandPreview("1. Importtest · Endret", "main")
-  await expandPreview("Importert teststil · Endret", "main")
-  await waitFor("the saved version comparison", () =>
-    evaluate(`document.querySelector("main").textContent.includes("Fra versjon · Internasjonal lager") &&
-      document.querySelector("main").textContent.includes("Til versjon · Importert teststil")`),
-  )
+  await expandPreview("1A · Internasjonal lager · Fjernet", "main")
+  await expandPreview("1A · Importert teststil · Lagt til", "main")
   await send("Emulation.setDeviceMetricsOverride", { width: 1024, height: 768, deviceScaleFactor: 1, mobile: false })
   assert.ok(
     await evaluate(`(() => {
