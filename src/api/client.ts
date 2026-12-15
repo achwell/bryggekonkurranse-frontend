@@ -151,9 +151,13 @@ export const deleteOrganization = (id: string) =>
     throwOnError: true,
   })
 
-export const AuthRequestError = class AuthRequestError extends Error {
-  constructor(readonly status: number) {
-    super(`Authentication API returned ${status}`)
+export class ApiRequestError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message)
+    this.name = "ApiRequestError"
   }
 }
 
@@ -195,12 +199,26 @@ client.interceptors.request.use(async (request) => {
   request.headers.set(token.headerName, token.token)
   return request
 })
-client.interceptors.response.use((response) => {
+client.interceptors.response.use(async (response) => {
   const isSessionTransition = /\/api\/v1\/auth\/(?:login|logout)(?:\?|$)/u.test(response.url)
   if (isSessionTransition) invalidateCsrf()
   if (!response.ok) {
     if (response.status === 403) invalidateCsrf()
-    throw new AuthRequestError(response.status)
+    const body = await response.clone().text()
+    let message = body.trim()
+    if (message) {
+      try {
+        const json: unknown = JSON.parse(message)
+        if (typeof json === "object" && json !== null) {
+          const payload = json as Record<string, unknown>
+          const candidate = payload.detail ?? payload.message ?? payload.title
+          if (typeof candidate === "string") message = candidate
+        }
+      } catch {
+        // Keep a plain text error body as the message.
+      }
+    }
+    throw new ApiRequestError(response.status, message || `API request failed (${response.status})`)
   }
   return response
 })

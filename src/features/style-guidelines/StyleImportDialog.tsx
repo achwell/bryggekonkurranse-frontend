@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 
-import { AuthRequestError, importStyleGuidelineVersion, previewStyleGuidelineImport } from "@/api/client"
+import { ApiRequestError, importStyleGuidelineVersion, previewStyleGuidelineImport } from "@/api/client"
 import type { StyleImportPreview } from "@/api/generated/types.gen"
 import { refreshSessionOnError } from "@/features/auth/sessionErrors"
 import { t } from "@/i18n/messages"
@@ -71,21 +71,21 @@ export const StyleImportDialog = ({
       return false as const
     } catch (failure) {
       await refreshSessionOnError(failure, refreshSession)
-      if (review && failure instanceof AuthRequestError && failure.status === 422) {
+      if (review && failure instanceof ApiRequestError && failure.status === 422) {
         const { data } = await previewStyleGuidelineImport({ path, body: review.body, throwOnError: true })
         setChoices({})
         setRefreshed(true)
         setReview({ ...review, summary: data })
         return false as const
       }
-      if (review && failure instanceof AuthRequestError && failure.status === 409) {
+      if (review && failure instanceof ApiRequestError && failure.status === 409) {
         setReview({ ...review, summary: { ...review.summary, versionNameInUse: true } })
         return false as const
       }
-      if (failure instanceof AuthRequestError && [400, 415].includes(failure.status)) {
+      if (failure instanceof ApiRequestError && [400, 415].includes(failure.status)) {
         throw new InputError(t("styleImportUnrecognized"))
       }
-      if (failure instanceof AuthRequestError && failure.status === 413) {
+      if (failure instanceof ApiRequestError && failure.status === 413) {
         throw new InputError(t("styleImportTooLarge"))
       }
       throw failure

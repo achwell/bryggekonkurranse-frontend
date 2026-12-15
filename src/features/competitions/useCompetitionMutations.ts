@@ -2,7 +2,7 @@ import { useDispatch } from "react-redux"
 import { useNavigate, useSearchParams } from "react-router"
 
 import {
-  AuthRequestError,
+  ApiRequestError,
   createCompetition,
   deleteCompetition,
   updateCompetition,
@@ -27,7 +27,7 @@ export const useCompetitionMutations = (refreshSession: () => Promise<void>, onN
       await action()
     } catch (failure) {
       await refreshSessionOnError(failure, refreshSession)
-      if (failure instanceof AuthRequestError && failure.status === 404) void refetch()
+      if (failure instanceof ApiRequestError && failure.status === 404) void refetch()
       throw failure
     }
   }

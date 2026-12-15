@@ -1,4 +1,4 @@
-import { AuthRequestError, updateStyleGuidelineVersion } from "@/api/client"
+import { ApiRequestError, updateStyleGuidelineVersion } from "@/api/client"
 import { t } from "@/i18n/messages"
 import { InputError } from "@/shared/forms/EditDialog"
 import type { StyleCategoryData, StyleVersionWrite, VersionSnapshot } from "@/types"
@@ -19,7 +19,7 @@ export const versionInvalidation = (versionId: string) =>
   styleGuidelinesApi.util.invalidateTags([{ type: "StyleGuidelines", id: versionId }])
 
 export const needsVersionRefresh = (failure: unknown) =>
-  failure instanceof AuthRequestError && (failure.status === 404 || failure.status === 412)
+  failure instanceof ApiRequestError && (failure.status === 404 || failure.status === 412)
 
 export const withoutStyle = (category: StyleCategoryData, code: string) => ({
   ...category,

@@ -1,5 +1,5 @@
 import {
-  AuthRequestError,
+  ApiRequestError,
   createStyleGuidelineVersion,
   deleteStyleGuidelineVersion,
   setDefaultStyleVersion,
@@ -109,7 +109,7 @@ export const VersionAdminDialogs = ({
                   throwOnError: true,
                 })
               } catch (failure) {
-                if (failure instanceof AuthRequestError) {
+                if (failure instanceof ApiRequestError) {
                   if (failure.status === 409) {
                     refreshLists()
                   }

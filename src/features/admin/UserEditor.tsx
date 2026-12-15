@@ -3,7 +3,7 @@ import { useEffect } from "react"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import { z } from "zod"
 
-import { AuthRequestError, createUser, setOrganizationMembership, updateUser } from "@/api/client"
+import { ApiRequestError, createUser, setOrganizationMembership, updateUser } from "@/api/client"
 import { zJudgeQualification } from "@/api/generated/zod.gen"
 import { localizedValidationError, passwordSchema } from "@/features/auth/localCredentials"
 import { isSessionError } from "@/features/auth/sessionErrors"
@@ -100,7 +100,7 @@ export const UserEditor = ({ user, onSaved, onCancel, onAccessLost, organization
         onAccessLost()
         return
       }
-      if (failure instanceof AuthRequestError) {
+      if (failure instanceof ApiRequestError) {
         if (failure.status === 409) {
           setError("profile.email", { message: t("thisEmailAddressIsAlreadyInUse") }, { shouldFocus: true })
           return

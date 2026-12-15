@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useDispatch } from "react-redux"
 
-import { AuthRequestError, createBeerEntry, deleteBeerEntry, updateBeerEntry } from "@/api/client"
+import { ApiRequestError, createBeerEntry, deleteBeerEntry, updateBeerEntry } from "@/api/client"
 import { refreshSessionOnError } from "@/features/auth/sessionErrors"
 import { t } from "@/i18n/messages"
 import { dangerButton, primaryButton, secondaryButton } from "@/shared/buttonStyles"
@@ -41,7 +41,7 @@ export const BeerEntries = ({
       await action()
     } catch (failure) {
       await refreshSessionOnError(failure, refreshSession)
-      if (failure instanceof AuthRequestError) {
+      if (failure instanceof ApiRequestError) {
         if (failure.status === 404) void query.refetch()
         if (failure.status === 422) {
           throw new InputError(t("thisStyleIsNoLongerAvailableReopenTheForm"))

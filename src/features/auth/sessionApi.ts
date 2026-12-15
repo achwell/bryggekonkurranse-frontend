@@ -1,12 +1,12 @@
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query"
 import { createApi, fakeBaseQuery } from "@reduxjs/toolkit/query/react"
 
-import { AuthRequestError, logout, profile } from "@/api/client"
+import { ApiRequestError, logout, profile } from "@/api/client"
 import { t } from "@/i18n/messages"
 import type { Profile } from "@/types"
 
 export const queryError = (failure: unknown): FetchBaseQueryError => {
-  if (failure instanceof AuthRequestError) {
+  if (failure instanceof ApiRequestError) {
     return { status: failure.status, data: null }
   }
   return { status: "FETCH_ERROR", error: t("couldNotReachTheApi") }

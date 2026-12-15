@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useDispatch } from "react-redux"
 
-import { AuthRequestError, disqualifyAssignedEntry, saveJudgeReview } from "@/api/client"
+import { ApiRequestError, disqualifyAssignedEntry, saveJudgeReview } from "@/api/client"
 import type { JudgeReviewWrite } from "@/api/generated/types.gen"
 import { refreshSessionOnError } from "@/features/auth/sessionErrors"
 import { invalidateJudgingChange } from "@/features/competitions/competitionChanges"
@@ -40,7 +40,7 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
       })
     } catch (failure) {
       await refreshSessionOnError(failure, refreshSession)
-      if (failure instanceof AuthRequestError) {
+      if (failure instanceof ApiRequestError) {
         if (failure.status === 404) void query.refetch()
       }
       throw failure
@@ -60,7 +60,7 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
       })
     } catch (failure) {
       await refreshSessionOnError(failure, refreshSession)
-      if (failure instanceof AuthRequestError) {
+      if (failure instanceof ApiRequestError) {
         if (failure.status === 404) void query.refetch()
       }
       throw failure

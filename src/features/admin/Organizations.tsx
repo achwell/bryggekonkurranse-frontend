@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react"
 
 import {
-  AuthRequestError,
+  ApiRequestError,
   createOrganization,
   deleteOrganization,
   listOrganizations,
@@ -60,7 +60,7 @@ export const Organizations = () => {
       setNotice(success)
     } catch (failure) {
       setError(
-        failure instanceof AuthRequestError && failure.status === 409
+        failure instanceof ApiRequestError && failure.status === 409
           ? t("organizationIsInUseOrNameExists")
           : t("couldNotSaveOrganization"),
       )

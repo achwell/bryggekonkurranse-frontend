@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 
-import { AuthRequestError, deleteUser, listUsers, setJudgeActive, setUserLocked } from "@/api/client"
+import { ApiRequestError, deleteUser, listUsers, setJudgeActive, setUserLocked } from "@/api/client"
 import { isSessionError } from "@/features/auth/sessionErrors"
 import { t } from "@/i18n/messages"
 import { dangerButton, primaryButton, secondaryButton } from "@/shared/buttonStyles"
@@ -105,7 +105,7 @@ export const AdminUsers = ({
     } catch (error_) {
       if (isSessionError(error_)) {
         accessLost()
-      } else if (error_ instanceof AuthRequestError && error_.status === 404) {
+      } else if (error_ instanceof ApiRequestError && error_.status === 404) {
         saved(t("thisUserNoLongerExists"))
       } else {
         setDeleteError(t("couldNotDeleteTheUserPleaseTryAgain"))
@@ -127,7 +127,7 @@ export const AdminUsers = ({
     } catch (error_) {
       if (isSessionError(error_)) {
         accessLost()
-      } else if (error_ instanceof AuthRequestError && error_.status === 404) {
+      } else if (error_ instanceof ApiRequestError && error_.status === 404) {
         saved(t("thisUserNoLongerExists"))
       } else {
         setNotice(t("couldNotUpdateJudgeStatus"))
