@@ -1173,8 +1173,14 @@ try {
   assert.deepEqual(await visibleUserNames(), [...Array.from({ length: 8 }, (_, index) => `Brygger 0${8 - index}`)])
 
   await send("Emulation.setDeviceMetricsOverride", { width: 1024, height: 768, deviceScaleFactor: 1, mobile: false })
-  await waitFor("the desktop header menu", () => evaluate(`!!document.querySelector(${JSON.stringify(menuTrigger)})`))
-  await focus(menuTrigger)
+  await waitFor("the desktop header menu to receive focus", () =>
+    evaluate(`(() => {
+      const trigger = document.querySelector(${JSON.stringify(menuTrigger)})
+      if (!trigger || trigger.getClientRects().length === 0) return false
+      trigger.focus()
+      return document.activeElement === trigger
+    })()`),
+  )
   await pressKey("Enter")
   await evaluate('document.querySelector("header nav button").click()')
   await waitFor("the organiser to sign out", () =>
