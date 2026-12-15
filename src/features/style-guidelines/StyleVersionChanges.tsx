@@ -109,7 +109,9 @@ const compareVersions = (previous: StyleCategoryData[], incoming: StyleCategoryD
   // Brewers Association headings have no source codes. A new heading can shift every generated code below it.
   const categoryKey = (category: StyleCategoryData) =>
     positionalCodes ? withoutWhitespace(category.name) : String(category.number)
-  const styleKey = (style: BeerStyleData) => (positionalCodes ? withoutWhitespace(style.name) : style.code)
+  const styleNameKey = (style: BeerStyleData) => withoutWhitespace(style.name)
+  const styleKey = (style: BeerStyleData) =>
+    JSON.stringify([positionalCodes ? undefined : style.code, styleNameKey(style)])
   const comparableStyle = (style?: BeerStyleData) => style && (positionalCodes ? { ...style, code: undefined } : style)
   const before = new Map(previous.map((category) => [categoryKey(category), category]))
   const after = new Map(incoming.map((category) => [categoryKey(category), category]))
@@ -121,11 +123,18 @@ const compareVersions = (previous: StyleCategoryData[], incoming: StyleCategoryD
       if (!category) {
         return []
       }
-      const oldStyles = new Map(styleList(oldCategory).map((style) => [styleKey(style), style]))
-      const newStyles = new Map(styleList(newCategory).map((style) => [styleKey(style), style]))
-      const styles = [...new Set([...newStyles.keys(), ...oldStyles.keys()])].flatMap((styleId) => {
-        const oldStyle = oldStyles.get(styleId)
-        const newStyle = newStyles.get(styleId)
+      const oldStyles = styleList(oldCategory)
+      const newStyles = styleList(newCategory)
+      const unmatchedNew = new Set(newStyles)
+      const pairs: { oldStyle?: BeerStyleData; newStyle?: BeerStyleData }[] = oldStyles.map((oldStyle) => {
+        const exact = newStyles.find((newStyle) => unmatchedNew.has(newStyle) && styleKey(newStyle) === styleKey(oldStyle))
+        const sameName = exact ?? newStyles.find((newStyle) => unmatchedNew.has(newStyle) && styleNameKey(newStyle) === styleNameKey(oldStyle))
+        if (sameName) unmatchedNew.delete(sameName)
+        return { oldStyle, newStyle: sameName }
+      })
+      for (const newStyle of unmatchedNew) pairs.push({ oldStyle: undefined, newStyle })
+      const styles = pairs.flatMap(({ oldStyle, newStyle }) => {
+        const styleId = JSON.stringify([oldStyle && styleKey(oldStyle), newStyle && styleKey(newStyle)])
         const style = newStyle ?? oldStyle
         if (!style || comparableJson(comparableStyle(oldStyle)) === comparableJson(comparableStyle(newStyle))) {
           return []
@@ -174,7 +183,23 @@ export const StyleVersionChanges = ({
         </p>
       )}
       {styles.map(({ styleId, style, oldStyle, newStyle, change }) => (
-        <PreviewBlock key={styleId} title={`${styleTitle(category.number, style)} · ${t(change)}`}>
+        <PreviewBlock
+          key={styleId}
+          title={
+            <>
+              {oldStyle && newStyle && oldStyle.code !== newStyle.code ? (
+                <>
+                  {beforeValue(formatStyleCode(category.number, oldStyle.code), formatStyleCode(category.number, newStyle.code))}
+                  {" → "}
+                  {afterValue(formatStyleCode(category.number, newStyle.code), formatStyleCode(category.number, oldStyle.code))}
+                  {` · ${style.name} · ${t(change)}`}
+                </>
+              ) : (
+                `${styleTitle(category.number, style)} · ${t(change)}`
+              )}
+            </>
+          }
+        >
           <div className="grid items-start gap-3 sm:grid-cols-2">
             <section className="grid min-w-0 gap-2 wrap-anywhere rounded-md bg-surface-subtle p-3">
               <h4 className="font-semibold">
