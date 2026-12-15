@@ -62,8 +62,6 @@ export const CompetitionResults = ({
   }
 
   const reportRows = result?.results ?? []
-  const downloadExcel = () => {}
-
   return (
     <section className="grid grid-cols-1 gap-3 border-t border-line-subtle pt-4" aria-label={t("results")}>
       <h3 className="font-serif text-xl">{t("results")}</h3>

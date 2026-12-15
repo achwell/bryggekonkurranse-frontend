@@ -1,6 +1,6 @@
 import { skipToken } from "@reduxjs/toolkit/query"
 import clsx from "clsx"
-import { useEffect, useState } from "react"
+import { useEffect } from "react"
 import { Outlet, useLocation, useOutletContext } from "react-router"
 
 import { Header } from "@/app/header/Header"
@@ -25,9 +25,7 @@ export const useRouteSession = () => {
 
 export const Layout = () => {
   const { data: profile, isLoading, isFetching, isError, refetch } = useProfileQuery()
-  const [selectedOrganizationId, setSelectedOrganizationId] = useState<string | null>(() =>
-    localStorage.getItem("selectedOrganizationId"),
-  )
+  const selectedOrganizationId = localStorage.getItem("selectedOrganizationId")
 
   const { pathname, search, hash } = useLocation()
   const isMobile = useIsMobile()
@@ -54,14 +52,8 @@ export const Layout = () => {
       const fallback = profile.organizations[0]?.id ?? null
       if (fallback) localStorage.setItem("selectedOrganizationId", fallback)
       else localStorage.removeItem("selectedOrganizationId")
-      setSelectedOrganizationId(fallback)
     }
   }, [profile, selectedOrganizationId])
-  const organizationSelectionPending = Boolean(
-    profile?.organizations.length &&
-    (!selectedOrganizationId ||
-      !profile.organizations.some((organization) => organization.id === selectedOrganizationId)),
-  )
 
   const [logout, { isLoading: loggingOut, isError: logoutFailed }] = useLogoutMutation()
 
@@ -95,7 +87,7 @@ export const Layout = () => {
               {t("couldNotCheckYourSignIn")}
             </p>
           )}
-          {!isLoading && !isError && !organizationSelectionPending && (
+          {!isLoading && !isError && (
             <Outlet
               context={
                 {

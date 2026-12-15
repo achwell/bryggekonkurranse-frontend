@@ -23,7 +23,6 @@ export const Organizations = () => {
   const [error, setError] = useState("")
 
   const refresh = async () => {
-    setLoading(true)
     try {
       setOrganizations(await listOrganizations())
       setError("")
@@ -35,7 +34,20 @@ export const Organizations = () => {
   }
 
   useEffect(() => {
-    void refresh()
+    let active = true
+    listOrganizations()
+      .then((result) => {
+        if (active) setOrganizations(result)
+      })
+      .catch(() => {
+        if (active) setError(t("couldNotLoadOrganizations"))
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
   }, [])
 
   const save = async (operation: () => Promise<unknown>, success: string) => {
@@ -71,7 +83,7 @@ export const Organizations = () => {
     <section className="grid gap-5">
       <h1>{t("organizationAdministration")}</h1>
       {notice && (
-        <output className="notice" role="status">
+        <output className="notice">
           {notice}
         </output>
       )}
