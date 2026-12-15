@@ -477,6 +477,9 @@ try {
       main: document.querySelector("main")?.innerText.slice(0, 500),
     })`), { cause: error })
   })
+  await waitFor("the desktop competition sort button", () =>
+    evaluate(`!!document.querySelector(${JSON.stringify(sortHeader + " button")})`),
+  )
   await evaluate(`document.querySelector(${JSON.stringify(sortHeader + " button")}).click()`)
   await waitFor("descending competition names", () =>
     evaluate(`document.querySelector(${JSON.stringify(sortHeader)})?.ariaSort === "descending"`),
@@ -1170,6 +1173,7 @@ try {
   assert.deepEqual(await visibleUserNames(), [...Array.from({ length: 8 }, (_, index) => `Brygger 0${8 - index}`)])
 
   await send("Emulation.setDeviceMetricsOverride", { width: 1024, height: 768, deviceScaleFactor: 1, mobile: false })
+  await waitFor("the desktop header menu", () => evaluate(`!!document.querySelector(${JSON.stringify(menuTrigger)})`))
   await focus(menuTrigger)
   await pressKey("Enter")
   await evaluate('document.querySelector("header nav button").click()')
