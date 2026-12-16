@@ -3,6 +3,7 @@ import { useState } from "react"
 import { t } from "@/i18n/messages"
 import { inputBox, InputError, textValue } from "@/shared/forms/EditDialog"
 import { FieldLabel } from "@/shared/forms/FieldLabel"
+import { useIsMobile } from "@/shared/useIsMobile"
 import type {
   CompletedJudgeSheet,
   JudgeQualification,
@@ -181,11 +182,32 @@ export const JudgeSheetFields = ({
   styleProfileSource?: string | null
 }) => {
   const saved = sheet?.assessment
+  const isMobile = useIsMobile()
+  const [step, setStep] = useState(0)
   const [scores, setScores] = useState(() => criteria.map(({ key }) => saved?.[key].score?.toString() ?? ""))
   const total = scores.every(Boolean) ? scores.reduce((sum, score) => sum + Number(score), 0) : null
+  const stepLabels = [t("container"), ...criteria.map(({ label }) => label)]
   return (
     <>
-      <fieldset className={group}>
+      {isMobile && (
+        <section
+          className="grid gap-2 rounded-xl border border-line-subtle bg-white p-3"
+          aria-label={t("judgingProgress")}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <p className="font-semibold" aria-live="polite">
+              {t("stepOf", { step: step + 1, total: stepLabels.length })}: {stepLabels[step]}
+            </p>
+            <output className="font-semibold" aria-live="polite">
+              {t("totalScoreValue", { score: total === null ? "–" : total, maximum: 50 })}
+            </output>
+          </div>
+          <progress className="h-2 w-full accent-[var(--color-accent)]" max={stepLabels.length} value={step + 1}>
+            {step + 1}/{stepLabels.length}
+          </progress>
+        </section>
+      )}
+      <fieldset className={`${group}${isMobile && step !== 0 ? " hidden" : ""}`}>
         <legend className="px-1 font-semibold">{t("container")}</legend>
         <div className="grid gap-3 sm:grid-cols-2">
           {selectField("container", t("type"), containerLabels, saved?.container)}
@@ -193,9 +215,11 @@ export const JudgeSheetFields = ({
         </div>
         {commentField("containerComment", t("commentOnDefects"), saved?.containerComment)}
       </fieldset>
-      <p className="hint">{t("giveConstructiveCommentsForEveryCriterionAndExplainAny")}</p>
+      <p className={isMobile && step !== 0 ? "hidden" : "hint"}>
+        {t("giveConstructiveCommentsForEveryCriterionAndExplainAny")}
+      </p>
       {criteria.map(({ key, label, maximum, prompt }, index) => (
-        <fieldset key={key} className={group}>
+        <fieldset key={key} className={`${group}${isMobile && step !== index + 1 ? " hidden" : ""}`}>
           <legend className="px-1 font-semibold">{t("criterionPoints", { criterion: label, maximum })}</legend>
           {key === "appearance" && (
             <div className="grid items-start gap-3 sm:grid-cols-2">
@@ -253,9 +277,32 @@ export const JudgeSheetFields = ({
             )}
         </fieldset>
       ))}
-      <output className="font-semibold">
-        {t("totalScoreValue", { score: total === null ? "–" : total, maximum: 50 })}
-      </output>
+      {isMobile && (
+        <div className="flex justify-between gap-3">
+          <button
+            type="button"
+            className="min-h-11 rounded-md border border-line-control px-3"
+            disabled={step === 0}
+            onClick={() => setStep((current) => Math.max(0, current - 1))}
+          >
+            {t("previousStep")}
+          </button>
+          {step < stepLabels.length - 1 && (
+            <button
+              type="button"
+              className="min-h-11 rounded-md bg-malt-300 px-3 font-semibold"
+              onClick={() => setStep((current) => Math.min(stepLabels.length - 1, current + 1))}
+            >
+              {t("nextStep")}
+            </button>
+          )}
+        </div>
+      )}
+      {!isMobile && (
+        <output className="font-semibold">
+          {t("totalScoreValue", { score: total === null ? "–" : total, maximum: 50 })}
+        </output>
+      )}
     </>
   )
 }

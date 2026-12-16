@@ -1272,9 +1272,11 @@ test("treats a style with the same code and a new name as removed and added", as
   const summaries = [...view.container.querySelectorAll("summary")].map((summary) => summary.textContent)
   assert.ok(summaries.includes("4F → 4E · Kölsch · Endret"))
   assert.ok(summaries.includes("4F · Irsk rød · Lagt til"))
-  const kolschSummary = [...view.container.querySelectorAll("summary")].find((summary) => summary.textContent === "4F → 4E · Kölsch · Endret")
-  assert.equal(kolschSummary.querySelector("mark")?.className.includes("bg-red-100"), true)
-  assert.equal(kolschSummary.querySelectorAll("mark")[1]?.className.includes("bg-green-100"), true)
+  const kolschSummary = [...view.container.querySelectorAll("summary")].find(
+    (summary) => summary.textContent === "4F → 4E · Kölsch · Endret",
+  )
+  assert.equal(kolschSummary.querySelector("mark")?.className.includes("bg-danger-soft"), true)
+  assert.equal(kolschSummary.querySelectorAll("mark")[1]?.className.includes("bg-success-soft"), true)
 })
 
 test("marks changed words and numbers without including whitespace or shared words", async () => {

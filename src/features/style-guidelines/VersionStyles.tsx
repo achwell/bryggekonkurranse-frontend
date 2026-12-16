@@ -116,7 +116,16 @@ export const VersionStyles = ({
         />
       )}
       {isAdmin && edit && (
-        <VersionStyleEditor change={edit.change} snapshot={edit.snapshot} categoryNumber={category?.number} selected={selected} selectedRow={selectedRow} onClose={close} onApply={apply} onCategoryFilter={setCategoryFilter} />
+        <VersionStyleEditor
+          change={edit.change}
+          snapshot={edit.snapshot}
+          categoryNumber={category?.number}
+          selected={selected}
+          selectedRow={selectedRow}
+          onClose={close}
+          onApply={apply}
+          onCategoryFilter={setCategoryFilter}
+        />
       )}
     </section>
   )

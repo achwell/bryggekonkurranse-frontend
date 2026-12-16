@@ -141,10 +141,13 @@ try {
       evaluate(`location.href === ${JSON.stringify(url)} &&
         document.querySelector('main [role="alert"]')?.textContent.includes(${JSON.stringify(message)})`),
     ).catch(async (error) => {
-      throw new Error(await evaluate(`JSON.stringify({
+      throw new Error(
+        await evaluate(`JSON.stringify({
         location: location.href,
         body: document.body.innerText.slice(0, 600),
-      })`), { cause: error })
+      })`),
+        { cause: error },
+      )
     })
     assert.equal(await evaluate("location.href"), url)
     blockedModule = undefined
@@ -157,7 +160,7 @@ try {
       const menu = document.querySelector("header details")
       if (!menu) {
         const mobileLink = document.querySelector(
-          ${JSON.stringify(`.mobile-bottom-nav a[href="${path}"]`)},
+          ${JSON.stringify(`.mobile__bottom-nav a[href="${path}"]`)},
         )
         if (mobileLink) mobileLink.click()
         else location.assign(${JSON.stringify(path)})
@@ -451,15 +454,18 @@ try {
     evaluate(`!!document.querySelector("main #all-competitions button")`),
   )
   await revealCompetitionList()
-  await waitFor("the competition list for the seeded organizer", () =>
-    evaluate(competitionListReady),
-  ).catch(async (error) => {
-    throw new Error(await evaluate(`JSON.stringify({
+  await waitFor("the competition list for the seeded organizer", () => evaluate(competitionListReady)).catch(
+    async (error) => {
+      throw new Error(
+        await evaluate(`JSON.stringify({
       location: location.pathname + location.search,
       body: document.body.innerText.slice(0, 800),
       main: document.querySelector("main")?.innerHTML.slice(0, 1200),
-    })`), { cause: error })
-  })
+    })`),
+        { cause: error },
+      )
+    },
+  )
 
   await send("Emulation.setDeviceMetricsOverride", { width: 1024, height: 768, deviceScaleFactor: 1, mobile: false })
   await evaluate(`(() => {
@@ -471,11 +477,14 @@ try {
   await waitFor("the search to be saved in the URL", () =>
     evaluate('new URL(location.href).searchParams.get("sok") === "Bryggetest"'),
   ).catch(async (error) => {
-    throw new Error(await evaluate(`JSON.stringify({
+    throw new Error(
+      await evaluate(`JSON.stringify({
       location: location.href,
       searchValue: document.querySelector(${JSON.stringify(search)})?.value,
       main: document.querySelector("main")?.innerText.slice(0, 500),
-    })`), { cause: error })
+    })`),
+      { cause: error },
+    )
   })
   await waitFor("the desktop competition sort button", () =>
     evaluate(`!!document.querySelector(${JSON.stringify(sortHeader + " button")})`),
@@ -1163,7 +1172,10 @@ try {
     message: "feil i brukeradministrasjonen",
     recovered: () => evaluate(`!!document.querySelector(${JSON.stringify(roleFilter)})`),
   })
-  assert.deepEqual(await visibleUserNames(), Array.from({ length: 8 }, (_, index) => `Brygger 0${8 - index}`))
+  assert.deepEqual(
+    await visibleUserNames(),
+    Array.from({ length: 8 }, (_, index) => `Brygger 0${8 - index}`),
+  )
 
   await send("Emulation.setDeviceMetricsOverride", { width: 1024, height: 768, deviceScaleFactor: 1, mobile: false })
   await waitFor("the desktop header menu to receive focus", () =>

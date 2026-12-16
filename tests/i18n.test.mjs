@@ -3,8 +3,6 @@ import { readdir, readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { after, before, test } from "node:test"
 
-import { act } from "@testing-library/react"
-import { JSDOM } from "jsdom"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { MemoryRouter, Outlet, Route, Routes } from "react-router"

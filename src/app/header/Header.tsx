@@ -96,7 +96,7 @@ const Header: FC<Props> = ({
             {signedIn && activeOrganization ? activeOrganization.name : t("appTitle")}
           </Link>
           {isMobile && signedIn && organizations.length > 1 && (
-            <label className="mobile-org-picker sm:hidden">
+            <label className="mobile__org-picker sm:hidden">
               <span className="sr-only">{t("organization")}</span>
               <select
                 aria-label={t("organization")}
