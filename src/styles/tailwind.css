@@ -13,4 +13,17 @@
   --color-ink: #192b2d;
   --color-malt-300: #f1c653;
   --color-malt-400: #e6b537;
+  --color-danger: #9e3025;
+  --color-danger-soft: #fef2f2;
+  --color-danger-hover: #fee2e2;
+  --color-danger-border: #fecaca;
+  --color-danger-strong: #7f1d1d;
+  --color-success: #17633c;
+  --color-success-soft: #f0fdf4;
+  --color-success-border: #bbf7d0;
+  --color-success-strong: #14532d;
+  --color-warning: #854d0e;
+  --color-warning-soft: #fefce8;
+  --color-warning-border: #fde68a;
+  --color-warning-strong: #713f12;
 }

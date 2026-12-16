@@ -8,6 +8,7 @@ import { MobileBottomNav } from "@/app/MobileBottomNav"
 import { useLogoutMutation, useProfileQuery } from "@/features/auth/sessionApi"
 import { useCompetitionsQuery } from "@/features/competitions/competitionsApi"
 import { t } from "@/i18n/messages"
+import { secondaryButton } from "@/shared/buttonStyles"
 import { useIsMobile } from "@/shared/useIsMobile"
 import type { Profile } from "@/types"
 
@@ -81,11 +82,22 @@ export const Layout = () => {
             "max-w-lg": compactForm && pathname !== paths.registration && pathname !== paths.createOrganization,
           })}
         >
-          {isLoading && <output className="block">{t("checkingYourSignIn")}</output>}
+          {isLoading && (
+            <output className="flex items-center gap-3 py-2" aria-live="polite">
+              <span
+                aria-hidden="true"
+                className="size-5 animate-spin rounded-full border-2 border-line-control border-t-malt-400"
+              />
+              {t("checkingYourSignIn")}
+            </output>
+          )}
           {!isLoading && isError && (
-            <p className="error" role="alert">
-              {t("couldNotCheckYourSignIn")}
-            </p>
+            <div className="flex flex-wrap items-center gap-3" role="alert">
+              <p className="error">{t("couldNotCheckYourSignIn")}</p>
+              <button className={secondaryButton} type="button" onClick={() => void refetch()} disabled={isFetching}>
+                {t("tryAgain")}
+              </button>
+            </div>
           )}
           {!isLoading && !isError && (
             <Outlet

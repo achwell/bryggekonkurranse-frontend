@@ -19,11 +19,12 @@ export const MobileBottomNav = ({
   competitionCount: number
 }) => (
   <nav
-    className={`mobile-bottom-nav${profile.roles.includes("MASTER") || profile.organizations.some((org) => org.roles.includes("JUDGE")) ? " mobile-bottom-nav-judge" : ""}${profile.roles.includes("BREWER") ? " mobile-bottom-nav-brewer" : ""}`}
-    aria-label={t("competitions")}
+    className={`mobile__bottom-nav${profile.roles.includes("MASTER") || profile.organizations.some((org) => org.roles.includes("JUDGE")) ? " mobile__bottom-nav--judge" : ""}${profile.roles.includes("BREWER") ? " mobile__bottom-nav--brewer" : ""}`}
+    aria-label={t("mobileNavigation")}
   >
     <Link
       to={paths.competitions}
+      aria-label={t("competitions")}
       aria-current={pathname === paths.competitions && !search.includes("mobil=dommer") ? "page" : undefined}
     >
       <span aria-hidden="true">⌂</span>
@@ -32,6 +33,7 @@ export const MobileBottomNav = ({
     {competitionCount > 1 && (
       <Link
         to={`${paths.competitions}#all-competitions`}
+        aria-label={t("allCompetitions")}
         aria-current={hash === "#all-competitions" ? "page" : undefined}
       >
         <span aria-hidden="true">☷</span>
@@ -41,6 +43,7 @@ export const MobileBottomNav = ({
     {(profile.roles.includes("MASTER") || profile.organizations.some((org) => org.roles.includes("JUDGE"))) && (
       <Link
         to={`${paths.competitions}?mobil=dommer`}
+        aria-label={t("judge")}
         aria-current={search.includes("mobil=dommer") ? "page" : undefined}
       >
         <span aria-hidden="true">✦</span>
@@ -50,13 +53,14 @@ export const MobileBottomNav = ({
     {profile.roles.includes("BREWER") && (
       <Link
         to={`${paths.competitions}?mobil=brygger`}
+        aria-label={t("brewer")}
         aria-current={search.includes("mobil=brygger") ? "page" : undefined}
       >
         <span aria-hidden="true">◉</span>
         <small>{t("brewer")}</small>
       </Link>
     )}
-    <Link to={paths.account} aria-current={pathname === paths.account ? "page" : undefined}>
+    <Link to={paths.account} aria-label={t("myAccount")} aria-current={pathname === paths.account ? "page" : undefined}>
       <span aria-hidden="true">◯</span>
       <small>{t("myAccount")}</small>
     </Link>

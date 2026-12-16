@@ -44,24 +44,24 @@ export const CompetitionPageContent = ({
         <>
           {model.view.kind === "notFound" && <p className="notice mb-3">{t("competitionNotFound")}</p>}
           {isMobile && roleView === "dommer" ? (
-            <div className="mobile-start-screen">
-              <header className="mobile-welcome" id="mobile-top">
-                <p className="mobile-eyebrow">{t("appTitle")}</p>
+            <div className="mobile__start-screen">
+              <header className="mobile__welcome" id="mobile-top">
+                <p className="mobile__eyebrow">{t("appTitle")}</p>
                 <h2>{t("judge")}</h2>
               </header>
-              <section className="mobile-home-section">
+              <section className="mobile__home-section">
                 {judgeCompetitions.length ? (
-                  <ul className="mobile-competition-list">
+                  <ul className="mobile__competition-list">
                     {judgeCompetitions.map((competition) => (
                       <li key={competition.id}>
                         <Link
-                          className="mobile-competition-card"
+                          className="mobile__card mobile__competition-card"
                           to={`${competitionLink(competition.id, new URLSearchParams())}&mobil=dommer`}
                         >
-                          <span className="mobile-card-icon" aria-hidden="true">
+                          <span className="mobile__card-icon" aria-hidden="true">
                             ✦
                           </span>
-                          <span className="mobile-card-main">
+                          <span className="mobile__card-main">
                             <strong>{competition.name}</strong>
                             <small>{competitionStatusLabel(competition.status)}</small>
                           </span>
@@ -71,29 +71,29 @@ export const CompetitionPageContent = ({
                     ))}
                   </ul>
                 ) : (
-                  <p className="mobile-empty">{t("youHaveNoAssignedEntriesInThisCompetition")}</p>
+                  <p className="mobile__empty">{t("youHaveNoAssignedEntriesInThisCompetition")}</p>
                 )}
               </section>
             </div>
           ) : isMobile && roleView === "brygger" ? (
-            <div className="mobile-start-screen">
-              <header className="mobile-welcome" id="mobile-top">
-                <p className="mobile-eyebrow">{t("appTitle")}</p>
+            <div className="mobile__start-screen">
+              <header className="mobile__welcome" id="mobile-top">
+                <p className="mobile__eyebrow">{t("appTitle")}</p>
                 <h2>{t("brewer")}</h2>
               </header>
-              <section className="mobile-home-section">
+              <section className="mobile__home-section">
                 {brewerCompetitions.length ? (
-                  <ul className="mobile-competition-list">
+                  <ul className="mobile__competition-list">
                     {brewerCompetitions.map((competition) => (
                       <li key={competition.id}>
                         <Link
-                          className="mobile-competition-card"
+                          className="mobile__card mobile__competition-card"
                           to={`${competitionLink(competition.id, new URLSearchParams())}&mobil=brygger`}
                         >
-                          <span className="mobile-card-icon" aria-hidden="true">
+                          <span className="mobile__card-icon" aria-hidden="true">
                             ◉
                           </span>
-                          <span className="mobile-card-main">
+                          <span className="mobile__card-main">
                             <strong>{competition.name}</strong>
                             <small>{competitionStatusLabel(competition.status)}</small>
                           </span>
@@ -103,35 +103,35 @@ export const CompetitionPageContent = ({
                     ))}
                   </ul>
                 ) : (
-                  <p className="mobile-empty">{t("thereAreNoCompetitionsYet")}</p>
+                  <p className="mobile__empty">{t("thereAreNoCompetitionsYet")}</p>
                 )}
               </section>
             </div>
           ) : isMobile ? (
-            <div className="mobile-start-screen">
-              <header className="mobile-welcome" id="mobile-top">
-                <p className="mobile-eyebrow">{t("appTitle")}</p>
+            <div className="mobile__start-screen">
+              <header className="mobile__welcome" id="mobile-top">
+                <p className="mobile__eyebrow">{t("appTitle")}</p>
                 <h2>{t("competitions")}</h2>
                 <p>{isJudge && isBrewer ? t("welcomeIntro") : isJudge ? t("myJudgingAssignments") : t("myEntries")}</p>
               </header>
               {isJudge && (
-                <section className="mobile-home-section">
-                  <div className="mobile-section-heading">
+                <section className="mobile__home-section">
+                  <div className="mobile__section-heading">
                     <h3>{t("judge")}</h3>
                     <span>{judgeCompetitions.length}</span>
                   </div>
                   {judgeCompetitions.length ? (
-                    <ul className="mobile-competition-list">
+                    <ul className="mobile__competition-list">
                       {judgeCompetitions.map((competition) => (
                         <li key={competition.id}>
                           <Link
-                            className="mobile-competition-card"
+                            className="mobile__card mobile__competition-card"
                             to={`${competitionLink(competition.id, new URLSearchParams())}&mobil=dommer`}
                           >
-                            <span className="mobile-card-icon" aria-hidden="true">
+                            <span className="mobile__card-icon" aria-hidden="true">
                               ✦
                             </span>
-                            <span className="mobile-card-main">
+                            <span className="mobile__card-main">
                               <strong>{competition.name}</strong>
                               <small>
                                 {competitionStatusLabel(competition.status)}
@@ -144,28 +144,28 @@ export const CompetitionPageContent = ({
                       ))}
                     </ul>
                   ) : (
-                    <p className="mobile-empty">{t("youHaveNoAssignedEntriesInThisCompetition")}</p>
+                    <p className="mobile__empty">{t("youHaveNoAssignedEntriesInThisCompetition")}</p>
                   )}
                 </section>
               )}
               {isBrewer && (
-                <section className="mobile-home-section">
-                  <div className="mobile-section-heading">
+                <section className="mobile__home-section">
+                  <div className="mobile__section-heading">
                     <h3>{t("myEntries")}</h3>
                     <span>{brewerCompetitions.length}</span>
                   </div>
                   {brewerCompetitions.length ? (
-                    <ul className="mobile-competition-list">
+                    <ul className="mobile__competition-list">
                       {brewerCompetitions.map((competition) => (
                         <li key={competition.id}>
                           <Link
-                            className="mobile-competition-card"
+                            className="mobile__card mobile__competition-card"
                             to={`${competitionLink(competition.id, new URLSearchParams())}&mobil=brygger`}
                           >
-                            <span className="mobile-card-icon" aria-hidden="true">
+                            <span className="mobile__card-icon" aria-hidden="true">
                               ◉
                             </span>
-                            <span className="mobile-card-main">
+                            <span className="mobile__card-main">
                               <strong>{competition.name}</strong>
                               <small>
                                 {competitionStatusLabel(competition.status)}
@@ -178,13 +178,13 @@ export const CompetitionPageContent = ({
                       ))}
                     </ul>
                   ) : (
-                    <p className="mobile-empty">{t("thereAreNoCompetitionsYet")}</p>
+                    <p className="mobile__empty">{t("thereAreNoCompetitionsYet")}</p>
                   )}
                 </section>
               )}
               {model.competitions.length > 1 && (
-                <section className="mobile-home-section">
-                  <div id="all-competitions" className="mobile-all-competitions">
+                <section className="mobile__home-section">
+                  <div id="all-competitions" className="mobile__card mobile__all-competitions">
                     <button
                       type="button"
                       aria-expanded={showAll}
@@ -194,7 +194,7 @@ export const CompetitionPageContent = ({
                     >
                       {t("allCompetitions")} <span aria-hidden="true">↓</span>
                     </button>
-                    {showAll && <div className="mobile-all-competitions-content">{list}</div>}
+                    {showAll && <div className="mobile__all-competitions-content">{list}</div>}
                   </div>
                 </section>
               )}

@@ -82,11 +82,7 @@ export const Organizations = () => {
   return (
     <section className="grid gap-5">
       <h1>{t("organizationAdministration")}</h1>
-      {notice && (
-        <output className="notice">
-          {notice}
-        </output>
-      )}
+      {notice && <output className="notice">{notice}</output>}
       {error && (
         <p className="error" role="alert">
           {error}

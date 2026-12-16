@@ -16,7 +16,9 @@ const renderChange =
   (value, other) =>
     changedText(value, other ?? "").map(({ text, changed }, index) => {
       const className =
-        side === "before" ? "bg-red-100 text-red-900 line-through" : "bg-green-100 text-green-900 underline"
+        side === "before"
+          ? "bg-danger-soft text-danger-strong line-through"
+          : "bg-success-soft text-success-strong underline"
       return changed ? (
         <mark key={index} className={className}>
           {text}

@@ -167,10 +167,10 @@ export const CompetitionDetailView = (props: Props) => {
         )}
       </div>
       <div className="grid gap-4">
-        <nav className="mobile-role-home grid gap-2 sm:hidden" aria-label={t("competitionStatus")}>
+        <nav className="mobile__role-home grid gap-2 sm:hidden" aria-label={t("competitionStatus")}>
           {tabs.some(({ id }) => id === "judging") && (
-            <button type="button" className="mobile-role-action" onClick={() => setActiveTab("judging")}>
-              <span className="mobile-role-icon" aria-hidden="true">
+            <button type="button" className="mobile__card mobile__role-action" onClick={() => setActiveTab("judging")}>
+              <span className="mobile__role-icon" aria-hidden="true">
                 ✦
               </span>
               <span>
@@ -181,8 +181,8 @@ export const CompetitionDetailView = (props: Props) => {
             </button>
           )}
           {tabs.some(({ id }) => id === "entries") && (
-            <button type="button" className="mobile-role-action" onClick={() => setActiveTab("entries")}>
-              <span className="mobile-role-icon" aria-hidden="true">
+            <button type="button" className="mobile__card mobile__role-action" onClick={() => setActiveTab("entries")}>
+              <span className="mobile__role-icon" aria-hidden="true">
                 ◉
               </span>
               <span>
@@ -196,7 +196,7 @@ export const CompetitionDetailView = (props: Props) => {
         <div
           role="tablist"
           aria-label={selected.name}
-          className="competition-tabs flex gap-2 overflow-x-auto border-b border-line-subtle"
+          className="competition__tabs flex gap-2 overflow-x-auto border-b border-line-subtle"
         >
           {tabs.map((tab, index) => (
             <button

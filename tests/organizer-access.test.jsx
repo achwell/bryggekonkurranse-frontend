@@ -1,21 +1,26 @@
-// @vitest-environment jsdom
-import { beforeEach, afterEach, beforeAll, expect, test, vi } from "vitest"
+import { readFile } from "node:fs/promises"
+
 import { configureStore } from "@reduxjs/toolkit"
-import { Provider } from "react-redux"
-import { MemoryRouter, Outlet, Route, Routes } from "react-router"
-import { createElement } from "react"
 import { render, cleanup, within, waitFor, act } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import { createElement } from "react"
+import { Provider } from "react-redux"
+import { MemoryRouter, Outlet, Route, Routes } from "react-router"
+// @vitest-environment jsdom
+import { beforeEach, afterEach, beforeAll, expect, test, vi } from "vitest"
+
 import { setLanguage } from "../src/i18n/language"
 import { installMessages } from "../src/i18n/messages"
-import { readFile } from "node:fs/promises"
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 let authApi
 let Competitions
 
 beforeAll(async () => {
-  installMessages("nb", JSON.parse(await readFile(`${process.cwd()}/../backend/src/main/resources/i18n/nb.json`, "utf8")))
+  installMessages(
+    "nb",
+    JSON.parse(await readFile(`${process.cwd()}/../backend/src/main/resources/i18n/nb.json`, "utf8")),
+  )
   ;({ authApi } = await import("../src/features/auth/sessionApi"))
   ;({ Competitions } = await import("../src/features/competitions/Competitions"))
 })
@@ -31,19 +36,38 @@ afterEach(() => {
 
 test("competition judging is available only to authorised organisers", async () => {
   const competition = {
-    id: "competition-1", organizationId: "org", organizerId: "owner", coOrganizerIds: ["assigned"],
-    name: "Konkurranse", status: "PLANNING", styleVersions: [],
+    id: "competition-1",
+    organizationId: "org",
+    organizerId: "owner",
+    coOrganizerIds: ["assigned"],
+    name: "Konkurranse",
+    status: "PLANNING",
+    styleVersions: [],
   }
   const entry = {
-    id: "entry-1", name: "Uplanlagt bidrag",
+    id: "entry-1",
+    name: "Uplanlagt bidrag",
     style: { categoryNumber: 1, code: "1A", name: "Stil", guidelineName: "Samling", versionLabel: "2025" },
-    assignments: [], ineligibleJudgeIds: [],
+    assignments: [],
+    ineligibleJudgeIds: [],
   }
   const workspace = {
-    entries: [entry], judges: [{ id: "judge", name: "Dommernavn" }],
+    entries: [entry],
+    judges: [{ id: "judge", name: "Dommernavn" }],
     sites: [{ id: "site", name: "Sted", versionId: "version", categoryNumber: 1, judgeIds: ["judge"] }],
-    rounds: [{ id: "round", siteId: "site", name: "Rundenavn", stage: "PRELIMINARY", closed: false, entryIds: [], ineligibleJudgeIds: [] }],
-    historicalSites: [], panels: [],
+    rounds: [
+      {
+        id: "round",
+        siteId: "site",
+        name: "Rundenavn",
+        stage: "PRELIMINARY",
+        closed: false,
+        entryIds: [],
+        ineligibleJudgeIds: [],
+      },
+    ],
+    historicalSites: [],
+    panels: [],
   }
   const store = configureStore({
     reducer: { [authApi.reducerPath]: authApi.reducer },
@@ -53,15 +77,43 @@ test("competition judging is available only to authorised organisers", async () 
   await store.dispatch(authApi.util.upsertQueryData("judgingWorkspace", competition.id, workspace))
   vi.stubGlobal("fetch", async (request) => {
     const path = new URL(request.url).pathname
-    const payload = path === "/api/v1/competitions/competition-1/judging" ? workspace : path === "/api/v1/competitions" ? [competition] : null
+    const payload =
+      path === "/api/v1/competitions/competition-1/judging"
+        ? workspace
+        : path === "/api/v1/competitions"
+          ? [competition]
+          : null
     if (payload === null) throw new Error(`Unexpected request: ${request.method} ${path}`)
     return new Response(JSON.stringify(payload), { headers: { "content-type": "application/json" } })
   })
   const viewFor = (id, roles) => {
-    const profile = { id, roles: roles.includes("BREWER") ? roles : [], organizations: [{ id: "org", name: "Demo", roles }] }
-    return render(createElement(Provider, { store }, createElement(MemoryRouter, { initialEntries: ["/konkurranser?konkurranse=competition-1"] },
-      createElement(Routes, null, createElement(Route, { element: createElement(Outlet, { context: { profile, refreshSession: async () => {} } }) },
-        createElement(Route, { path: "*", element: createElement(Competitions, { profile, refreshSession: async () => {} }) }))))))
+    const profile = {
+      id,
+      roles: roles.includes("BREWER") ? roles : [],
+      organizations: [{ id: "org", name: "Demo", roles }],
+    }
+    return render(
+      createElement(
+        Provider,
+        { store },
+        createElement(
+          MemoryRouter,
+          { initialEntries: ["/konkurranser?konkurranse=competition-1"] },
+          createElement(
+            Routes,
+            null,
+            createElement(
+              Route,
+              { element: createElement(Outlet, { context: { profile, refreshSession: async () => {} } }) },
+              createElement(Route, {
+                path: "*",
+                element: createElement(Competitions, { profile, refreshSession: async () => {} }),
+              }),
+            ),
+          ),
+        ),
+      ),
+    )
   }
   for (const id of ["owner", "assigned"]) {
     const view = viewFor(id, ["ORGANIZER"])

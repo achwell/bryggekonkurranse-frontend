@@ -55,7 +55,7 @@ for (const count of [1, 3])
         ),
       ),
     )
-    const nav = view.container.querySelector(".mobile-bottom-nav")
+    const nav = view.container.querySelector(".mobile__bottom-nav")
     assert.ok(nav)
     const links = [...nav.querySelectorAll("a")]
     const expected = [
