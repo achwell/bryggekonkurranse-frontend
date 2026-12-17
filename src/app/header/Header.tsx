@@ -94,6 +94,9 @@ const Header: FC<Props> = ({
               />
             )}
             {signedIn && activeOrganization ? activeOrganization.name : t("appTitle")}
+            <span className="ml-3 hidden align-middle font-sans text-sm font-normal tracking-normal text-white/75 sm:inline">
+              {t("mobileTagline")}
+            </span>
           </Link>
           {isMobile && signedIn && organizations.length > 1 && (
             <label className="mobile__org-picker sm:hidden">

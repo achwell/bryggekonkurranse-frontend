@@ -26,7 +26,7 @@
     "test": "npm run test:i18n && npm run test:catalog && npm run test:judging && npm run test:tables && npm run test:api-url && npm run test:competition-page && npm run test:beer-entry && npm run test:style-guidelines && npm run test:client && node --test tests/form-control-style.test.mjs && npm run test:ui"
   },
   "dependencies": {
-    "@hookform/resolvers": "^7.0.21",
+    "@hookform/resolvers": "^7.0.22",
     "@reduxjs/toolkit": "^2.16.0",
     "@tanstack/react-table": "^9.3.1",
     "clsx": "^2.1.1",
@@ -36,7 +36,7 @@
     "react-dom": "^19.3.1",
     "react-hook-form": "^7.93.0",
     "react-redux": "^9.3.1",
-    "react-router": "^8.5.4",
+    "react-router": "^8.5.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -56,7 +56,7 @@
     "jsdom": "^31.3.0",
     "oxfmt": "^0.83.0",
     "oxlint": "^1.98.0",
-    "sass": "^1.109.0",
+    "sass": "^2.1.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
     "vite": "^8.4.4",
