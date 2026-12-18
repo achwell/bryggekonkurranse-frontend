@@ -27,6 +27,14 @@ beforeAll(async () => {
 
 beforeEach(() => {
   setLanguage("nb")
+  // oxlint-disable-next-line frontend-style/arrow-functions
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true
+  }
+  // oxlint-disable-next-line frontend-style/arrow-functions
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false
+  }
 })
 
 afterEach(() => {
@@ -42,6 +50,9 @@ test("competition judging is available only to authorised organisers", async () 
     coOrganizerIds: ["assigned"],
     name: "Konkurranse",
     status: "PLANNING",
+    judgingStages: ["PRELIMINARY", "CATEGORY_FINAL", "OVERALL_FINAL"],
+    preliminaryAdvances: 3,
+    categoryFinalAdvances: 1,
     styleVersions: [],
   }
   const entry = {
@@ -122,6 +133,9 @@ test("competition judging is available only to authorised organisers", async () 
     await waitFor(() => expect(view.container.textContent).toMatch(/Rundenavn/))
     expect(view.container.textContent).toMatch(/Dommernavn/)
     expect(view.container.textContent).toMatch(/Uplanlagt bidrag/)
+    await act(async () => user.click(within(view.container).getByRole("button", { name: "Opprett Flight" })))
+    expect(within(view.container).getByRole("dialog")).toBeTruthy()
+    expect(within(view.container).getByLabelText("Dømmested")).toBeTruthy()
     expect(view.container.textContent.includes("Administrer arrangører")).toBe(id === "owner")
     view.unmount()
   }

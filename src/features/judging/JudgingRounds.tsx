@@ -6,7 +6,7 @@ import { stageLabels } from "@/shared/judgingStage"
 import type { JudgingEntry, JudgingWorkspace, OrganizerAssignment } from "@/types"
 
 import { JudgingStyle, ReviewSummary, sampleCode } from "./JudgingDetails"
-import { findRoundSite, judgeDisplayName } from "./judgingWorkspace"
+import { judgeDisplayName } from "./judgingWorkspace"
 import type { OrganizerEditorState } from "./OrganizerJudgingEditorTypes"
 
 export const JudgingRounds = ({
@@ -16,6 +16,37 @@ export const JudgingRounds = ({
   workspace: JudgingWorkspace
   setEditor: (editor: OrganizerEditorState) => void
 }) => {
+  const panelsById = new Map(workspace.panels.map((panel) => [panel.id, panel]))
+  const judgesById = new Map(workspace.judges.map((judge) => [judge.id, judge]))
+  const sitesById = new Map([...workspace.sites, ...workspace.historicalSites].map((site) => [site.id, site]))
+  const assignmentsByRoundAndEntry = new Map<
+    string,
+    Map<string, { assignments: OrganizerAssignment[]; completedTotal: number; completedCount: number }>
+  >()
+  const previousAssignmentsByEntry = new Map<string, OrganizerAssignment[]>()
+  for (const entry of workspace.entries) {
+    for (const assignment of entry.assignments) {
+      const roundId = assignment.round?.id
+      if (!roundId) {
+        const previous = previousAssignmentsByEntry.get(entry.id) ?? []
+        previous.push(assignment)
+        previousAssignmentsByEntry.set(entry.id, previous)
+        continue
+      }
+      const assignmentsByEntry =
+        assignmentsByRoundAndEntry.get(roundId) ??
+        new Map<string, { assignments: OrganizerAssignment[]; completedTotal: number; completedCount: number }>()
+      const entryReview = assignmentsByEntry.get(entry.id) ?? { assignments: [], completedTotal: 0, completedCount: 0 }
+      entryReview.assignments.push(assignment)
+      if (assignment.review && !assignment.ineligible) {
+        entryReview.completedTotal += assignment.review.score
+        entryReview.completedCount += 1
+      }
+      assignmentsByEntry.set(entry.id, entryReview)
+      assignmentsByRoundAndEntry.set(roundId, assignmentsByEntry)
+    }
+  }
+
   const assignments = (entry: JudgingEntry, list: OrganizerAssignment[], editable: boolean) => {
     if (!list.length) return <p className="text-sm">{t("noJudgesAssigned")}</p>
     return (
@@ -61,12 +92,17 @@ export const JudgingRounds = ({
       </div>
       {workspace.rounds.length === 0 && <p>{t("noRoundsHaveBeenCreatedYet")}</p>}
       {workspace.rounds.map((round) => {
-        const site = findRoundSite(workspace, round.siteId)
-        const participants = workspace.entries.filter((entry) => round.entryIds.includes(entry.id))
+        const site = sitesById.get(round.siteId)
+        const roundEntryIds = new Set(round.entryIds)
+        const participants = workspace.entries.filter((entry) => roundEntryIds.has(entry.id))
+        const roundAssignments = assignmentsByRoundAndEntry.get(round.id)
         const panel = round.panelJudgeIds ?? []
-        const panelName = workspace.panels.find((item) => item.id === round.panelId)?.name
+        const panelName = round.panelId ? panelsById.get(round.panelId)?.name : undefined
+        const hasReviews = [...(roundAssignments?.values() ?? [])].some((review) =>
+          review.assignments.some((assignment) => assignment.review),
+        )
         const panelNames = panel.flatMap((id) => {
-          const judge = workspace.judges.find((item) => item.id === id)
+          const judge = judgesById.get(id)
           return judge ? [judgeDisplayName(judge)] : []
         })
         return (
@@ -102,9 +138,7 @@ export const JudgingRounds = ({
                     >
                       {t("closeRound")}
                     </button>
-                    {!participants.some((entry) =>
-                      entry.assignments.some((item) => item.round?.id === round.id && item.review),
-                    ) && (
+                    {!hasReviews && (
                       <button
                         className={dangerButton}
                         type="button"
@@ -117,10 +151,9 @@ export const JudgingRounds = ({
                 )}
               </div>
               {participants.map((entry) => {
-                const reviews = entry.assignments.filter((assignment) => assignment.round?.id === round.id)
-                const completed = reviews.flatMap((assignment) =>
-                  assignment.review && !assignment.ineligible ? [assignment.review.score] : [],
-                )
+                const entryReview = roundAssignments?.get(entry.id)
+                const reviews = entryReview?.assignments ?? []
+                const completedCount = entryReview?.completedCount ?? 0
                 return (
                   <div key={entry.id} className="grid gap-2 border-t border-surface-highlight pt-2">
                     <div>
@@ -131,12 +164,12 @@ export const JudgingRounds = ({
                       {entry.disqualificationComment && (
                         <DisqualificationNotice comment={entry.disqualificationComment} />
                       )}
-                      {completed.length > 0 && (
+                      {completedCount > 0 && (
                         <p className="text-sm">
                           {t("roundAverageValue", {
                             average: new Intl.NumberFormat(getLocale(), {
                               maximumFractionDigits: 2,
-                            }).format(completed.reduce((a, b) => a + b, 0) / completed.length),
+                            }).format((entryReview?.completedTotal ?? 0) / completedCount),
                           })}
                         </p>
                       )}
@@ -149,11 +182,11 @@ export const JudgingRounds = ({
           </details>
         )
       })}
-      {workspace.entries.some((entry) => entry.assignments.some((assignment) => !assignment.round)) && (
+      {previousAssignmentsByEntry.size > 0 && (
         <details className="rounded-xl border border-line-subtle bg-white p-3">
           <summary className="cursor-pointer font-semibold">{t("previousReviewsWithoutARound")}</summary>
           {workspace.entries.map((entry) => {
-            const previous = entry.assignments.filter((assignment) => !assignment.round)
+            const previous = previousAssignmentsByEntry.get(entry.id) ?? []
             return (
               previous.length > 0 && (
                 <div className="mt-3" key={entry.id}>

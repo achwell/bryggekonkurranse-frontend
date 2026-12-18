@@ -37,6 +37,8 @@ export const OrganizerJudging = ({
   const [notice, setNotice] = useState("")
   const close = () => setEditor(undefined)
   const workspace = query.data
+  const judgesById = new Map(workspace?.judges.map((judge) => [judge.id, judge]) ?? [])
+  const sitesById = new Map(workspace?.sites.map((site) => [site.id, site]) ?? [])
   const selectedSite = workspace?.sites.find((site) => site.id === siteId) ?? workspace?.sites[0]
 
   const save = async (
@@ -168,11 +170,11 @@ export const OrganizerJudging = ({
             {workspace.panels.length ? (
               <ul className="grid gap-2">
                 {workspace.panels.map((panel) => {
-                  const site = workspace.sites.find((item) => item.id === panel.siteId)
+                  const site = panel.siteId ? sitesById.get(panel.siteId) : undefined
                   let judgingSiteName = t("noJudgingSite")
                   if (site) judgingSiteName = siteLabel(site, versions)
                   const panelJudgeNames = panel.judgeIds.map((id) => {
-                    const judge = workspace.judges.find((item) => item.id === id)
+                    const judge = judgesById.get(id)
                     if (judge) return judgeDisplayName(judge)
                     return t("unavailablePanelJudge")
                   })
