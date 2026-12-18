@@ -6,14 +6,21 @@ export const findRoundSite = (workspace: JudgingWorkspace, id: string) =>
 
 export const availablePanelJudges = (workspace: JudgingWorkspace, round: JudgingRound) => {
   const site = findRoundSite(workspace, round.siteId)
+  if (!site) return []
+
+  const roundEntryIds = new Set(round.entryIds)
+  const roundIneligibleJudgeIds = new Set(round.ineligibleJudgeIds)
   const entries = workspace.entries.filter(
-    (entry) => round.entryIds.includes(entry.id) && !entry.disqualificationComment,
+    (entry) => roundEntryIds.has(entry.id) && !entry.disqualificationComment,
   )
+  const ineligibleJudgeIds = new Set(entries.flatMap((entry) => entry.ineligibleJudgeIds))
+  const siteJudgeIds = new Set(site.judgeIds)
+
   return workspace.judges.filter(
     (judge) =>
-      site?.judgeIds.includes(judge.id) &&
-      !round.ineligibleJudgeIds.includes(judge.id) &&
-      entries.every((entry) => !entry.ineligibleJudgeIds.includes(judge.id)),
+      siteJudgeIds.has(judge.id) &&
+      !roundIneligibleJudgeIds.has(judge.id) &&
+      !ineligibleJudgeIds.has(judge.id),
   )
 }
 
