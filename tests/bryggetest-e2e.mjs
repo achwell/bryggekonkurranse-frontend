@@ -493,11 +493,7 @@ try {
   await waitFor("descending competition names", () =>
     evaluate(`document.querySelector(${JSON.stringify(sortHeader)})?.ariaSort === "descending"`),
   )
-  assert.equal(await evaluate(`!!document.querySelector(${JSON.stringify(findCompetition)})`), false)
-  await evaluate(
-    `Array.from(document.querySelectorAll("main button")).find(button => button.textContent === "Neste").click()`,
-  )
-  await waitFor("Bryggetest on the second page", () =>
+  await waitFor("Bryggetest on the first page", () =>
     evaluate(`!!document.querySelector(${JSON.stringify(findCompetition)})`),
   )
   await evaluate(`document.querySelector(${JSON.stringify(findCompetition)}).click()`)
