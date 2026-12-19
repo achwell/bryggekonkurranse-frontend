@@ -32,13 +32,22 @@ before(async () => {
         enforce: "pre",
         resolveId: (source, importer) => {
           if (!importer?.endsWith("/useCompetitionPage.ts")) return null
-          if (source === "./useCompetitionsList") return "\0mock-use-competitions-list"
+          if (source === "./competitionsApi") return "\0mock-competition-api"
           if (source === "./beerEntriesApi") return "\0mock-beer-entries-api"
           return null
         },
         load: (id) => {
-          if (id === "\0mock-use-competitions-list")
-            return "export const useCompetitionsList = () => globalThis.__competitionQuery"
+          if (id === "\0mock-competition-api")
+            return `
+              export const useCompetitionsPageQuery = () => {
+                const query = globalThis.__competitionQuery
+                return { data: query.competitions ? { items: query.competitions, page: 0, size: 10, totalItems: query.competitions.length, totalPages: 1 } : undefined, isLoading: query.isLoading, isError: query.isError, refetch: query.refetch }
+              }
+              export const useCompetitionByIdQuery = (id) => {
+                const query = globalThis.__competitionQuery
+                return { data: query.competitions?.find((competition) => competition.id === id), isLoading: query.isLoading, isError: query.isError, refetch: query.refetch }
+              }
+            `
           if (id === "\0mock-beer-entries-api")
             return "export const useBeerEntriesQuery = (...args) => { globalThis.__ownEntriesCalls.push(args); return globalThis.__ownEntriesQuery }"
           return null

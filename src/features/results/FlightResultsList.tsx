@@ -7,9 +7,11 @@ import { t } from "@/i18n/messages"
 import { secondaryButton } from "@/shared/buttonStyles"
 import { formatDate } from "@/shared/formatDate"
 import { stageLabels } from "@/shared/judgingStage"
+import { ServerPagination } from "@/shared/tables/ServerPagination"
 import type { OwnBeerResult } from "@/types"
 
 import type { FlightResult } from "./flightResults"
+import { useCompetitionRoundResultsPageQuery } from "./resultsApi"
 import { ResultTable } from "./ResultTable"
 
 const EntryReviews = ({
@@ -55,6 +57,69 @@ const EntryReviews = ({
   </div>
 )
 
+const PagedFlightTable = ({
+  competitionId,
+  flight,
+  active,
+  caption,
+  ownEntries,
+  reviewsByEntry,
+  expandedEntries,
+  onExpandedEntriesChange,
+}: {
+  competitionId: string
+  flight: FlightResult
+  active: boolean
+  caption: string
+  ownEntries: ReadonlySet<string>
+  reviewsByEntry: ReadonlyMap<string, ReactNode>
+  expandedEntries?: ReadonlySet<string>
+  onExpandedEntriesChange: (entries: ReadonlySet<string>) => void
+}) => {
+  const paginated = flight.resultCount !== undefined && /^[0-9a-f-]{36}$/i.test(flight.id)
+  const [page, setPage] = useState(0)
+  const [size, setSize] = useState(10)
+  const [search, setSearch] = useState("")
+  const [sort, setSort] = useState("rank")
+  const [direction, setDirection] = useState<"asc" | "desc">("asc")
+  const query = useCompetitionRoundResultsPageQuery(
+    { competitionId, roundId: flight.id, page, size, search, sort, direction },
+    { skip: !paginated || !active },
+  )
+  const results = paginated ? query.data?.items ?? [] : flight.results
+  const pageReviews = new Map<string, ReactNode>()
+  results.forEach(({ entryId }) => {
+    const review = reviewsByEntry.get(entryId)
+    if (review) pageReviews.set(entryId, review)
+  })
+
+  return (
+    <div className="grid gap-3">
+      {paginated && (
+        <div className="flex flex-wrap items-end gap-3">
+          <label>{t("searchEntries")} <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(0) }} /></label>
+          <label>{t("sortBy")} <select value={sort} onChange={(event) => { setSort(event.target.value); setPage(0) }}>
+            <option value="rank">{t("rank")}</option><option value="name">{t("name")}</option><option value="score">{t("averageScore")}</option>
+          </select></label>
+          <label>{t(direction === "asc" ? "ascending" : "descending")} <select value={direction} onChange={(event) => { setDirection(event.target.value as "asc" | "desc"); setPage(0) }}>
+            <option value="asc">↑</option><option value="desc">↓</option>
+          </select></label>
+        </div>
+      )}
+      {query.isError && <p role="alert">{t("couldNotLoadResults")}</p>}
+      {query.isLoading && paginated && <output>{t("loadingResults")}</output>}
+      {results.length > 0 ? (
+        <ResultTable results={results} caption={caption} ownEntries={ownEntries} reviewsByEntry={pageReviews} expandedEntries={expandedEntries} onExpandedEntriesChange={onExpandedEntriesChange} />
+      ) : (
+        <p>{t("noResultsAreReadyToBeRankedYet")}</p>
+      )}
+      {paginated && query.data && (
+        <ServerPagination page={query.data.page} totalPages={query.data.totalPages} size={size} onSizeChange={(nextSize) => { setSize(nextSize); setPage(0) }} onPageChange={setPage} />
+      )}
+    </div>
+  )
+}
+
 type FlightResultsListProps = {
   competitionId: string
   results: FlightResult[]
@@ -66,9 +131,8 @@ export const FlightResultsList = ({ competitionId, results, ownEntries, children
   const [flightOpenOverrides, setFlightOpenOverrides] = useState<Record<string, boolean>>({})
   const [expandedReviews, setExpandedReviews] = useState<Record<string, ReadonlySet<string>>>({})
   const flights = results.map((flight) => {
-    const rankedEntries = new Set(flight.results.map(({ entryId }) => entryId))
     const availableReviews = [...flight.categoryReviews, ...flight.myResults].filter(
-      ({ result: entry, reviews }) => reviews.length > 0 && rankedEntries.has(entry.entryId),
+      ({ reviews }) => reviews.length > 0,
     )
     return {
       ...flight,
@@ -171,20 +235,16 @@ export const FlightResultsList = ({ competitionId, results, ownEntries, children
               {caption}
             </summary>
             <div className="mt-3 grid grid-cols-1 gap-3">
-              {flight.results.length > 0 ? (
-                <ResultTable
-                  results={flight.results}
-                  caption={caption}
-                  ownEntries={ownEntries}
-                  reviewsByEntry={reviewsByEntry}
-                  expandedEntries={expandedReviews[flight.id]}
-                  onExpandedEntriesChange={(entries) =>
-                    setExpandedReviews((current) => ({ ...current, [flight.id]: entries }))
-                  }
-                />
-              ) : (
-                <p>{t("noResultsAreReadyToBeRankedYet")}</p>
-              )}
+              <PagedFlightTable
+                competitionId={competitionId}
+                flight={flight}
+                active={flight.expanded}
+                caption={caption}
+                ownEntries={ownEntries}
+                reviewsByEntry={reviewsByEntry}
+                expandedEntries={expandedReviews[flight.id]}
+                onExpandedEntriesChange={(entries) => setExpandedReviews((current) => ({ ...current, [flight.id]: entries }))}
+              />
             </div>
           </details>
         )

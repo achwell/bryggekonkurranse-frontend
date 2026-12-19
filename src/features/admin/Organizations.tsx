@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useState } from "react"
+import { type SubmitEvent, useEffect, useState } from "react"
 
 import {
   ApiRequestError,
@@ -69,7 +69,7 @@ export const Organizations = () => {
     }
   }
 
-  const create = async (event: FormEvent<HTMLFormElement>) => {
+  const create = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     const nextName = name.trim()
     if (!nextName) return

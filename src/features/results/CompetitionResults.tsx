@@ -9,10 +9,15 @@ import { primaryButton, secondaryButton } from "@/shared/buttonStyles"
 import { formatDateTime } from "@/shared/formatDate"
 import { EditDialog } from "@/shared/forms/EditDialog"
 import { LoadError } from "@/shared/LoadError"
+import { ServerPagination } from "@/shared/tables/ServerPagination"
 
 import { flightResults } from "./flightResults"
 import { FlightResultsList } from "./FlightResultsList"
-import { useCompetitionResultsPreviewQuery, useCompetitionResultsQuery } from "./resultsApi"
+import {
+  useCompetitionResultsPageQuery,
+  useCompetitionResultsPreviewQuery,
+  useCompetitionResultsQuery,
+} from "./resultsApi"
 import { ResultTable } from "./ResultTable"
 
 const Unscored = ({ count }: { count: number }) =>
@@ -35,6 +40,19 @@ export const CompetitionResults = ({
 }: CompetitionResultsProps) => {
   const published = useCompetitionResultsQuery(competitionId)
   const preview = useCompetitionResultsPreviewQuery(competitionId, { skip: !canPublish })
+  const [resultPage, setResultPage] = useState(0)
+  const [resultPageSize, setResultPageSize] = useState(25)
+  const [resultSearch, setResultSearch] = useState("")
+  const [resultSort, setResultSort] = useState<"rank" | "name">("rank")
+  const [resultDirection, setResultDirection] = useState<"asc" | "desc">("asc")
+  const resultPageQuery = useCompetitionResultsPageQuery({
+    competitionId,
+    page: resultPage,
+    size: resultPageSize,
+    search: resultSearch,
+    sort: resultSort,
+    direction: resultDirection,
+  })
   const [confirm, setConfirm] = useState(false)
   const [notice, setNotice] = useState("")
   const result = published.data
@@ -57,11 +75,10 @@ export const CompetitionResults = ({
       }
       throw error_
     }
-    await Promise.all([published.refetch(), preview.refetch()])
+    await Promise.all([published.refetch(), preview.refetch(), resultPageQuery.refetch()])
     setNotice(t("resultsPublished"))
   }
 
-  const reportRows = result?.results ?? []
   return (
     <section className="grid grid-cols-1 gap-3 border-t border-line-subtle pt-4" aria-label={t("results")}>
       <h3 className="font-serif text-xl">{t("results")}</h3>
@@ -75,7 +92,7 @@ export const CompetitionResults = ({
               <p className="text-sm">
                 {t("published")} <time dateTime={result.publishedAt}>{formatDateTime(result.publishedAt)}</time>
               </p>
-              {canDownloadReport && reportRows.length > 0 && (
+              {canDownloadReport && (resultPageQuery.data?.totalItems ?? 0) > 0 && (
                 <div className="flex flex-wrap gap-2">
                   <a
                     className={secondaryButton}
@@ -102,16 +119,59 @@ export const CompetitionResults = ({
                   {t("downloadAllJudgingSheetsPdf")}
                 </a>
               )}
-              {!draft && flights.length === 0 && result.results.length > 0 && (
+              {!draft && (resultPageQuery.data?.totalItems ?? 0) > 0 && (
                 <details className="rounded-xl border border-line-subtle bg-white p-3">
                   <summary className="cursor-pointer font-semibold">{t("publishedResults")}</summary>
                   <div className="mt-3">
+                    <label className="mb-3 block max-w-sm">
+                      {t("searchEntries")}{" "}
+                      <input
+                        type="search"
+                        value={resultSearch}
+                        onChange={(event) => {
+                          setResultSearch(event.target.value)
+                          setResultPage(0)
+                        }}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className={secondaryButton}
+                      onClick={() => {
+                        setResultSort(resultSort === "rank" ? "name" : "rank")
+                        setResultPage(0)
+                      }}
+                    >
+                      {t("sortBy")}: {t(resultSort === "rank" ? "rank" : "name")}
+                    </button>
+                    <button
+                      type="button"
+                      className={secondaryButton}
+                      onClick={() => {
+                        setResultDirection(resultDirection === "asc" ? "desc" : "asc")
+                        setResultPage(0)
+                      }}
+                    >
+                      {t(resultDirection === "asc" ? "ascending" : "descending")}
+                    </button>
+                    {resultPageQuery.isError && (
+                      <LoadError retry={resultPageQuery.refetch}>{t("couldNotLoadResults")}</LoadError>
+                    )}
                     <ResultTable
-                      results={result.results}
+                      results={resultPageQuery.data?.items ?? []}
                       caption={t("publishedResults")}
                       ownEntries={ownEntries}
                       showStage
                     />
+                    {resultPageQuery.data && (
+                      <ServerPagination
+                        page={resultPageQuery.data.page}
+                        totalPages={resultPageQuery.data.totalPages}
+                        size={resultPageSize}
+                        onSizeChange={(size) => { setResultPageSize(size); setResultPage(0) }}
+                        onPageChange={setResultPage}
+                      />
+                    )}
                   </div>
                 </details>
               )}

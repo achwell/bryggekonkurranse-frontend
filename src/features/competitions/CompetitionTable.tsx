@@ -14,14 +14,13 @@ import {
   tableFeatures,
   useTable,
 } from "@tanstack/react-table"
-import { useState } from "react"
 import { Link, useSearchParams } from "react-router"
 
 import { paths } from "@/app/paths"
 import { t } from "@/i18n/messages"
 import { formatDate } from "@/shared/formatDate"
+import { ServerPagination } from "@/shared/tables/ServerPagination"
 import { SortableHeader } from "@/shared/tables/SortableHeader"
-import { TablePagination } from "@/shared/tables/TablePagination"
 import { useListLocation, useListLocationPageLimit } from "@/shared/tables/useListLocation"
 import { useIsMobile } from "@/shared/useIsMobile"
 import type { CompetitionDetails } from "@/types"
@@ -73,6 +72,7 @@ const columns: ColumnDef<typeof features, CompetitionDetails>[] = [
   {
     accessorKey: "status",
     header: t("competitionStatus"),
+    enableSorting: false,
     cell: ({ row }) => competitionStatusLabel(row.original.status),
   },
   {
@@ -90,22 +90,33 @@ const columns: ColumnDef<typeof features, CompetitionDetails>[] = [
         .map(({ guidelineName, versionLabel }) => `${guidelineName} · ${versionLabel}`)
         .join(", "),
     header: t("styleGuidelines"),
+    enableSorting: false,
     cell: (cell) => cell.getValue<string>() || "–",
   },
 ]
 
-export const CompetitionTable = ({ competitions }: { competitions: CompetitionDetails[] }) => {
+export const CompetitionTable = ({
+  competitions,
+  page = 0,
+  totalPages = 1,
+}: {
+  competitions: CompetitionDetails[]
+  page?: number
+  totalPages?: number
+}) => {
   const isMobile = useIsMobile()
-  const { params, sorting, pagination, update, onSortingChange, onPaginationChange } = useListLocation("name", [
+  const { params, sorting, update, onSortingChange, onPaginationChange } = useListLocation("name", [
     "name",
     "status",
     "date",
     "styleVersions",
   ])
-  const [archivedView, setArchivedView] = useState(false)
-  const hasArchivedCompetitions = competitions.some(({ status }) => status === "ARCHIVED")
-  const visibleCompetitions = competitions.filter(({ status }) => (status === "ARCHIVED") === archivedView)
-  const globalFilter = params.get("sok") ?? ""
+  const archivedView = params.get("arkiv") === "true"
+  const pageSize = [10, 25, 50, 100].includes(Number(params.get("size"))) ? Number(params.get("size")) : 10
+  const visibleCompetitions =
+    totalPages === 1 && page === 0
+      ? competitions.filter(({ status }) => (status === "ARCHIVED") === archivedView)
+      : competitions
   const table = useTable({
     features,
     data: visibleCompetitions,
@@ -114,16 +125,16 @@ export const CompetitionTable = ({ competitions }: { competitions: CompetitionDe
     globalFilterFn: filterFn_includesString,
     enableMultiSort: false,
     autoResetPageIndex: false,
-    state: { sorting, pagination, globalFilter },
+    state: { sorting, pagination: { pageIndex: 0, pageSize }, globalFilter: "" },
     onSortingChange,
     onPaginationChange,
   })
-  useListLocationPageLimit(pagination.pageIndex, table.getPageCount(), update)
+  useListLocationPageLimit(page, totalPages, update)
   const rows = table.getRowModel().rows
 
   return (
     <div className="grid grid-cols-1 gap-4">
-      {hasArchivedCompetitions && (
+      <>
         <div role="tablist" aria-label={t("competitions")} className="flex gap-2 border-b border-line-subtle">
           {[
             { archived: false, label: t("activeCompetitions") },
@@ -138,15 +149,14 @@ export const CompetitionTable = ({ competitions }: { competitions: CompetitionDe
               aria-controls="competition-list-panel"
               className="min-h-11 whitespace-nowrap px-3 font-semibold aria-selected:border-b-2 aria-selected:border-malt-400"
               onClick={() => {
-                setArchivedView(archived)
-                update({ side: undefined }, true)
+                update({ arkiv: archived ? "true" : undefined, side: undefined }, true)
               }}
             >
               {label}
             </button>
           ))}
         </div>
-      )}
+      </>
       <div
         id="competition-list-panel"
         role="tabpanel"
@@ -157,7 +167,7 @@ export const CompetitionTable = ({ competitions }: { competitions: CompetitionDe
           {t("searchCompetitions")}{" "}
           <input
             type="search"
-            value={table.state.globalFilter ?? ""}
+            value={params.get("sok") ?? ""}
             onChange={(event) => update({ sok: event.target.value, side: undefined }, true)}
           />
         </label>
@@ -225,11 +235,15 @@ export const CompetitionTable = ({ competitions }: { competitions: CompetitionDe
             </table>
           </div>
         )}
-        {table.getPageCount() > 1 && (
-          <div className="flex justify-center sm:justify-end">
-            <TablePagination table={table} />
-          </div>
-        )}
+        <div className="flex justify-center sm:justify-end">
+          <ServerPagination
+            page={page}
+            totalPages={totalPages}
+            size={pageSize}
+            onSizeChange={(size) => update({ size: String(size), side: undefined }, true)}
+            onPageChange={(nextPage) => update({ side: nextPage ? String(nextPage + 1) : undefined })}
+          />
+        </div>
       </div>
     </div>
   )

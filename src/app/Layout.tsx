@@ -6,7 +6,7 @@ import { Outlet, useLocation, useOutletContext } from "react-router"
 import { Header } from "@/app/header/Header"
 import { MobileBottomNav } from "@/app/MobileBottomNav"
 import { useLogoutMutation, useProfileQuery } from "@/features/auth/sessionApi"
-import { useCompetitionsQuery } from "@/features/competitions/competitionsApi"
+import { useCompetitionsPageQuery } from "@/features/competitions/competitionsApi"
 import { t } from "@/i18n/messages"
 import { secondaryButton } from "@/shared/buttonStyles"
 import { useIsMobile } from "@/shared/useIsMobile"
@@ -32,7 +32,20 @@ export const Layout = () => {
   const isMobile = useIsMobile()
   const activeOrganizationId =
     profile?.organizations.find((org) => org.id === selectedOrganizationId)?.id ?? profile?.organizations[0]?.id
-  const { data: competitions } = useCompetitionsQuery(profile ? activeOrganizationId : skipToken)
+  const competitionCount =
+    useCompetitionsPageQuery(
+      profile
+        ? {
+            organizationId: activeOrganizationId,
+            page: 0,
+            size: 1,
+            archived: false,
+            search: "",
+            sort: "name",
+            direction: "asc",
+          }
+        : skipToken,
+    ).data?.totalItems ?? 0
   const compactForm = [
     paths.login,
     paths.registration,
@@ -118,7 +131,7 @@ export const Layout = () => {
           pathname={pathname}
           search={search}
           hash={hash}
-          competitionCount={competitions?.length ?? 0}
+          competitionCount={competitionCount}
         />
       )}
     </div>

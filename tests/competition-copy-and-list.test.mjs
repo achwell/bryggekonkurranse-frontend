@@ -170,6 +170,22 @@ test("active and archived tabs filter competitions by archived status", async ()
   assert.deepEqual(ids(), new Set(["planning", "completed"]))
 })
 
+test("allows choosing a page size when the competitions fit on one page", async () => {
+  const LocationProbe = () => createElement("output", null, useLocation().search)
+  const view = render(createElement(
+    MemoryRouter,
+    null,
+    createElement(CompetitionTable, { competitions: [{ id: "one", name: "Én konkurranse", status: "PLANNING", styleVersions: [] }], totalPages: 1 }),
+    createElement(LocationProbe),
+  ))
+  const user = userEvent.setup()
+  const sizeControl = view.getByRole("button", { name: "Rader per side: 10" })
+  await user.click(sizeControl)
+  await user.click(view.getByRole("button", { name: "25" }))
+  await waitFor(() => assert.equal(new URLSearchParams(view.container.querySelector("output").textContent.slice(1)).get("size"), "25"))
+  assert.ok(view.getByRole("button", { name: "Rader per side: 25" }))
+})
+
 test("all-competitions bottom-nav destination opens the all-competitions section on mobile", async () => {
   dom.window.matchMedia = (query) => ({
     matches: query === "(max-width: 639px)",
@@ -232,6 +248,61 @@ test("all-competitions section is hidden when there is only one competition", ()
     ),
   )
   assert.equal(view.container.querySelector("#all-competitions"), null)
+})
+
+test("mobile all-competitions section uses the server total rather than the current page length", () => {
+  dom.window.matchMedia = (query) => ({
+    matches: query === "(max-width: 639px)",
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  })
+  const view = render(
+    createElement(
+      MemoryRouter,
+      null,
+      createElement(CompetitionPageContent, {
+        model: {
+          status: "ready",
+          profile: { roles: [], organizations: [] },
+          competitions: [{ id: "one", name: "Konkurranse én", status: "PLANNING", styleVersions: [] }],
+          totalItems: 3,
+          page: 0,
+          totalPages: 3,
+          view: { kind: "list" },
+          ownEntriesLoading: false,
+        },
+        listRef: { current: null },
+      }),
+    ),
+  )
+
+  assert.ok(view.container.querySelector("#all-competitions"))
+})
+
+test("empty filtered competition pages show the no-results message", () => {
+  const view = render(
+    createElement(
+      MemoryRouter,
+      { initialEntries: ["/konkurranser?sok=ukjent"] },
+      createElement(CompetitionPageContent, {
+        model: {
+          status: "ready",
+          profile: { roles: [], organizations: [] },
+          competitions: [],
+          totalItems: 0,
+          page: 0,
+          totalPages: 0,
+          view: { kind: "list" },
+          ownEntriesLoading: false,
+        },
+        listRef: { current: null },
+      }),
+    ),
+  )
+
+  assert.ok(view.getByText("Fant ingen konkurranser."))
+  assert.ok(view.getByRole("searchbox"), "the search control must remain available to clear a no-results filter")
 })
 
 test("mobile judge tab shows only competitions with an actual assignment", () => {
@@ -300,6 +371,8 @@ test("mobile judge flow opens the assigned competition and renders its assigned 
       savedReview = JSON.parse(init.body ?? (await input.clone().text()))
       return new Response(null, { status: 200 })
     }
+    if (url.includes("judge-assignments/page"))
+      return Response.json({ items: [assignment], page: 0, size: 10, totalItems: 1, totalPages: 1 })
     return new Response(JSON.stringify([assignment]), { status: 200, headers: { "content-type": "application/json" } })
   }
   const competition = {
