@@ -657,10 +657,10 @@ try {
   await send("Input.insertText", { text: "Dommer 01" })
   const visibleUserNames = () =>
     evaluate('Array.from(document.querySelectorAll("main tbody:last-child td:first-child"), cell => cell.textContent)')
-  await waitFor("the role filter combined with local search", async () => (await visibleUserNames()).length === 1)
+  await waitFor("the role filter combined with server search", async () => (await visibleUserNames()).length === 1)
   assert.deepEqual(await visibleUserNames(), ["Dommer 01"])
-  assert.equal(await evaluate("new URL(location.href).searchParams.has('sok')"), false)
-  assert.equal(await evaluate("decodeURIComponent(location.search).includes('Dommer')"), false)
+  assert.equal(await evaluate("new URL(location.href).searchParams.get('sok')"), "Dommer 01")
+  assert.equal(await evaluate("decodeURIComponent(location.search).includes('Dommer')"), true)
 
   await evaluate("history.back()")
   const judgeChecked = () => evaluate(`document.querySelector(${JSON.stringify(judgeCheckbox)})?.checked`)
