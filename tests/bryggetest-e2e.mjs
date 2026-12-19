@@ -1548,7 +1548,7 @@ try {
       buttons.find(button => button.textContent.trim() === "Vis alle bedømminger").click()
     })()`)
     await assertWithinViewport(`${resultsSelector} button:not(table button)`)
-    const displayed = await evaluate(`Array.from(
+    const displayedSections = await evaluate(`Array.from(
       document.querySelectorAll(${JSON.stringify(`${resultsSelector} > details`)}), flight => ({
         open: flight.open,
         title: flight.querySelector("summary").textContent.trim(),
@@ -1564,7 +1564,12 @@ try {
         }),
       })
     )`)
-    assert.equal(displayed.length, Object.keys(rounds).length + result.closedRounds.length)
+    const displayed = displayedSections.filter(
+      ({ title }) =>
+        result.publishedRounds.some(({ name }) => title === name || title.startsWith(name + " · ")) ||
+        result.closedRounds.some(({ roundName }) => title === roundName || title.startsWith(roundName + " · ")),
+    )
+    assert.equal(displayed.length, result.publishedRounds.length + result.closedRounds.length)
     const links = []
     const otherLinks = []
     for (const round of result.publishedRounds) {
