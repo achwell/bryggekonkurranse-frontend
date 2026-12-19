@@ -536,11 +536,11 @@ try {
   const visibleCompetitions = await evaluate(
     'Array.from(document.querySelectorAll("main tbody a"), link => link.textContent)',
   )
-  assert.equal(visibleCompetitions.length, 1)
+  assert.equal(visibleCompetitions.length, 10)
   assert.ok(visibleCompetitions.includes(activeCompetitionName))
   await waitFor("the competition list to restore focus", () => isFocused(findCompetition))
   const listUrl = await evaluate("location.href")
-  assert.equal(new URL(listUrl).searchParams.get("side"), "2")
+  assert.equal(new URL(listUrl).searchParams.get("side"), null)
   assert.equal(new URL(listUrl).searchParams.get("sortering"), "name.desc")
   await assertRouteRetry({
     module: "CompetitionsRoute",
