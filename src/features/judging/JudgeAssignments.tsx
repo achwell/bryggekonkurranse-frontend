@@ -12,10 +12,11 @@ import { EditDialog, inputBox, InputError, textValue } from "@/shared/forms/Edit
 import { FieldLabel } from "@/shared/forms/FieldLabel"
 import { stageLabels } from "@/shared/judgingStage"
 import { LoadError } from "@/shared/LoadError"
+import { ServerPagination } from "@/shared/tables/ServerPagination"
 import type { JudgeAssignment } from "@/types"
 
 import { JudgeReviewDialog } from "./JudgeReviewDialog"
-import { useJudgeAssignmentsQuery } from "./judgingApi"
+import { useJudgeAssignmentsPageQuery } from "./judgingApi"
 import { JudgingStyle, ReviewSummary, sampleCode } from "./JudgingDetails"
 
 type JudgeAssignmentsProps = {
@@ -26,7 +27,11 @@ type JudgeAssignmentsProps = {
 
 export const JudgeAssignments = ({ competitionId, competitionName, refreshSession }: JudgeAssignmentsProps) => {
   const dispatch = useDispatch()
-  const query = useJudgeAssignmentsQuery(competitionId)
+  const [page, setPage] = useState(0)
+  const [size, setSize] = useState(10)
+  const [search, setSearch] = useState("")
+  const [direction, setDirection] = useState<"asc" | "desc">("asc")
+  const query = useJudgeAssignmentsPageQuery({ competitionId, page, size, search, direction })
   const [editing, setEditing] = useState<JudgeAssignment>()
   const [disqualifying, setDisqualifying] = useState<JudgeAssignment>()
   const [notice, setNotice] = useState("")
@@ -88,40 +93,73 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
       {notice && <output className="notice">{notice}</output>}
       {query.isLoading && <output>{t("loadingJudgingAssignments")}</output>}
       {query.isError && <LoadError retry={query.refetch}>{t("couldNotLoadJudgingAssignments")}</LoadError>}
-      {query.data?.length === 0 && <p>{t("youHaveNoAssignedEntriesInThisCompetition")}</p>}
-      {!!query.data?.length && (
-        <ul className="grid gap-3">
-          {query.data.map((assignment) => (
-            <li key={assignment.id} className="grid gap-2 rounded-xl border border-line-subtle bg-white p-3">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h4 className="font-semibold">{t("sampleCode", { code: sampleCode(assignment.entryId) })}</h4>
-                  <JudgingStyle style={assignment.style} />
-                  {assignment.round && (
-                    <p className="mt-1 text-sm">
-                      {assignment.round.name} · {stageLabels[assignment.round.stage]} · {assignment.round.siteName}
-                      {assignment.round.closed ? ` · ${t("closed")}` : ""}
-                    </p>
+      {query.data && (
+        <div className="grid gap-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <label>
+              {t("searchEntries")}{" "}
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => {
+                  setSearch(event.target.value)
+                  setPage(0)
+                }}
+              />
+            </label>
+            <label>
+              {t("name")}{" "}
+              <select
+                value={direction}
+                onChange={(event) => {
+                  setDirection(event.target.value as "asc" | "desc")
+                  setPage(0)
+                }}
+              >
+                <option value="asc">↑</option>
+                <option value="desc">↓</option>
+              </select>
+            </label>
+            <span className="text-sm">{query.data.totalItems}</span>
+          </div>
+          {query.data.totalItems === 0 ? (
+            <p>{t("youHaveNoAssignedEntriesInThisCompetition")}</p>
+          ) : (
+            <ul className="grid gap-3">
+              {query.data.items.map((assignment) => (
+                <li key={assignment.id} className="grid gap-2 rounded-xl border border-line-subtle bg-white p-3">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h4 className="font-semibold">{t("sampleCode", { code: sampleCode(assignment.entryId) })}</h4>
+                      <JudgingStyle style={assignment.style} />
+                      {assignment.round && (
+                        <p className="mt-1 text-sm">
+                          {assignment.round.name} · {stageLabels[assignment.round.stage]} · {assignment.round.siteName}
+                          {assignment.round.closed ? ` · ${t("closed")}` : ""}
+                        </p>
+                      )}
+                    </div>
+                    {!assignment.disqualificationComment && !assignment.round?.closed && (
+                      <button type="button" className={secondaryButton} onClick={() => setEditing(assignment)}>
+                        {assignment.review ? t("editReview") : t("reviewEntry")}
+                      </button>
+                    )}
+                  </div>
+                  {assignment.disqualificationComment && (
+                    <DisqualificationNotice comment={assignment.disqualificationComment} />
                   )}
-                </div>
-                {!assignment.disqualificationComment && !assignment.round?.closed && (
-                  <button type="button" className={secondaryButton} onClick={() => setEditing(assignment)}>
-                    {assignment.review ? t("editReview") : t("reviewEntry")}
-                  </button>
-                )}
-              </div>
-              {assignment.disqualificationComment && (
-                <DisqualificationNotice comment={assignment.disqualificationComment} />
-              )}
-              {!assignment.disqualificationComment && assignment.round && !assignment.round.closed && (
-                <button type="button" className={secondaryButton} onClick={() => setDisqualifying(assignment)}>
-                  {t("disqualifyEntry")}
-                </button>
-              )}
-              <ReviewSummary review={assignment.review} />
-            </li>
-          ))}
-        </ul>
+                  {!assignment.disqualificationComment && assignment.round && !assignment.round.closed && (
+                    <button type="button" className={secondaryButton} onClick={() => setDisqualifying(assignment)}>
+                      {t("disqualifyEntry")}
+                    </button>
+                  )}
+                  <ReviewSummary review={assignment.review} />
+                </li>
+              ))}
+            </ul>
+          )}
+          <ServerPagination page={page} totalPages={query.data.totalPages} size={size} onSizeChange={(nextSize) => { setSize(nextSize); setPage(0) }} onPageChange={setPage} />
+        </div>
       )}
       {editing && (
         <JudgeReviewDialog

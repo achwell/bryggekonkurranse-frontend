@@ -1,9 +1,38 @@
 import { getEntryStyleFields, listBeerEntries, listEntryStyles } from "@/api/client"
+import { client } from "@/api/generated/client.gen"
 import { authApi, queryError } from "@/features/auth/sessionApi"
-import type { BeerEntryDetails, EntryFieldOptions, EntryStyleOption } from "@/types"
+import type { BeerEntryDetails, EntryFieldOptions, EntryStyleOption, PagedList } from "@/types"
 
 const beerEntriesApi = authApi.injectEndpoints({
   endpoints: (build) => ({
+    beerEntriesPage: build.query<
+      PagedList<BeerEntryDetails>,
+      {
+        competitionId: string
+        page: number
+        size: number
+        search: string
+        direction: "asc" | "desc"
+      }
+    >({
+      queryFn: async ({ competitionId, page, size, search, direction }, { signal }) => {
+        try {
+          const response = await client.get({
+            url: "/api/v1/competitions/{competitionId}/entries/page",
+            path: { competitionId },
+            query: { page, size, sort: "name", direction, search },
+            cache: "no-store",
+            signal,
+            throwOnError: true,
+          })
+          return { data: response.data as PagedList<BeerEntryDetails> }
+        } catch (failure) {
+          return { error: queryError(failure) }
+        }
+      },
+      keepUnusedDataFor: 0,
+      providesTags: (_result, _error, { competitionId }) => [{ type: "BeerEntries", id: competitionId }],
+    }),
     beerEntries: build.query<BeerEntryDetails[], string>({
       queryFn: async (competitionId, { signal }) => {
         try {
@@ -59,4 +88,5 @@ const beerEntriesApi = authApi.injectEndpoints({
   }),
 })
 
-export const { useBeerEntriesQuery, useEntryStylesQuery, useEntryStyleFieldsQuery } = beerEntriesApi
+export const { useBeerEntriesQuery, useBeerEntriesPageQuery, useEntryStylesQuery, useEntryStyleFieldsQuery } =
+  beerEntriesApi

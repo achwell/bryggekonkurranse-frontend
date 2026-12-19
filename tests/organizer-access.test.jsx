@@ -91,8 +91,10 @@ test("competition judging is available only to authorised organisers", async () 
     const payload =
       path === "/api/v1/competitions/competition-1/judging"
         ? workspace
-        : path === "/api/v1/competitions"
-          ? [competition]
+        : path === "/api/v1/competitions/competition-1"
+          ? competition
+          : path === "/api/v1/competitions/page"
+            ? { items: [competition], page: 0, size: 10, totalItems: 1, totalPages: 1 }
           : null
     if (payload === null) throw new Error(`Unexpected request: ${request.method} ${path}`)
     return new Response(JSON.stringify(payload), { headers: { "content-type": "application/json" } })

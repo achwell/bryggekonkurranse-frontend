@@ -34,9 +34,9 @@ type Props = {
 export const CompetitionWorkspace = ({ context, onNotice }: Props) => {
   const { view, profile, refreshSession } = context
   const selected = view.kind === "detail" ? view.competition : undefined
-  const { competitions = [] } = useCompetitionsList()
   const [today, setToday] = useState("")
   const [editor, setEditor] = useState<CompetitionWorkspaceEditorSelection>()
+  const { competitions = [] } = useCompetitionsList(editor?.kind === "create")
   const { canCreate, canManage, canManageOrganizers } = useCompetitionAccess(profile)
   const mutations = useCompetitionMutations(refreshSession, onNotice)
   const close = () => setEditor(undefined)

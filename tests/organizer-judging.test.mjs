@@ -539,10 +539,13 @@ test("organisers can download the published competition report as PDF and CSV", 
     },
   ]
   globalThis.fetch = async (request) => {
-    const path = new URL(request.url).pathname
-    const body = path.endsWith("/preview")
-      ? { results: [], unscoredEntries: 0, pendingReviews: 0, rounds: [] }
-      : { publishedAt: "2026-11-25T12:00:00Z", results, unscoredEntries: 0 }
+    const url = new URL(request.url)
+    const path = url.pathname
+    const body = path.endsWith("/results/page")
+      ? { items: results, page: 0, size: 25, totalItems: results.length, totalPages: 1 }
+      : path.endsWith("/preview")
+        ? { results: [], unscoredEntries: 0, pendingReviews: 0, rounds: [] }
+        : { publishedAt: "2026-11-25T12:00:00Z", results: [], unscoredEntries: 0 }
     return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } })
   }
   const store = configureStore({
@@ -746,10 +749,14 @@ test("shows each flight once with published rankings and closed-flight reviews",
       })),
     ],
   }
-  let requests = 0
-  globalThis.fetch = async () => {
-    requests++
-    return new Response(JSON.stringify(result), { headers: { "content-type": "application/json" } })
+  let metadataRequests = 0
+  globalThis.fetch = async (request) => {
+    const path = new URL(request.url).pathname
+    if (path.endsWith("/results/page")) {
+      return Response.json({ items: finalists, page: 0, size: 25, totalItems: finalists.length, totalPages: 1 })
+    }
+    metadataRequests++
+    return new Response(JSON.stringify({ ...result, results: [] }), { headers: { "content-type": "application/json" } })
   }
   const store = configureStore({
     reducer: { [authApi.reducerPath]: authApi.reducer },
@@ -767,7 +774,7 @@ test("shows each flight once with published rankings and closed-flight reviews",
     ),
   )
   const summary = await view.findByText("Samlet finale", { selector: "summary" })
-  assert.equal(view.container.querySelectorAll("section > details").length, 2)
+  assert.equal(view.container.querySelectorAll("section > details").length, 3)
   const user = userEvent.setup()
   const firstSummary = view.getByText(/Lagerflight/, { selector: "summary" })
   const showAll = view.getByRole("button", { name: "Vis alle flights" })
@@ -778,7 +785,7 @@ test("shows each flight once with published rankings and closed-flight reviews",
   await user.click(hideAll)
   assert.equal(firstSummary.parentElement.open, false)
   assert.equal(summary.parentElement.open, false)
-  assert.equal(requests, 1)
+  assert.equal(metadataRequests, 1)
   assert.equal(view.queryByRole("status"), null)
   const showReviews = view.getAllByRole("button", { name: "Vis alle bedømminger" })[0]
   const hideReviews = view.getAllByRole("button", { name: "Skjul alle bedømminger" })[0]
@@ -791,7 +798,7 @@ test("shows each flight once with published rankings and closed-flight reviews",
   assert.equal(view.queryByText("God balanse."), null)
   assert.equal(view.queryByText("Finalebedømming."), null)
   assert.equal(hideReviews.disabled, true)
-  assert.equal(requests, 1)
+  assert.equal(metadataRequests, 1)
   await user.click(hideAll)
   await user.click(firstSummary)
   assert.equal(summary.parentElement.open, false)
@@ -806,6 +813,54 @@ test("shows each flight once with published rankings and closed-flight reviews",
   assert.equal(rows.length, 3)
   assert.equal(within(rows[1]).getAllByRole("cell")[0].textContent, "1")
   assert.equal(within(rows[2]).getAllByRole("cell")[0].textContent, "2")
+})
+
+test("loads published round rankings from server pages and lets the user change page size", async () => {
+  const { FlightResultsList } = await server.ssrLoadModule("/src/features/results/FlightResultsList.tsx")
+  const style = fixture().entries[0].style
+  const roundId = "123e4567-e89b-12d3-a456-426614174000"
+  const requests = []
+  globalThis.fetch = async (request) => {
+    const url = new URL(request.url)
+    requests.push(url)
+    if (url.pathname.endsWith(`/results/rounds/${roundId}/page`)) {
+      return Response.json({
+        items: [{ entryId: "entry-1", rank: 1, name: "Sidevis vinner", style, averageScore: 45, reviewCount: 2 }],
+        page: Number(url.searchParams.get("page")),
+        size: Number(url.searchParams.get("size")),
+        totalItems: 1,
+        totalPages: 1,
+      })
+    }
+    return Response.json({ headerName: "X-CSRF-TOKEN", token: "test-token" })
+  }
+  const store = configureStore({
+    reducer: { [authApi.reducerPath]: authApi.reducer },
+    middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(authApi.middleware),
+  })
+  const view = render(createElement(Provider, { store }, createElement(FlightResultsList, {
+    competitionId: "competition-1",
+    ownEntries: new Set(),
+    results: [{ id: roundId, name: "Finale", results: [], resultCount: 1, categoryReviews: [], myResults: [] }],
+  })))
+
+  assert.equal(requests.length, 0, "closed round results should not be fetched before the user opens the round")
+  await userEvent.setup().click(view.getByText("Finale", { selector: "summary" }))
+  assert.ok(await view.findByText("Sidevis vinner"))
+  assert.equal(requests[0].searchParams.get("size"), "10")
+  const sizeControl = view.getByRole("button", { name: "Rader per side: 10" })
+  const sizeWrapper = sizeControl.closest(".pagination-size-control")
+  const pagination = sizeWrapper.closest("nav")
+  assert.equal(pagination.firstElementChild, sizeWrapper)
+  await userEvent.setup().click(sizeControl)
+  assert.equal(sizeWrapper.nextElementSibling.querySelector('[aria-label="Forrige"]'), view.getByRole("button", { name: "Forrige" }))
+  const pageControls = sizeWrapper.nextElementSibling
+  assert.equal(pageControls.querySelector('[aria-label="Forrige"]'), view.getByRole("button", { name: "Forrige" }))
+  assert.equal(pageControls.querySelector('[aria-label="Neste"]'), view.getByRole("button", { name: "Neste" }))
+  assert.equal(pageControls.querySelector(":scope > span").textContent, "Side 1 av 1")
+  await userEvent.setup().click(view.getByRole("button", { name: "25" }))
+  await waitFor(() => assert.ok(requests.some((url) => url.searchParams.get("size") === "25")))
+  assert.equal(requests.at(-1).searchParams.get("page"), "0")
 })
 
 test("published flights keep the same rankings while sharing controls review rows and PDF links", async () => {
@@ -908,7 +963,9 @@ test("hides the brewer's delete action after the registration deadline", async (
   const { BeerEntries } = await server.ssrLoadModule("/src/features/competitions/BeerEntries.tsx")
   const entry = { ...fixture().entries[0], customFields: [] }
   globalThis.fetch = async () =>
-    new Response(JSON.stringify([entry]), { headers: { "content-type": "application/json" } })
+    new Response(JSON.stringify({ items: [entry], page: 0, size: 10, totalItems: 1, totalPages: 1 }), {
+      headers: { "content-type": "application/json" },
+    })
   const store = configureStore({
     reducer: { [authApi.reducerPath]: authApi.reducer },
     middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(authApi.middleware),
@@ -934,7 +991,9 @@ test("updates the registration deadline when the Oslo date changes", async () =>
   const { BeerEntries } = await server.ssrLoadModule("/src/features/competitions/BeerEntries.tsx")
   const entry = { ...fixture().entries[0], customFields: [] }
   globalThis.fetch = async () =>
-    new Response(JSON.stringify([entry]), { headers: { "content-type": "application/json" } })
+    new Response(JSON.stringify({ items: [entry], page: 0, size: 10, totalItems: 1, totalPages: 1 }), {
+      headers: { "content-type": "application/json" },
+    })
   const store = configureStore({
     reducer: { [authApi.reducerPath]: authApi.reducer },
     middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(authApi.middleware),
@@ -1058,14 +1117,41 @@ test("keeps user table filters, sorting and current page when cancelling or savi
     }
   })
   let loads = 0
+  const requestedSizes = []
   globalThis.fetch = async (request) => {
     const path = new URL(request.url).pathname
     if (path === "/api/v1/auth/csrf") {
       return Response.json({ headerName: "X-CSRF-TOKEN", token: "test-token" })
     }
-    if (request.method === "GET" && path === "/api/v1/admin/users") {
+    if (request.method === "GET" && path === "/api/v1/admin/users/page") {
       loads++
-      return Response.json(users)
+      const search = new URL(request.url).searchParams
+      const needle = search.get("search")?.toLowerCase() ?? ""
+      const roles = search.get("roles")?.split(",").filter(Boolean) ?? []
+      const sort = search.get("sort")
+      const desc = search.get("direction") === "desc"
+      const page = Number(search.get("page") ?? 0)
+      const size = Number(search.get("size"))
+      requestedSizes.push(size)
+      const matching = users
+        .filter((value) => {
+          const matchesSearch = `${value.displayName} ${value.profile.email}`.toLowerCase().includes(needle)
+          const matchesRole = roles.length === 0 || roles.some((role) => value.roles.includes(role))
+          return matchesSearch && matchesRole
+        })
+        .sort((left, right) => {
+          const result = String(sort === "email" ? left.profile.email : left.displayName).localeCompare(
+            String(sort === "email" ? right.profile.email : right.displayName),
+          )
+          return desc ? -result : result
+        })
+      return Response.json({
+        items: matching.slice(page * size, (page + 1) * size),
+        page,
+        size,
+        totalItems: matching.length,
+        totalPages: Math.ceil(matching.length / size),
+      })
     }
     if (request.method === "PUT" && path === "/api/v1/admin/users/02") {
       users[2].profile = (await request.json()).profile
@@ -1078,7 +1164,7 @@ test("keeps user table filters, sorting and current page when cancelling or savi
   const view = render(
     createElement(
       MemoryRouter,
-      null,
+      { initialEntries: ["/admin/users?size=7"] },
       createElement(AdminUsers, {
         currentUserId: "admin",
         refreshSession: async () => {},
@@ -1087,6 +1173,8 @@ test("keeps user table filters, sorting and current page when cancelling or savi
     ),
   )
   const table = await view.findByRole("table")
+  assert.equal(requestedSizes[0], 10)
+  assert.ok(view.getByRole("button", { name: "Rader per side: 10" }))
   await user.type(view.getByRole("searchbox"), "Testbruker")
   const sortButton = within(table).getByRole("button", { name: "Navn" })
   await user.click(sortButton)
@@ -1117,7 +1205,7 @@ test("keeps user table filters, sorting and current page when cancelling or savi
   await user.type(view.getByRole("textbox", { name: /Adresse/ }), "A")
   await user.click(view.getByRole("button", { name: "Lagre endringer" }))
   await waitFor(assertTableState)
-  assert.equal(loads, 2)
+  assert.ok(loads > 1)
 })
 
 test("toggles a judge's active status from user administration", async () => {
@@ -1146,7 +1234,8 @@ test("toggles a judge's active status from user administration", async () => {
     if (url.pathname === "/api/v1/auth/csrf") {
       return Response.json({ headerName: "X-CSRF-TOKEN", token: "test-token" })
     }
-    if (request.method === "GET" && url.pathname === "/api/v1/admin/users") return Response.json([judge])
+    if (request.method === "GET" && url.pathname === "/api/v1/admin/users/page")
+      return Response.json({ items: [judge], page: 0, size: 10, totalItems: 1, totalPages: 1 })
     if (request.method === "PUT" && url.pathname === "/api/v1/admin/users/judge-id/judge-active") {
       updateBody = await request.json()
       judge.judgeActive = updateBody.active

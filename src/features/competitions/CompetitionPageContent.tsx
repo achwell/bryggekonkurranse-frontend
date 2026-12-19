@@ -22,6 +22,10 @@ export const CompetitionPageContent = ({
   const showAll = location.hash === "#all-competitions"
   const roleView = new URLSearchParams(location.search).get("mobil")
   const profile = model.profile
+  const competitionCount = model.totalItems ?? model.competitions.length
+  const listParams = new URLSearchParams(location.search)
+  const listIsFiltered = Boolean(listParams.get("sok")?.trim()) || listParams.get("arkiv") === "true"
+  const showCompetitionTable = competitionCount > 0 || listIsFiltered
   const isJudge = profile.roles.includes("MASTER") || profile.organizations.some((org) => org.roles.includes("JUDGE"))
   const isBrewer = profile.roles.includes("BREWER")
   const activeCompetitions = model.competitions.filter((competition) => competition.status !== "ARCHIVED")
@@ -29,10 +33,10 @@ export const CompetitionPageContent = ({
   const judgeCompetitions = activeCompetitions.filter((competition) => competition.status === "JUDGING")
   const list = (
     <div ref={listRef}>
-      {model.competitions.length ? (
-        <CompetitionTable competitions={model.competitions} />
+      {showCompetitionTable ? (
+        <CompetitionTable competitions={model.competitions} page={model.page} totalPages={model.totalPages} />
       ) : (
-        <p>{t("thereAreNoCompetitionsYet")}</p>
+        <p>{t(listIsFiltered ? "noCompetitionsFound" : "thereAreNoCompetitionsYet")}</p>
       )}
     </div>
   )
@@ -182,7 +186,7 @@ export const CompetitionPageContent = ({
                   )}
                 </section>
               )}
-              {model.competitions.length > 1 && (
+              {(competitionCount > 1 || listIsFiltered) && (
                 <section className="mobile__home-section">
                   <div id="all-competitions" className="mobile__card mobile__all-competitions">
                     <button

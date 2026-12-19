@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from "react"
+import { useSearchParams } from "react-router"
 
-import { ApiRequestError, deleteUser, listUsers, setJudgeActive, setUserLocked } from "@/api/client"
+import { ApiRequestError, deleteUser, setJudgeActive, setUserLocked } from "@/api/client"
+import { client } from "@/api/generated/client.gen"
 import { isSessionError } from "@/features/auth/sessionErrors"
 import { t } from "@/i18n/messages"
 import { dangerButton, primaryButton, secondaryButton } from "@/shared/buttonStyles"
 import type { AdminUser } from "@/types"
+import type { PagedList } from "@/types"
 
 import { UserEditor } from "./UserEditor"
 import { UserTable } from "./UserTable"
@@ -27,9 +30,13 @@ export const AdminUsers = ({
   )
   const [view, setView] = useState<View>({ kind: "list" })
   const [request, setRequest] = useState(0)
+  const [searchParams] = useSearchParams()
   const [result, setResult] = useState<{
     request: number
     users?: AdminUser[]
+    totalItems?: number
+    totalPages?: number
+    page?: number
     error?: string
     accessLost?: boolean
   }>()
@@ -41,12 +48,40 @@ export const AdminUsers = ({
   const list = useRef<HTMLDivElement>(null)
   const returnFocus = useRef<HTMLElement | null>(null)
   const active = result?.request === request ? result : undefined
+  const requestedSize = Number(searchParams.get("size"))
+  const pageSize = [10, 25, 50, 100].includes(requestedSize) ? requestedSize : 10
 
   useEffect(() => {
     const controller = new AbortController()
-    void listUsers({ signal: controller.signal, cache: "no-store", throwOnError: true })
-      .then(({ data }) => {
-        if (!controller.signal.aborted) setResult({ request, users: data })
+    const requestedPage = Math.max(0, Number(searchParams.get("side") ?? "1") - 1)
+    const [sortColumn, sortDirection] = (searchParams.get("sortering") ?? "displayName.asc").split(".")
+    const roles = searchParams.get("roller") ?? ""
+    const query = new URLSearchParams({
+      page: String(Number.isSafeInteger(requestedPage) ? requestedPage : 0),
+      size: String(pageSize),
+      search: searchParams.get("sok") ?? "",
+      roles,
+      sort: sortColumn === "email" ? "email" : "displayName",
+      direction: sortDirection === "desc" ? "desc" : "asc",
+    })
+    void client
+      .get({
+        url: `/api/v1/admin/users/page?${query}`,
+        signal: controller.signal,
+        cache: "no-store",
+        throwOnError: true,
+      })
+      .then((response) => {
+        if (!controller.signal.aborted) {
+          const data = response.data as PagedList<AdminUser>
+          setResult({
+            request,
+            users: data.items,
+            totalItems: data.totalItems,
+            totalPages: data.totalPages,
+            page: data.page,
+          })
+        }
       })
       .catch((error_: unknown) => {
         if (controller.signal.aborted) {
@@ -60,7 +95,7 @@ export const AdminUsers = ({
         })
       })
     return () => controller.abort()
-  }, [request])
+  }, [request, searchParams, pageSize])
 
   useEffect(() => {
     if (view.kind !== "list" || !active || !returnFocus.current) {
@@ -238,6 +273,12 @@ export const AdminUsers = ({
               canLockUsers={isMaster}
               updatingJudgeId={updatingJudgeId}
               updatingLockId={updatingLockId}
+              serverPage={{
+                page: tableUsers ? (active?.page ?? 0) : 0,
+                size: pageSize,
+                totalPages: active?.totalPages ?? 0,
+                totalItems: active?.totalItems ?? 0,
+              }}
             />
           </div>
         )}

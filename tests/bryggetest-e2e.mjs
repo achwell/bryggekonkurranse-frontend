@@ -9,6 +9,19 @@ import { setTimeout as delay } from "node:timers/promises"
 import { preview } from "vite"
 
 const [backendPort, temp, database, archivedCompetitionId, competitionId] = process.argv.slice(2)
+const competitionName = execFileSync(
+  "mariadb",
+  [
+    "--no-defaults",
+    `--socket=${join(temp, "db.sock")}`,
+    "--user=root",
+    database,
+    "-N",
+    "-e",
+    `SELECT name FROM competitions WHERE id = '${competitionId}'`,
+  ],
+  { encoding: "utf8" },
+).trim()
 const rounds = JSON.parse(await readFile(join(temp, "rounds.json"), "utf8"))
 const endpoint = `/api/v1/competitions/${archivedCompetitionId}/results`
 const competitionPage = `/konkurranser?konkurranse=${archivedCompetitionId}`
@@ -471,11 +484,11 @@ try {
   await evaluate(`(() => {
     const input = document.querySelector(${JSON.stringify(search)})
     const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set
-    setValue.call(input, "Bryggetest")
+    setValue.call(input, ${JSON.stringify(competitionName)})
     input.dispatchEvent(new Event("input", { bubbles: true }))
   })()`)
   await waitFor("the search to be saved in the URL", () =>
-    evaluate('new URL(location.href).searchParams.get("sok") === "Bryggetest"'),
+    evaluate(`new URL(location.href).searchParams.get("sok") === ${JSON.stringify(competitionName)}`),
   ).catch(async (error) => {
     throw new Error(
       await evaluate(`JSON.stringify({
@@ -493,17 +506,16 @@ try {
   await waitFor("descending competition names", () =>
     evaluate(`document.querySelector(${JSON.stringify(sortHeader)})?.ariaSort === "descending"`),
   )
-  assert.equal(await evaluate(`!!document.querySelector(${JSON.stringify(findCompetition)})`), false)
-  await evaluate(
-    `Array.from(document.querySelectorAll("main button")).find(button => button.textContent === "Neste").click()`,
+  await waitFor("Bryggetest on the first page", () =>
+    evaluate(`(() => {
+      const links = Array.from(document.querySelectorAll("main tbody a"))
+      return links.length === 1 && links.some(link => link.matches(${JSON.stringify(findCompetition)}))
+    })()`),
   )
-  await waitFor("Bryggetest on the second page", () =>
-    evaluate(`!!document.querySelector(${JSON.stringify(findCompetition)})`),
-  )
-  await evaluate(`document.querySelector(${JSON.stringify(findCompetition)}).click()`)
   activeCompetitionName = await evaluate(
     `document.querySelector(${JSON.stringify(findCompetition)}).textContent.trim()`,
   )
+  await evaluate(`document.querySelector(${JSON.stringify(findCompetition)}).click()`)
   const competitionSection = `main section[aria-label=${JSON.stringify(activeCompetitionName)}]`
   const backLink = `${competitionSection} button:last-child`
   await waitFor("the organiser's competition actions", () =>
@@ -535,26 +547,33 @@ try {
   await pressKey("Enter")
   await waitFor("the competition list with the create action", () => evaluate(`!!(${createButton})`))
   assert.equal(await evaluate(`document.querySelector(${JSON.stringify(search)}).getClientRects().length`), 1)
-  assert.equal(await evaluate(`document.querySelector(${JSON.stringify(search)}).value`), "Bryggetest")
+  assert.equal(await evaluate(`document.querySelector(${JSON.stringify(search)}).value`), competitionName)
   assert.equal(await evaluate(`document.querySelector(${JSON.stringify(sortHeader)}).ariaSort`), "descending")
   const visibleCompetitions = await evaluate(
-    'Array.from(document.querySelectorAll("main tbody a"), link => link.textContent)',
+    'Array.from(document.querySelectorAll("main tbody a"), link => link.textContent.trim())',
   )
   assert.equal(visibleCompetitions.length, 1)
   assert.ok(visibleCompetitions.includes(activeCompetitionName))
   await waitFor("the competition list to restore focus", () => isFocused(findCompetition))
   const listUrl = await evaluate("location.href")
-  assert.equal(new URL(listUrl).searchParams.get("side"), "2")
+  assert.equal(new URL(listUrl).searchParams.get("side"), null)
   assert.equal(new URL(listUrl).searchParams.get("sortering"), "name.desc")
   await assertRouteRetry({
     module: "CompetitionsRoute",
     url: listUrl,
     message: "feil på konkurransesiden",
     recovered: () =>
-      evaluate(`document.querySelector(${JSON.stringify(search)})?.value === "Bryggetest" &&
+      evaluate(`document.querySelector(${JSON.stringify(search)})?.value === ${JSON.stringify(competitionName)} &&
         document.querySelector(${JSON.stringify(sortHeader)})?.ariaSort === "descending" &&
         !!document.querySelector(${JSON.stringify(findCompetition)})`),
   })
+  await evaluate(`(() => {
+    const input = document.querySelector(${JSON.stringify(search)})
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set
+    setValue.call(input, "")
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+  })()`)
+  await waitFor("the competition search to clear", () => evaluate(`!new URL(location.href).searchParams.has("sok")`))
   await evaluate(
     `Array.from(document.querySelectorAll('[role="tab"]')).find(tab => tab.textContent.trim() === "Arkiverte").click()`,
   )
@@ -638,10 +657,10 @@ try {
   await send("Input.insertText", { text: "Dommer 01" })
   const visibleUserNames = () =>
     evaluate('Array.from(document.querySelectorAll("main tbody:last-child td:first-child"), cell => cell.textContent)')
-  await waitFor("the role filter combined with local search", async () => (await visibleUserNames()).length === 1)
+  await waitFor("the role filter combined with server search", async () => (await visibleUserNames()).length === 1)
   assert.deepEqual(await visibleUserNames(), ["Dommer 01"])
-  assert.equal(await evaluate("new URL(location.href).searchParams.has('sok')"), false)
-  assert.equal(await evaluate("decodeURIComponent(location.search).includes('Dommer')"), false)
+  assert.equal(await evaluate("new URL(location.href).searchParams.get('sok')"), "Dommer 01")
+  assert.equal(await evaluate("decodeURIComponent(location.search).includes('Dommer')"), true)
 
   await evaluate("history.back()")
   const judgeChecked = () => evaluate(`document.querySelector(${JSON.stringify(judgeCheckbox)})?.checked`)
@@ -662,11 +681,8 @@ try {
     evaluate(`!window.__usersBeforeReload &&
       document.querySelector(${JSON.stringify(roleFilter)})?.textContent.includes("(1/5)")`),
   )
-  assert.equal(await evaluate(`document.querySelector(${JSON.stringify(search)}).value`), "")
-  assert.deepEqual(await visibleUserNames(), [
-    ...Array.from({ length: 6 }, (_, index) => `Dommer 0${index + 1}`),
-    "E2E Master",
-  ])
+  assert.equal(await evaluate(`document.querySelector(${JSON.stringify(search)}).value`), "Dommer 01")
+  assert.deepEqual(await visibleUserNames(), ["Dommer 01"])
 
   await send("Page.navigate", { url: `${base}/brukeradministrasjon` })
   await waitFor("admin organization selector", () =>
@@ -1531,8 +1547,20 @@ try {
       buttons.find(button => button.textContent.trim() === "Vis alle flights").click()
       buttons.find(button => button.textContent.trim() === "Vis alle bedømminger").click()
     })()`)
+    const publishedRoundNames = result.publishedRounds.map(({ name }) => name)
+    await waitFor("the paginated round results", () =>
+      evaluate(`(() => {
+        const rounds = ${JSON.stringify(publishedRoundNames)}
+        const flights = Array.from(document.querySelectorAll(${JSON.stringify(`${resultsSelector} > details`)}))
+          .filter(flight => rounds.some(name => {
+            const title = flight.querySelector("summary").textContent.trim()
+            return title === name || title.startsWith(name + " · ")
+          }))
+        return flights.length === rounds.length && flights.every(flight => flight.querySelectorAll("tbody th[scope=row]").length > 0)
+      })()`),
+    )
     await assertWithinViewport(`${resultsSelector} button:not(table button)`)
-    const displayed = await evaluate(`Array.from(
+    const displayedSections = await evaluate(`Array.from(
       document.querySelectorAll(${JSON.stringify(`${resultsSelector} > details`)}), flight => ({
         open: flight.open,
         title: flight.querySelector("summary").textContent.trim(),
@@ -1548,7 +1576,12 @@ try {
         }),
       })
     )`)
-    assert.equal(displayed.length, Object.keys(rounds).length + result.closedRounds.length)
+    const displayed = displayedSections.filter(
+      ({ title }) =>
+        result.publishedRounds.some(({ name }) => title === name || title.startsWith(name + " · ")) ||
+        result.closedRounds.some(({ roundName }) => title === roundName || title.startsWith(roundName + " · ")),
+    )
+    assert.equal(displayed.length, result.publishedRounds.length + result.closedRounds.length)
     const links = []
     const otherLinks = []
     for (const round of result.publishedRounds) {

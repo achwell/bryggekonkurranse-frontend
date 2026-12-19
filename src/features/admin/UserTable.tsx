@@ -16,6 +16,7 @@ import {
 } from "@tanstack/react-table"
 
 import { t } from "@/i18n/messages"
+import { ServerPagination } from "@/shared/tables/ServerPagination"
 import { SortableHeader } from "@/shared/tables/SortableHeader"
 import { TablePagination } from "@/shared/tables/TablePagination"
 import { useListLocation, useListLocationPageLimit } from "@/shared/tables/useListLocation"
@@ -53,6 +54,7 @@ const columns: ColumnDef<typeof features, AdminUser>[] = [
         .map((role) => roleLabels[role])
         .join(", "),
     header: t("rolesLabel"),
+    enableSorting: false,
     filterFn: (row, _columnId, selectedRoles: AdminRole[]) =>
       [...row.original.roles, ...(row.original.organizations ?? []).flatMap((org) => org.roles)].some((role) =>
         selectedRoles.includes(role),
@@ -70,6 +72,7 @@ type UserTableProps = {
   canLockUsers?: boolean
   updatingJudgeId?: string
   updatingLockId?: string
+  serverPage?: { page: number; size: number; totalPages: number; totalItems: number }
 }
 
 export const UserTable = ({
@@ -82,6 +85,7 @@ export const UserTable = ({
   canLockUsers = false,
   updatingJudgeId,
   updatingLockId,
+  serverPage,
 }: UserTableProps) => {
   const { params, sorting, pagination, update, onSortingChange, onPaginationChange } = useListLocation("displayName", [
     "displayName",
@@ -100,15 +104,21 @@ export const UserTable = ({
     autoResetPageIndex: false,
     state: {
       sorting,
-      pagination,
-      columnFilters: selectedRoles.length === roleOptions.length ? [] : [{ id: "roles", value: selectedRoles }],
+      pagination: serverPage ? { ...pagination, pageIndex: 0, pageSize: serverPage.size } : pagination,
+      globalFilter: serverPage ? "" : (params.get("sok") ?? ""),
+      columnFilters:
+        serverPage || selectedRoles.length === roleOptions.length ? [] : [{ id: "roles", value: selectedRoles }],
     },
     onSortingChange,
     onPaginationChange,
   })
-  useListLocationPageLimit(table.state.pagination.pageIndex, table.getPageCount(), update)
+  useListLocationPageLimit(
+    serverPage ? serverPage.page : table.state.pagination.pageIndex,
+    serverPage?.totalPages ?? table.getPageCount(),
+    update,
+  )
   const rows = table.getRowModel().rows
-  const matchCount = table.getFilteredRowModel().rows.length
+  const matchCount = serverPage?.totalItems ?? table.getFilteredRowModel().rows.length
 
   return (
     <div className="grid gap-4">
@@ -116,10 +126,9 @@ export const UserTable = ({
         {t("searchUsers")}{" "}
         <input
           type="search"
-          value={table.state.globalFilter ?? ""}
+          value={params.get("sok") ?? ""}
           onChange={(event) => {
-            table.setGlobalFilter(event.target.value)
-            update({ side: undefined }, true)
+            update({ sok: event.target.value, side: undefined }, true)
           }}
         />
       </label>
@@ -241,7 +250,17 @@ export const UserTable = ({
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
         <output>{t(matchCount === 1 ? "singleUserCount" : "userCount", { count: matchCount })}</output>
-        {matchCount > 0 && <TablePagination table={table} />}
+        {serverPage ? (
+          <ServerPagination
+            page={serverPage.page}
+            totalPages={serverPage.totalPages}
+            size={serverPage.size}
+            onSizeChange={(size) => update({ size: String(size), side: undefined }, true)}
+            onPageChange={(page) => update({ side: page ? String(page + 1) : undefined })}
+          />
+        ) : (
+          matchCount > 0 && <TablePagination table={table} />
+        )}
       </div>
     </div>
   )

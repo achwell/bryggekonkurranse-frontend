@@ -14,6 +14,9 @@ export type CompetitionPageModel =
       profile: Profile
       refreshSession: () => Promise<void>
       competitions: CompetitionDetails[]
+      totalItems: number
+      page: number
+      totalPages: number
       view: CompetitionPageView
       ownEntryIds?: string[]
       ownEntriesLoading: boolean
@@ -24,6 +27,9 @@ export const createCompetitionPageModel = ({
   isError,
   competitions,
   requestedId,
+  totalItems = competitions?.length ?? 0,
+  page = 0,
+  totalPages = 1,
   ownEntryIds,
   ownEntriesLoading,
   refetch,
@@ -34,6 +40,9 @@ export const createCompetitionPageModel = ({
   isError: boolean
   competitions?: CompetitionDetails[]
   requestedId: string | null
+  totalItems?: number
+  page?: number
+  totalPages?: number
   ownEntryIds?: string[]
   ownEntriesLoading: boolean
   refetch: () => unknown
@@ -48,6 +57,9 @@ export const createCompetitionPageModel = ({
     ...context,
     status: "ready",
     competitions,
+    totalItems,
+    page,
+    totalPages,
     view: resolveCompetitionPageView(competitions, requestedId),
     ownEntryIds,
     ownEntriesLoading,

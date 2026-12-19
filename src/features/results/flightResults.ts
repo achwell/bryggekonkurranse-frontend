@@ -12,6 +12,7 @@ export type FlightResult = {
   stage?: JudgingStage | null
   open?: boolean
   results: RankedBeerResult[]
+  resultCount?: number
   myResults: OwnBeerResult[]
   categoryReviews: OwnBeerResult[]
   publishedReviewRoundId?: string
@@ -43,7 +44,9 @@ export const flightResults = (result?: PublishedCompetitionResults, draft?: Comp
         name: round.name,
         stage: round.stage ?? matchingFlight?.stage,
         results: round.results,
+        resultCount: round.resultCount,
       }),
+      resultCount: round.resultCount,
       myResults: round.myResults ?? [],
       categoryReviews: round.categoryReviews ?? [],
       publishedReviewRoundId: round.myResults !== undefined ? round.id : undefined,
