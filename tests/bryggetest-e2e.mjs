@@ -567,6 +567,13 @@ try {
         document.querySelector(${JSON.stringify(sortHeader)})?.ariaSort === "descending" &&
         !!document.querySelector(${JSON.stringify(findCompetition)})`),
   })
+  await evaluate(`(() => {
+    const input = document.querySelector(${JSON.stringify(search)})
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set
+    setValue.call(input, "")
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+  })()`)
+  await waitFor("the competition search to clear", () => evaluate(`!new URL(location.href).searchParams.has("sok")`))
   await evaluate(
     `Array.from(document.querySelectorAll('[role="tab"]')).find(tab => tab.textContent.trim() === "Arkiverte").click()`,
   )
