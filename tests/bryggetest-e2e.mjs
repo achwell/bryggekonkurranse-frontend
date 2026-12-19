@@ -1547,6 +1547,18 @@ try {
       buttons.find(button => button.textContent.trim() === "Vis alle flights").click()
       buttons.find(button => button.textContent.trim() === "Vis alle bedømminger").click()
     })()`)
+    const publishedRoundNames = result.publishedRounds.map(({ name }) => name)
+    await waitFor("the paginated round results", () =>
+      evaluate(`(() => {
+        const rounds = ${JSON.stringify(publishedRoundNames)}
+        const flights = Array.from(document.querySelectorAll(${JSON.stringify(`${resultsSelector} > details`)}))
+          .filter(flight => rounds.some(name => {
+            const title = flight.querySelector("summary").textContent.trim()
+            return title === name || title.startsWith(name + " · ")
+          }))
+        return flights.length === rounds.length && flights.every(flight => flight.querySelectorAll("tbody th[scope=row]").length > 0)
+      })()`),
+    )
     await assertWithinViewport(`${resultsSelector} button:not(table button)`)
     const displayedSections = await evaluate(`Array.from(
       document.querySelectorAll(${JSON.stringify(`${resultsSelector} > details`)}), flight => ({
