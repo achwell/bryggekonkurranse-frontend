@@ -534,7 +534,7 @@ try {
   assert.equal(await evaluate(`document.querySelector(${JSON.stringify(search)}).value`), "Bryggetest")
   assert.equal(await evaluate(`document.querySelector(${JSON.stringify(sortHeader)}).ariaSort`), "descending")
   const visibleCompetitions = await evaluate(
-    'Array.from(document.querySelectorAll("main tbody a"), link => link.textContent)',
+    'Array.from(document.querySelectorAll("main tbody a"), link => link.textContent.trim())',
   )
   assert.equal(visibleCompetitions.length, 10)
   assert.ok(visibleCompetitions.includes(activeCompetitionName))
