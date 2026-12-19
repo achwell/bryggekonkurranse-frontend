@@ -9,6 +9,19 @@ import { setTimeout as delay } from "node:timers/promises"
 import { preview } from "vite"
 
 const [backendPort, temp, database, archivedCompetitionId, competitionId] = process.argv.slice(2)
+const competitionName = execFileSync(
+  "mariadb",
+  [
+    "--no-defaults",
+    `--socket=${join(temp, "db.sock")}`,
+    "--user=root",
+    database,
+    "-N",
+    "-e",
+    `SELECT name FROM competitions WHERE id = '${competitionId}'`,
+  ],
+  { encoding: "utf8" },
+).trim()
 const rounds = JSON.parse(await readFile(join(temp, "rounds.json"), "utf8"))
 const endpoint = `/api/v1/competitions/${archivedCompetitionId}/results`
 const competitionPage = `/konkurranser?konkurranse=${archivedCompetitionId}`
@@ -471,11 +484,11 @@ try {
   await evaluate(`(() => {
     const input = document.querySelector(${JSON.stringify(search)})
     const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set
-    setValue.call(input, "Bryggetest")
+    setValue.call(input, ${JSON.stringify(competitionName)})
     input.dispatchEvent(new Event("input", { bubbles: true }))
   })()`)
   await waitFor("the search to be saved in the URL", () =>
-    evaluate('new URL(location.href).searchParams.get("sok") === "Bryggetest"'),
+    evaluate(`new URL(location.href).searchParams.get("sok") === ${JSON.stringify(competitionName)}`),
   ).catch(async (error) => {
     throw new Error(
       await evaluate(`JSON.stringify({
@@ -494,7 +507,10 @@ try {
     evaluate(`document.querySelector(${JSON.stringify(sortHeader)})?.ariaSort === "descending"`),
   )
   await waitFor("Bryggetest on the first page", () =>
-    evaluate(`!!document.querySelector(${JSON.stringify(findCompetition)})`),
+    evaluate(`(() => {
+      const links = Array.from(document.querySelectorAll("main tbody a"))
+      return links.length === 1 && links.some(link => link.matches(${JSON.stringify(findCompetition)}))
+    })()`),
   )
   activeCompetitionName = await evaluate(
     `document.querySelector(${JSON.stringify(findCompetition)}).textContent.trim()`,
@@ -531,12 +547,12 @@ try {
   await pressKey("Enter")
   await waitFor("the competition list with the create action", () => evaluate(`!!(${createButton})`))
   assert.equal(await evaluate(`document.querySelector(${JSON.stringify(search)}).getClientRects().length`), 1)
-  assert.equal(await evaluate(`document.querySelector(${JSON.stringify(search)}).value`), "Bryggetest")
+  assert.equal(await evaluate(`document.querySelector(${JSON.stringify(search)}).value`), competitionName)
   assert.equal(await evaluate(`document.querySelector(${JSON.stringify(sortHeader)}).ariaSort`), "descending")
   const visibleCompetitions = await evaluate(
     'Array.from(document.querySelectorAll("main tbody a"), link => link.textContent.trim())',
   )
-  assert.equal(visibleCompetitions.length, 10)
+  assert.equal(visibleCompetitions.length, 1)
   assert.ok(visibleCompetitions.includes(activeCompetitionName))
   await waitFor("the competition list to restore focus", () => isFocused(findCompetition))
   const listUrl = await evaluate("location.href")
@@ -547,7 +563,7 @@ try {
     url: listUrl,
     message: "feil på konkurransesiden",
     recovered: () =>
-      evaluate(`document.querySelector(${JSON.stringify(search)})?.value === "Bryggetest" &&
+      evaluate(`document.querySelector(${JSON.stringify(search)})?.value === ${JSON.stringify(competitionName)} &&
         document.querySelector(${JSON.stringify(sortHeader)})?.ariaSort === "descending" &&
         !!document.querySelector(${JSON.stringify(findCompetition)})`),
   })
