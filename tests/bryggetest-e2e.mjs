@@ -681,11 +681,8 @@ try {
     evaluate(`!window.__usersBeforeReload &&
       document.querySelector(${JSON.stringify(roleFilter)})?.textContent.includes("(1/5)")`),
   )
-  assert.equal(await evaluate(`document.querySelector(${JSON.stringify(search)}).value`), "")
-  assert.deepEqual(await visibleUserNames(), [
-    ...Array.from({ length: 6 }, (_, index) => `Dommer 0${index + 1}`),
-    "E2E Master",
-  ])
+  assert.equal(await evaluate(`document.querySelector(${JSON.stringify(search)}).value`), "Dommer 01")
+  assert.deepEqual(await visibleUserNames(), ["Dommer 01"])
 
   await send("Page.navigate", { url: `${base}/brukeradministrasjon` })
   await waitFor("admin organization selector", () =>
