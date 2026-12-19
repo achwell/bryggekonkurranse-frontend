@@ -496,10 +496,10 @@ try {
   await waitFor("Bryggetest on the first page", () =>
     evaluate(`!!document.querySelector(${JSON.stringify(findCompetition)})`),
   )
-  await evaluate(`document.querySelector(${JSON.stringify(findCompetition)}).click()`)
   activeCompetitionName = await evaluate(
     `document.querySelector(${JSON.stringify(findCompetition)}).textContent.trim()`,
   )
+  await evaluate(`document.querySelector(${JSON.stringify(findCompetition)}).click()`)
   const competitionSection = `main section[aria-label=${JSON.stringify(activeCompetitionName)}]`
   const backLink = `${competitionSection} button:last-child`
   await waitFor("the organiser's competition actions", () =>
