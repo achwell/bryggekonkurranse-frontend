@@ -2,7 +2,7 @@ import { useState } from "react"
 
 import { styleGuidelinesApi } from "@/features/style-guidelines/styleGuidelinesApi"
 import { t } from "@/i18n/messages"
-import { getSelectedOrganizationId } from "@/app/selectedOrganization"
+import { useSelectedOrganizationId } from "@/app/selectedOrganization"
 import { DateInput } from "@/shared/forms/DateInput"
 import { EditDialog, inputBox, InputError, nameValue, textValue } from "@/shared/forms/EditDialog"
 import { FieldLabel } from "@/shared/forms/FieldLabel"
@@ -27,6 +27,7 @@ type CompetitionEditorProps = {
 }
 
 export const CompetitionEditor = ({ competition, copySources = [], onSave, onClose }: CompetitionEditorProps) => {
+  const selectedOrganizationId = useSelectedOrganizationId()
   const options = styleGuidelinesApi.useStyleGuidelineOptionsQuery()
   const [versionOverrides, setVersionOverrides] = useState<Record<string, string>>({})
   const [copyFromCompetitionId, setCopyFromCompetitionId] = useState("")
@@ -82,7 +83,7 @@ export const CompetitionEditor = ({ competition, copySources = [], onSave, onClo
         if (!selectedStages.length) throw new InputError(t("selectAtLeastOneStage"))
         return onSave({
           name: coreFieldsEditable ? nameValue(form, "name") : (competition?.name ?? nameValue(form, "name")),
-          organizationId: competition?.organizationId ?? getSelectedOrganizationId() ?? undefined,
+          organizationId: competition?.organizationId ?? selectedOrganizationId ?? undefined,
           openToAllBrewers: competition?.openToAllBrewers ?? false,
           eventDate: coreFieldsEditable ? textValue(form, "eventDate") || null : (competition?.eventDate ?? null),
           registrationDeadline: coreFieldsEditable

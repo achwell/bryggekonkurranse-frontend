@@ -10,7 +10,7 @@ import { secondaryButton } from "@/shared/buttonStyles"
 import { useIsMobile } from "@/shared/useIsMobile"
 import type { Profile } from "@/types"
 
-import { clearSelectedOrganizationId, getSelectedOrganizationId, resolveSelectedOrganization, setSelectedOrganizationId } from "./selectedOrganization"
+import { clearSelectedOrganizationId, resolveSelectedOrganization, setSelectedOrganizationId, useSelectedOrganizationId } from "./selectedOrganization"
 import { paths } from "./paths"
 
 type SessionContext = {
@@ -27,7 +27,7 @@ export const useRouteSession = () => {
 export const Layout = () => {
   const [competitionCountState, setCompetitionCountState] = useState<{ pathname: string; count: number | undefined }>()
   const { data: profile, isLoading, isFetching, isError, refetch } = useProfileQuery()
-  const selectedOrganizationId = getSelectedOrganizationId()
+  const selectedOrganizationId = useSelectedOrganizationId()
   const activeOrganization = resolveSelectedOrganization(profile?.organizations ?? [], selectedOrganizationId)
 
   const { pathname, search, hash } = useLocation()

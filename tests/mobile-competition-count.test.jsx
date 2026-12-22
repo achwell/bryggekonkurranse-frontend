@@ -8,9 +8,13 @@ const state = vi.hoisted(() => ({
   profile: {
     id: "user-1",
     roles: ["BREWER"],
-    organizations: [{ id: "org-1", name: "Org", roles: [] }],
+    organizations: [
+      { id: "org-1", name: "Org one", roles: [] },
+      { id: "org-2", name: "Org two", roles: [] },
+    ],
   },
   competitionResult: { loading: true, items: [], totalItems: undefined },
+  organizationQueries: [],
 }))
 
 vi.mock("../src/features/auth/sessionApi", () => ({
@@ -19,17 +23,20 @@ vi.mock("../src/features/auth/sessionApi", () => ({
 }))
 
 vi.mock("../src/features/competitions/competitionsApi", () => ({
-  useCompetitionsPageQuery: () => ({
-    data: state.competitionResult.totalItems === undefined ? undefined : {
+  useCompetitionsPageQuery: (query) => {
+    state.organizationQueries.push(query.organizationId)
+    return {
+      data: state.competitionResult.totalItems === undefined ? undefined : {
       items: state.competitionResult.items,
       page: 0,
       totalPages: 1,
       totalItems: state.competitionResult.totalItems,
-    },
-    isLoading: state.competitionResult.loading,
-    isError: false,
-    refetch: vi.fn(),
-  }),
+      },
+      isLoading: state.competitionResult.loading,
+      isError: false,
+      refetch: vi.fn(),
+    }
+  },
   useCompetitionByIdQuery: () => ({ isLoading: false, isError: false, refetch: vi.fn() }),
   useJudgeAssignmentCompetitionIdsQuery: () => ({ data: [] }),
 }))
@@ -62,6 +69,7 @@ const renderApp = () =>
 
 beforeEach(() => {
   state.competitionResult = { loading: true, items: [], totalItems: undefined }
+  state.organizationQueries = []
   window.matchMedia = () => ({ matches: true, addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false })
 })
 
@@ -99,4 +107,18 @@ test("mobile nav receives competition total and clears it after navigating away"
   })
   await screen.findByText("Account page")
   await waitFor(() => expect(screen.queryByRole("link", { name: "Alle konkurranser" })).toBeNull())
+})
+
+test("changing organization updates the competition query without reloading the layout", async () => {
+  const app = renderApp()
+  await waitFor(() => expect(state.organizationQueries).toContain("org-1"))
+  expect(screen.getByRole("heading", { name: "Konkurranser" })).toBeTruthy()
+
+  const { default: userEvent } = await import("@testing-library/user-event")
+  await userEvent.selectOptions(screen.getByRole("combobox", { name: "Organisasjon" }), "org-2")
+
+  await waitFor(() => expect(state.organizationQueries).toContain("org-2"))
+  expect(screen.getByRole("heading", { name: "Konkurranser" })).toBeTruthy()
+  expect(screen.getByRole("combobox", { name: "Organisasjon" }).value).toBe("org-2")
+  app.unmount()
 })

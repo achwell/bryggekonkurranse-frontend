@@ -1,9 +1,9 @@
 import { FC } from "react"
-import { NavLink } from "react-router"
+import { NavLink, useLocation, useNavigate } from "react-router"
 
 import { paths } from "@/app/paths"
 import { t } from "@/i18n/messages"
-import { getSelectedOrganizationId, resolveSelectedOrganization, setSelectedOrganizationId } from "@/app/selectedOrganization"
+import { resolveSelectedOrganization, setSelectedOrganizationId, useSelectedOrganizationId } from "@/app/selectedOrganization"
 
 interface Props {
   organizations: { id: string; name: string; logoDataUrl?: string | null }[]
@@ -23,7 +23,9 @@ const LoggedInHeader: FC<Props> = ({
   onLogout,
   onNavigate,
 }) => {
-  const activeId = resolveSelectedOrganization(organizations, getSelectedOrganizationId())?.id
+  const activeId = resolveSelectedOrganization(organizations, useSelectedOrganizationId())?.id
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
   return (
     <>
       <div className="grid min-w-0">
@@ -35,7 +37,7 @@ const LoggedInHeader: FC<Props> = ({
               value={activeId ?? ""}
               onChange={(event) => {
                 setSelectedOrganizationId(event.target.value)
-                window.location.reload()
+                if (pathname === paths.competitions) navigate(paths.competitions, { replace: true })
               }}
             >
               {organizations.map((org) => (

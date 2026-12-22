@@ -1,6 +1,6 @@
 import clsx from "clsx"
 import { type FC, useEffect, useRef } from "react"
-import { Link } from "react-router"
+import { Link, useLocation, useNavigate } from "react-router"
 
 import { AnonymousHeader } from "@/app/header/AnonymousHeader"
 import { LoggedInHeader } from "@/app/header/LoggedInHeader"
@@ -8,7 +8,7 @@ import { paths } from "@/app/paths"
 import { getLanguage, setLanguage, type Language } from "@/i18n/language"
 import { t } from "@/i18n/messages"
 import { useIsMobile } from "@/shared/useIsMobile"
-import { getSelectedOrganizationId, resolveSelectedOrganization, setSelectedOrganizationId } from "@/app/selectedOrganization"
+import { resolveSelectedOrganization, setSelectedOrganizationId, useSelectedOrganizationId } from "@/app/selectedOrganization"
 
 const LanguageFlag = ({ language }: { language: Language }) =>
   language === "nb" ? (
@@ -48,9 +48,11 @@ const Header: FC<Props> = ({
 }: Props) => {
   const linkClass =
     "site-nav-link flex min-h-11 items-center rounded-sm px-3 text-sm font-semibold text-accent-strong hover:bg-surface-highlight"
-  const activeOrganization = resolveSelectedOrganization(organizations, getSelectedOrganizationId())
+  const activeOrganization = resolveSelectedOrganization(organizations, useSelectedOrganizationId())
   const language = getLanguage()
   const isMobile = useIsMobile()
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
   const menu = useRef<HTMLDetailsElement>(null)
   const menuButton = useRef<HTMLElement>(null)
   const closeMenu = () => {
@@ -105,7 +107,7 @@ const Header: FC<Props> = ({
                 value={activeOrganization?.id ?? ""}
                 onChange={(event) => {
                   setSelectedOrganizationId(event.target.value)
-                  window.location.reload()
+                  if (pathname === paths.competitions) navigate(paths.competitions, { replace: true })
                 }}
               >
                 {organizations.map((organization) => (
