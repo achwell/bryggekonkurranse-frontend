@@ -26,21 +26,21 @@
     "test": "npm run test:i18n && npm run test:catalog && npm run test:judging && npm run test:tables && npm run test:api-url && npm run test:competition-page && npm run test:beer-entry && npm run test:style-guidelines && npm run test:client && node --test tests/form-control-style.test.mjs && npm run test:ui"
   },
   "dependencies": {
-    "@hookform/resolvers": "^7.0.22",
+    "@hookform/resolvers": "^7.0.25",
     "@reduxjs/toolkit": "^2.16.0",
-    "@tanstack/react-table": "^9.3.1",
+    "@tanstack/react-table": "^9.3.6",
     "clsx": "^2.1.1",
     "libphonenumber-js": "^1.13.19",
     "react": "^19.3.1",
     "react-day-picker": "^10.0.3",
     "react-dom": "^19.3.1",
-    "react-hook-form": "^7.93.0",
-    "react-redux": "^9.3.1",
+    "react-hook-form": "^7.94.0",
+    "react-redux": "^9.3.2",
     "react-router": "^8.5.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@babel/core": "^8.1.8",
+    "@babel/core": "^8.1.9",
     "@hey-api/openapi-ts": "0.99.0",
     "@playwright/test": "^1.66.1",
     "@rolldown/plugin-babel": "^0.3.2",
@@ -51,15 +51,15 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "babel-plugin-react-compiler": "^1.0.0",
     "jsdom": "^31.3.0",
-    "oxfmt": "^0.83.0",
-    "oxlint": "^1.98.0",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
     "sass": "^1.109.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
-    "vite": "^8.4.4",
+    "vite": "^8.4.5",
     "vitest": "^5.1.2"
   },
   "overrides": {
@@ -68,5 +68,9 @@
     },
     "cross-spawn": "^7.1.0",
     "semver": "^7.8.6"
+  },
+  "allowScripts": {
+    "@parcel/watcher@2.6.0": true,
+    "fsevents@2.3.3": true
   }
 }

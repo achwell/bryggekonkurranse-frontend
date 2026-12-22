@@ -496,3 +496,59 @@ test("return to registration is disabled after the registration deadline", async
   )
   assert.equal(view.getByRole("button", { name: "Tilbake til påmelding" }).disabled, true)
 })
+
+for (const scenario of [
+  { name: "no flights", hasEntries: false },
+  { name: "an entry not placed in a flight", hasEntries: true },
+]) {
+  test(`start judging is disabled with ${scenario.name}`, () => {
+    const store = configureStore({
+      reducer: { [authApi.reducerPath]: authApi.reducer },
+      middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(authApi.middleware),
+    })
+    const view = render(
+      createElement(
+        Provider,
+        { store },
+        createElement(
+          MemoryRouter,
+          null,
+          createElement(CompetitionDetailView, {
+            context: {
+              selected: {
+                id: "competition-1",
+                organizationId: "org",
+                name: "Dømmekonkurranse",
+                organizerId: "organizer-1",
+                coOrganizerIds: [],
+                eventDate: null,
+                registrationDeadline: null,
+                description: null,
+                styleVersions: [],
+                judgingStages: ["PRELIMINARY"],
+                preliminaryAdvances: 1,
+                categoryFinalAdvances: 1,
+                shareCategoryReviews: false,
+                showJudgeNames: false,
+                status: "REGISTRATION",
+                hasEntries: scenario.hasEntries,
+                hasJudgingBeenDone: false,
+                readyForJudging: false,
+              },
+              profile: { id: "organizer-1", roles: [], organizations: [{ id: "org", roles: ["ORGANIZER"] }] },
+              ownEntryIds: [],
+              ownEntriesLoading: false,
+              onBack: () => {},
+              onEdit: () => {},
+              onStatusChange: async () => {},
+              refreshSession: async () => {},
+            },
+          }),
+        ),
+      ),
+    )
+
+    assert.equal(view.getByRole("button", { name: "Start dømming" }).disabled, true)
+    assert.ok(view.getByText("Opprett minst én flight og plasser alle bidrag i en flight før dømming starter."))
+  })
+}
