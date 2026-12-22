@@ -48,7 +48,7 @@ export const CompetitionDetailView = (props: Props) => {
   > = {
     PLANNING: [{ status: "REGISTRATION", label: () => t("startRegistration") }],
     REGISTRATION: [
-      { status: "JUDGING", label: () => t("startJudging") },
+      { status: "JUDGING", label: () => t("startJudging"), disabled: !selected.readyForJudging },
       { status: "PLANNING", label: () => t("returnToPlanning"), disabled: selected.hasEntries },
     ],
     JUDGING: [
@@ -138,6 +138,9 @@ export const CompetitionDetailView = (props: Props) => {
             </button>
           ))}
         </div>
+      )}
+      {selected.status === "REGISTRATION" && !selected.readyForJudging && (
+        <p>{t("judgingRequiresCompleteFlights")}</p>
       )}
       {statusChangeError && <p role="alert">{t("competitionStatusChangeFailed")}</p>}
       {selected.registrationDeadline && (
