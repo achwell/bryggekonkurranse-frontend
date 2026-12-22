@@ -6,6 +6,7 @@ import babel from "@rolldown/plugin-babel"
 import tailwindcss from "@tailwindcss/vite"
 import react, { reactCompilerPreset } from "@vitejs/plugin-react"
 import { defineConfig } from "vite"
+import { browserRoutePaths } from "./src/app/paths.ts"
 
 const localServer = {
   port: 5173,
@@ -13,22 +14,7 @@ const localServer = {
   proxy: Object.fromEntries(["/api", "/swagger-ui", "/v3/api-docs"].map((path) => [path, "http://127.0.0.1:8080"])),
 }
 
-const browserRoutes = new Set([
-  "/",
-  "/innlogging",
-  "/glemt-passord",
-  "/tilbakestill-passord",
-  "/registrering",
-  "/organisasjon/opprett",
-  "/brukeradministrasjon",
-  "/organisasjoner",
-  "/konkurranser",
-  "/typedefinisjoner",
-  "/min-konto",
-  "/401",
-  "/403",
-  "/404",
-])
+const browserRoutes = new Set(browserRoutePaths)
 
 const statusForPath = (pathname: string) => {
   if (pathname === "/401") return 401

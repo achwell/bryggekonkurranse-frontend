@@ -3,6 +3,7 @@ import { NavLink } from "react-router"
 
 import { paths } from "@/app/paths"
 import { t } from "@/i18n/messages"
+import { getSelectedOrganizationId, resolveSelectedOrganization, setSelectedOrganizationId } from "@/app/selectedOrganization"
 
 interface Props {
   organizations: { id: string; name: string; logoDataUrl?: string | null }[]
@@ -22,7 +23,7 @@ const LoggedInHeader: FC<Props> = ({
   onLogout,
   onNavigate,
 }) => {
-  const activeId = localStorage.getItem("selectedOrganizationId")
+  const activeId = resolveSelectedOrganization(organizations, getSelectedOrganizationId())?.id
   return (
     <>
       <div className="grid min-w-0">
@@ -31,9 +32,9 @@ const LoggedInHeader: FC<Props> = ({
             {t("organization")}
             <select
               className="mt-1 block w-full rounded border p-2"
-              value={activeId && organizations.some((org) => org.id === activeId) ? activeId : organizations[0].id}
+              value={activeId ?? ""}
               onChange={(event) => {
-                localStorage.setItem("selectedOrganizationId", event.target.value)
+                setSelectedOrganizationId(event.target.value)
                 window.location.reload()
               }}
             >

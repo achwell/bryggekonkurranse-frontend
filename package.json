@@ -17,13 +17,14 @@
     "test:judging": "node --test tests/organizer-judging.test.mjs tests/advancement.test.mjs",
     "test:tables": "node --test tests/list-location.test.mjs",
     "test:api-url": "node --test tests/api-base-url.test.mjs",
+    "test:routing": "node --test tests/vite-routes.test.mjs",
     "test:competition-page": "node --test tests/competition-page.test.mjs tests/use-competition-page.integration.test.mjs tests/competition-copy-and-list.test.mjs",
     "test:beer-entry": "node --test tests/beer-entry-components.test.mjs",
     "test:style-guidelines": "node --test tests/style-guideline-admin-dialog.test.mjs",
     "test:client": "node --test tests/csrf-client.test.mjs",
     "test:organizer-access": "vitest run --environment jsdom tests/organizer-access.test.jsx",
-    "test:ui": "vitest run --environment jsdom tests/organizer-access.test.jsx tests/session-check-retry.test.jsx tests/judge-sheet-mobile.test.jsx",
-    "test": "npm run test:i18n && npm run test:catalog && npm run test:judging && npm run test:tables && npm run test:api-url && npm run test:competition-page && npm run test:beer-entry && npm run test:style-guidelines && npm run test:client && node --test tests/form-control-style.test.mjs && npm run test:ui"
+    "test:ui": "vitest run --environment jsdom tests/organizer-access.test.jsx tests/session-check-retry.test.jsx tests/judge-sheet-mobile.test.jsx tests/mobile-competition-count.test.jsx",
+    "test": "npm run test:i18n && npm run test:catalog && npm run test:judging && npm run test:tables && npm run test:api-url && npm run test:routing && npm run test:competition-page && npm run test:beer-entry && npm run test:style-guidelines && npm run test:client && node --test tests/form-control-style.test.mjs && npm run test:ui"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.25",

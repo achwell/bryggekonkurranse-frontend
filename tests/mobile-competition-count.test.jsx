@@ -1,0 +1,102 @@
+// @vitest-environment jsdom
+import { readFile } from "node:fs/promises"
+import { cleanup, render, screen, waitFor } from "@testing-library/react"
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest"
+import { MemoryRouter, Route, Routes } from "react-router"
+
+const state = vi.hoisted(() => ({
+  profile: {
+    id: "user-1",
+    roles: ["BREWER"],
+    organizations: [{ id: "org-1", name: "Org", roles: [] }],
+  },
+  competitionResult: { loading: true, items: [], totalItems: undefined },
+}))
+
+vi.mock("../src/features/auth/sessionApi", () => ({
+  useProfileQuery: () => ({ data: state.profile, isLoading: false, isFetching: false, isError: false, refetch: vi.fn() }),
+  useLogoutMutation: () => [vi.fn(), { isLoading: false, isError: false }],
+}))
+
+vi.mock("../src/features/competitions/competitionsApi", () => ({
+  useCompetitionsPageQuery: () => ({
+    data: state.competitionResult.totalItems === undefined ? undefined : {
+      items: state.competitionResult.items,
+      page: 0,
+      totalPages: 1,
+      totalItems: state.competitionResult.totalItems,
+    },
+    isLoading: state.competitionResult.loading,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+  useCompetitionByIdQuery: () => ({ isLoading: false, isError: false, refetch: vi.fn() }),
+  useJudgeAssignmentCompetitionIdsQuery: () => ({ data: [] }),
+}))
+
+vi.mock("../src/features/competitions/beerEntriesApi", () => ({
+  useBeerEntriesQuery: () => ({ currentData: undefined, isLoading: false }),
+}))
+
+vi.mock("../src/features/competitions/CompetitionPageContainer", () => ({
+  CompetitionPageContainer: () => <div>Competition list</div>,
+}))
+
+import { installMessages } from "../src/i18n/messages"
+
+let Layout
+let CompetitionsRoute
+
+const OtherPage = () => <h1>Account page</h1>
+const renderApp = () =>
+  render(
+    <MemoryRouter initialEntries={["/konkurranser"]}>
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="/konkurranser" element={<CompetitionsRoute />} />
+          <Route path="/min-konto" element={<OtherPage />} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  )
+
+beforeEach(() => {
+  state.competitionResult = { loading: true, items: [], totalItems: undefined }
+  window.matchMedia = () => ({ matches: true, addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false })
+})
+
+beforeAll(async () => {
+  installMessages("nb", JSON.parse(await readFile(`${process.cwd()}/../backend/src/main/resources/i18n/nb.json`, "utf8")))
+  ;({ Layout } = await import("../src/app/Layout"))
+  ;({ Component: CompetitionsRoute } = await import("../src/app/routes/CompetitionsRoute"))
+})
+
+afterEach(cleanup)
+
+test("mobile nav receives competition total and clears it after navigating away", async () => {
+  const app = renderApp()
+  expect(screen.queryByRole("link", { name: "Alle konkurranser" })).toBeNull()
+
+  state.competitionResult = {
+    loading: false,
+    items: [{ id: "one", name: "One" }],
+    totalItems: 3,
+  }
+  app.rerender(
+    <MemoryRouter initialEntries={["/konkurranser"]}>
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="/konkurranser" element={<CompetitionsRoute />} />
+          <Route path="/min-konto" element={<OtherPage />} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  )
+  expect(await screen.findByRole("link", { name: "Alle konkurranser" })).toBeTruthy()
+
+  await import("@testing-library/user-event").then(async ({ default: userEvent }) => {
+    await userEvent.click(screen.getByRole("link", { name: "Min konto" }))
+  })
+  await screen.findByText("Account page")
+  await waitFor(() => expect(screen.queryByRole("link", { name: "Alle konkurranser" })).toBeNull())
+})

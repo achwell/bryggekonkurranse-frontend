@@ -1,23 +1,23 @@
-import { skipToken } from "@reduxjs/toolkit/query"
 import clsx from "clsx"
-import { useEffect } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { Outlet, useLocation, useOutletContext } from "react-router"
 
 import { Header } from "@/app/header/Header"
 import { MobileBottomNav } from "@/app/MobileBottomNav"
 import { useLogoutMutation, useProfileQuery } from "@/features/auth/sessionApi"
-import { useCompetitionsPageQuery } from "@/features/competitions/competitionsApi"
 import { t } from "@/i18n/messages"
 import { secondaryButton } from "@/shared/buttonStyles"
 import { useIsMobile } from "@/shared/useIsMobile"
 import type { Profile } from "@/types"
 
+import { clearSelectedOrganizationId, getSelectedOrganizationId, resolveSelectedOrganization, setSelectedOrganizationId } from "./selectedOrganization"
 import { paths } from "./paths"
 
 type SessionContext = {
   profile: Profile | null
   checkingSession: boolean
   refreshSession: () => Promise<void>
+  setCompetitionCount: (count: number | undefined) => void
 }
 
 export const useRouteSession = () => {
@@ -25,27 +25,13 @@ export const useRouteSession = () => {
 }
 
 export const Layout = () => {
+  const [competitionCountState, setCompetitionCountState] = useState<{ pathname: string; count: number | undefined }>()
   const { data: profile, isLoading, isFetching, isError, refetch } = useProfileQuery()
-  const selectedOrganizationId = localStorage.getItem("selectedOrganizationId")
+  const selectedOrganizationId = getSelectedOrganizationId()
+  const activeOrganization = resolveSelectedOrganization(profile?.organizations ?? [], selectedOrganizationId)
 
   const { pathname, search, hash } = useLocation()
   const isMobile = useIsMobile()
-  const activeOrganizationId =
-    profile?.organizations.find((org) => org.id === selectedOrganizationId)?.id ?? profile?.organizations[0]?.id
-  const competitionCount =
-    useCompetitionsPageQuery(
-      profile
-        ? {
-            organizationId: activeOrganizationId,
-            page: 0,
-            size: 1,
-            archived: false,
-            search: "",
-            sort: "name",
-            direction: "asc",
-          }
-        : skipToken,
-    ).data?.totalItems ?? 0
   const compactForm = [
     paths.login,
     paths.registration,
@@ -57,17 +43,22 @@ export const Layout = () => {
     profile?.roles.includes("MASTER") || profile?.organizations.some((org) => org.roles.includes("ADMIN")) || false
   const isMaster = profile?.roles.includes("MASTER") ?? false
 
+  const competitionCount = competitionCountState?.pathname === pathname ? competitionCountState.count : undefined
+  const setCompetitionCount = useCallback(
+    (count: number | undefined) => setCompetitionCountState({ pathname, count }),
+    [pathname],
+  )
+
   useEffect(() => {
     if (!profile) return
     if (
       !selectedOrganizationId ||
-      !profile.organizations.some((organization) => organization.id === selectedOrganizationId)
+      !activeOrganization
     ) {
-      const fallback = profile.organizations[0]?.id ?? null
-      if (fallback) localStorage.setItem("selectedOrganizationId", fallback)
-      else localStorage.removeItem("selectedOrganizationId")
+      if (activeOrganization) setSelectedOrganizationId(activeOrganization.id)
+      else clearSelectedOrganizationId()
     }
-  }, [profile, selectedOrganizationId])
+  }, [activeOrganization, profile, selectedOrganizationId])
 
   const [logout, { isLoading: loggingOut, isError: logoutFailed }] = useLogoutMutation()
 
@@ -119,6 +110,7 @@ export const Layout = () => {
                   profile: profile ?? null,
                   checkingSession: isFetching || loggingOut,
                   refreshSession,
+                  setCompetitionCount,
                 } satisfies SessionContext
               }
             />
@@ -131,7 +123,7 @@ export const Layout = () => {
           pathname={pathname}
           search={search}
           hash={hash}
-          competitionCount={competitionCount}
+          competitionCount={competitionCount ?? 0}
         />
       )}
     </div>

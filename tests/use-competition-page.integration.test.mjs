@@ -110,6 +110,7 @@ test("hook shows the list when no competition URL parameter is present", () => {
   unmount()
 })
 
+
 test("hook marks an unknown competition URL as not found", () => {
   globalThis.__competitionQuery = {
     competitions: [competition],

@@ -2,6 +2,7 @@ import { useState } from "react"
 
 import { styleGuidelinesApi } from "@/features/style-guidelines/styleGuidelinesApi"
 import { t } from "@/i18n/messages"
+import { getSelectedOrganizationId } from "@/app/selectedOrganization"
 import { DateInput } from "@/shared/forms/DateInput"
 import { EditDialog, inputBox, InputError, nameValue, textValue } from "@/shared/forms/EditDialog"
 import { FieldLabel } from "@/shared/forms/FieldLabel"
@@ -81,7 +82,7 @@ export const CompetitionEditor = ({ competition, copySources = [], onSave, onClo
         if (!selectedStages.length) throw new InputError(t("selectAtLeastOneStage"))
         return onSave({
           name: coreFieldsEditable ? nameValue(form, "name") : (competition?.name ?? nameValue(form, "name")),
-          organizationId: competition?.organizationId ?? localStorage.getItem("selectedOrganizationId") ?? undefined,
+          organizationId: competition?.organizationId ?? getSelectedOrganizationId() ?? undefined,
           openToAllBrewers: competition?.openToAllBrewers ?? false,
           eventDate: coreFieldsEditable ? textValue(form, "eventDate") || null : (competition?.eventDate ?? null),
           registrationDeadline: coreFieldsEditable
