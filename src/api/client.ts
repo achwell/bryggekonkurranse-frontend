@@ -1,5 +1,5 @@
 import { getApiBaseUrl } from "@/api/apiBaseUrl"
-import { csrf } from "@/api/generated"
+import { csrf, list as listOrganizationsRequest } from "@/api/generated"
 import { client } from "@/api/generated/client.gen"
 import { getLocale } from "@/i18n/language"
 
@@ -92,20 +92,15 @@ export const setOrganizationMembership = (
     throwOnError: true,
   })
 
-export type OrganizationRecord = {
-  id: string
-  name: string
-  organizationNumber: string
+export type OrganizationRecord = Omit<import("@/api/generated").OrganizationView, "logoDataUrl"> & {
   logoDataUrl: string | null
-  locked: boolean
 }
 
-export const listOrganizations = async (): Promise<OrganizationRecord[]> => {
-  const response = (await client.get({ url: "/api/v1/admin/organizations", throwOnError: true })) as unknown as {
-    data: OrganizationRecord[]
-  }
-  return response.data
-}
+export const listOrganizations = async (): Promise<OrganizationRecord[]> =>
+  (await listOrganizationsRequest({ throwOnError: true })).data.map((organization) => ({
+    ...organization,
+    logoDataUrl: organization.logoDataUrl ?? null,
+  }))
 
 export const createOrganization = (name: string, organizationNumber: string, logoDataUrl: string | null) =>
   client.post({

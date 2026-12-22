@@ -5,10 +5,10 @@ import { paths } from "@/app/paths"
 import { Competitions } from "@/features/competitions/Competitions"
 
 export const Component = () => {
-  const { profile, refreshSession } = useRouteSession()
+  const { profile, refreshSession, setCompetitionCount } = useRouteSession()
 
   return profile ? (
-    <Competitions profile={profile} refreshSession={refreshSession} />
+    <Competitions profile={profile} refreshSession={refreshSession} setCompetitionCount={setCompetitionCount} />
   ) : (
     <Navigate to={paths.login} replace />
   )

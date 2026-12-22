@@ -14,3 +14,5 @@ export const paths = {
   forbidden: "/403",
   notFound: "/404",
 }
+
+export const browserRoutePaths = Object.values(paths)

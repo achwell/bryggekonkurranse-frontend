@@ -8,6 +8,7 @@ import { paths } from "@/app/paths"
 import { getLanguage, setLanguage, type Language } from "@/i18n/language"
 import { t } from "@/i18n/messages"
 import { useIsMobile } from "@/shared/useIsMobile"
+import { getSelectedOrganizationId, resolveSelectedOrganization, setSelectedOrganizationId } from "@/app/selectedOrganization"
 
 const LanguageFlag = ({ language }: { language: Language }) =>
   language === "nb" ? (
@@ -47,9 +48,7 @@ const Header: FC<Props> = ({
 }: Props) => {
   const linkClass =
     "site-nav-link flex min-h-11 items-center rounded-sm px-3 text-sm font-semibold text-accent-strong hover:bg-surface-highlight"
-  const selectedOrganizationId = localStorage.getItem("selectedOrganizationId")
-  const activeOrganization =
-    organizations.find((organization) => organization.id === selectedOrganizationId) ?? organizations[0]
+  const activeOrganization = resolveSelectedOrganization(organizations, getSelectedOrganizationId())
   const language = getLanguage()
   const isMobile = useIsMobile()
   const menu = useRef<HTMLDetailsElement>(null)
@@ -105,7 +104,7 @@ const Header: FC<Props> = ({
                 aria-label={t("organization")}
                 value={activeOrganization?.id ?? ""}
                 onChange={(event) => {
-                  localStorage.setItem("selectedOrganizationId", event.target.value)
+                  setSelectedOrganizationId(event.target.value)
                   window.location.reload()
                 }}
               >

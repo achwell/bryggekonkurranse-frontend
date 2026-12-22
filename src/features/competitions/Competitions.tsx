@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useSearchParams } from "react-router"
 
 import { t } from "@/i18n/messages"
@@ -11,13 +11,20 @@ import { useCompetitionPage } from "./useCompetitionPage"
 export const Competitions = ({
   profile,
   refreshSession,
+  setCompetitionCount = () => undefined,
 }: {
   profile: Profile
   refreshSession: () => Promise<void>
+  setCompetitionCount?: (count: number | undefined) => void
 }) => {
   const [notice, setNotice] = useState("")
   const [searchParams] = useSearchParams()
   const model = useCompetitionPage(profile, refreshSession)
+  const competitionCount = model.status === "ready" ? model.totalItems : undefined
+  useEffect(() => {
+    setCompetitionCount(competitionCount)
+    return () => setCompetitionCount(undefined)
+  }, [competitionCount, setCompetitionCount])
   const judgeAssignmentIds = useJudgeAssignmentCompetitionIdsQuery(undefined, {
     skip: !searchParams.get("mobil")?.includes("dommer"),
   })
