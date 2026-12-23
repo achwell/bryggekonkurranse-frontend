@@ -62,7 +62,7 @@ test("style guideline query exposes errors and retries successfully when request
   let calls = 0
   vi.stubGlobal("fetch", async () => {
     calls += 1
-    if (calls === 1) return new Response("failed", { status: 503 })
+    if (calls === 1) return new Response("failed", { status: 400 })
     return new Response(JSON.stringify([{ id: "guideline-1", name: "Guide" }]), {
       headers: { "content-type": "application/json" },
     })
