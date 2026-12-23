@@ -1,19 +1,13 @@
 import clsx from "clsx"
 import { useState } from "react"
 
+import { zStyleEntryFieldType } from "@/api/generated/zod.gen"
 import { t } from "@/i18n/messages"
 import { secondaryButton } from "@/shared/buttonStyles"
 import { DateInput } from "@/shared/forms/DateInput"
 import { inputBox, InputError, nameValue, textValue } from "@/shared/forms/EditDialog"
 import { FieldLabel } from "@/shared/forms/FieldLabel"
-import type {
-  BeerStyleData,
-  StyleCategoryData,
-  StyleEntryField,
-  StyleEntryFieldType,
-  StyleProfileData,
-  StyleVitalsData,
-} from "@/types"
+import type { BeerStyleData, StyleCategoryData, StyleEntryField, StyleProfileData, StyleVitalsData } from "@/types"
 
 import { profileFields, vitalFields } from "./styleFields"
 
@@ -175,7 +169,11 @@ export const readStyle = (data: FormData): BeerStyleData => {
       .map((id) => ({
         id,
         label: nameValue(data, `field-label-${id}`),
-        type: textValue(data, `field-type-${id}`) as StyleEntryFieldType,
+        type: (() => {
+          const parsed = zStyleEntryFieldType.safeParse(textValue(data, `field-type-${id}`))
+          if (!parsed.success) throw new InputError(t("checkTheFieldsAndTryAgain"))
+          return parsed.data
+        })(),
         required: data.has(`field-required-${id}`),
       })),
   }
