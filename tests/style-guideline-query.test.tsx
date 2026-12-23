@@ -1,8 +1,9 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, renderHook, waitFor } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 
+import { queryClient } from "../src/app/queryClient"
 import { invalidateStyleVersion } from "../src/features/style-guidelines/queryInvalidation"
 import {
   styleGuidelineKeys,
@@ -10,7 +11,6 @@ import {
   useStyleVersionQuery,
 } from "../src/features/style-guidelines/styleGuidelinesApi"
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
 const wrapper = ({ children }: { children: ReactNode }) => (
   <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
 )
@@ -21,6 +21,26 @@ beforeEach(() => {
 })
 
 afterEach(cleanup)
+
+test("style guideline data is reused after remount while cached", async () => {
+  let calls = 0
+  vi.stubGlobal("fetch", async () => {
+    calls += 1
+    return new Response(JSON.stringify([{ id: "guideline-1", name: "Guide" }]), {
+      headers: { "content-type": "application/json" },
+    })
+  })
+
+  const first = renderHook(() => useStyleGuidelinesQuery(), { wrapper })
+  await waitFor(() => expect(first.result.current.data?.[0].id).toBe("guideline-1"))
+  first.unmount()
+  expect(queryClient.getQueryData(styleGuidelineKeys.lists())).toBeDefined()
+
+  const second = renderHook(() => useStyleGuidelinesQuery(), { wrapper })
+  expect(second.result.current.data?.[0].id).toBe("guideline-1")
+  await waitFor(() => expect(calls).toBeGreaterThanOrEqual(1))
+  second.unmount()
+})
 
 test("style guideline list refetches after collection invalidation", async () => {
   let calls = 0
