@@ -1,0 +1,201 @@
+// @vitest-environment node
+
+import assert from "node:assert/strict"
+import { afterAll, afterEach, beforeAll, test } from "vitest"
+
+import { Window } from "happy-dom"
+import { createElement } from "react"
+import { createServer } from "vite"
+
+import { readCatalog } from "../scripts/message-catalogs.mjs"
+
+const dom = new Window({ url: "http://localhost" })
+Object.defineProperty(globalThis, "window", { value: dom, configurable: true })
+Object.defineProperty(globalThis, "document", { value: dom.document, configurable: true, writable: true })
+globalThis.localStorage = dom.localStorage
+Object.defineProperty(globalThis, "navigator", { value: dom.navigator, configurable: true })
+for (const name of [
+  "Element",
+  "HTMLElement",
+  "HTMLDialogElement",
+  "HTMLInputElement",
+  "HTMLSelectElement",
+  "HTMLTextAreaElement",
+  "MutationObserver",
+  "FormData",
+  "Node",
+] as const) {
+  Object.defineProperty(globalThis, name, { value: dom[name], configurable: true })
+}
+globalThis.IS_REACT_ACT_ENVIRONMENT = true
+// oxlint-disable-next-line frontend-style/arrow-functions
+dom.HTMLDialogElement.prototype.showModal = function () {
+  this.open = true
+}
+// oxlint-disable-next-line frontend-style/arrow-functions
+dom.HTMLDialogElement.prototype.close = function () {
+  this.open = false
+}
+
+let server: Awaited<ReturnType<typeof createServer>>
+let CollectionAdminDialogs: typeof import("../src/features/style-guidelines/CollectionAdminDialogs.tsx").CollectionAdminDialogs
+let VersionAdminDialogs: typeof import("../src/features/style-guidelines/VersionAdminDialogs.tsx").VersionAdminDialogs
+let render: typeof import("@testing-library/react").render
+let cleanup: typeof import("@testing-library/react").cleanup
+let waitFor: typeof import("@testing-library/react").waitFor
+let userEvent: typeof import("@testing-library/user-event").default
+let calls: Array<{ path: string; method: string; body: unknown }>
+const originalFetch = globalThis.fetch
+
+beforeAll(async () => {
+  ;({ render, cleanup, waitFor } = await import("@testing-library/react"))
+  ;({ default: userEvent } = await import("@testing-library/user-event"))
+  server = await createServer({
+    server: { middlewareMode: true, preTransformRequests: false, ws: false },
+    appType: "custom",
+  })
+  for (const language of ["en", "nb"]) {
+    const { installMessages } = await server.ssrLoadModule("/src/i18n/messages.ts")
+    installMessages(language, await readCatalog(language))
+  }
+  ;({ CollectionAdminDialogs } = await server.ssrLoadModule(
+    "/src/features/style-guidelines/CollectionAdminDialogs.tsx",
+  ))
+  ;({ VersionAdminDialogs } = await server.ssrLoadModule("/src/features/style-guidelines/VersionAdminDialogs.tsx"))
+})
+
+afterEach(() => {
+  cleanup()
+  globalThis.fetch = originalFetch
+})
+
+afterAll(async () => {
+  await server?.close()
+  await dom.happyDOM.close()
+})
+
+type DialogDefaults = {
+  close: () => void
+  select: (guidelineId: string, versionId?: string) => void
+  setNotice: (message: string) => void
+  refreshLists: () => void
+  refreshSession: () => Promise<void>
+  run: (action: () => Promise<void>) => Promise<void>
+  invalidateVersion: (versionId: string) => void
+}
+const defaults = <TEditor>(editor: TEditor, overrides: Partial<DialogDefaults> = {}) => ({
+  editor,
+  close: () => {},
+  select: () => {},
+  setNotice: () => {},
+  refreshLists: () => {},
+  refreshSession: async () => {},
+  run: async (action: () => Promise<void>) => action(),
+  invalidateVersion: () => {},
+  ...overrides,
+})
+
+const mockStyleGuidelineApi = (responseForPath: (path: string) => unknown) => {
+  globalThis.fetch = async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    const url = new URL(request.url)
+    const body = request.method === "GET" ? undefined : await request.json()
+    calls.push({ path: url.pathname, method: request.method, body })
+    const response =
+      url.pathname === "/api/v1/auth/csrf"
+        ? { token: "csrf-token", headerName: "X-CSRF-TOKEN" }
+        : responseForPath(url.pathname)
+    return new Response(JSON.stringify(response), { headers: { "content-type": "application/json" } })
+  }
+}
+
+test("collection dialog creates a collection and refreshes the list and selection", async () => {
+  const selected: string[] = []
+  const notices: string[] = []
+  const refreshLists = () => selected.push("refresh")
+  calls = []
+  mockStyleGuidelineApi(() => ({ id: "collection-new" }))
+  const view = render(
+    createElement(
+      CollectionAdminDialogs,
+      defaults(
+        { kind: "createGuideline" as const },
+        {
+          select: (id: string) => selected.push(id),
+          setNotice: (notice: string) => notices.push(notice),
+          refreshLists,
+        },
+      ),
+    ),
+  )
+  const user = userEvent.setup()
+  await user.type(view.getByRole("textbox", { name: /samlingsnavn/i }), "Test collection")
+  await user.selectOptions(view.getByRole("combobox", { name: /drikketype/i }), "MEAD")
+  await user.click(view.getByRole("button", { name: "Lagre" }))
+
+  await waitFor(() =>
+    assert.equal(
+      calls.filter(({ path }) => path === "/api/v1/style-guidelines").length,
+      1,
+      view.container.querySelector('[role="alert"]')?.textContent,
+    ),
+  )
+  const createCall = calls.find(({ path }) => path === "/api/v1/style-guidelines")
+  assert.ok(createCall)
+  assert.deepEqual(createCall.body, { name: "Test collection", beverageType: "MEAD" })
+  assert.deepEqual(selected, ["refresh", "collection-new"])
+  assert.deepEqual(notices, ["Samlingen er opprettet."])
+})
+
+test("version dialog copies categories when creating a version", async () => {
+  const selected: [string, string][] = []
+  const notices: string[] = []
+  let refreshCount = 0
+  const categories = [{ number: 1, name: "Lager", styles: [{ code: "A", name: "Pilsner", entryFields: [] }] }]
+  calls = []
+  mockStyleGuidelineApi(() => ({ id: "version-new" }))
+  const view = render(
+    createElement(
+      VersionAdminDialogs,
+      defaults(
+        {
+          kind: "createVersion" as const,
+          guideline: {
+            id: "collection-1",
+            name: "Test collection",
+            beverageType: "BEER" as const,
+            versions: [],
+            isDefault: false as const,
+          },
+          source: { etag: "version-etag", version: { id: "version-source", label: "2025", categories } },
+        },
+        {
+          select: (guidelineId: string, versionId?: string) => {
+            assert.ok(versionId)
+            selected.push([guidelineId, versionId])
+          },
+          setNotice: (notice: string) => notices.push(notice),
+          refreshLists: () => refreshCount++,
+        },
+      ),
+    ),
+  )
+  const user = userEvent.setup()
+  await user.type(view.getByRole("textbox", { name: /versjonsnavn/i }), "2026")
+  await user.click(view.getByRole("checkbox", { name: /kopier kategorier og stiler/i }))
+  await user.click(view.getByRole("button", { name: "Lagre" }))
+
+  await waitFor(() =>
+    assert.equal(
+      calls.filter(({ path }) => path.endsWith("/versions")).length,
+      1,
+      view.container.querySelector('[role="alert"]')?.textContent,
+    ),
+  )
+  const createCall = calls.find(({ path }) => path.endsWith("/versions"))
+  assert.ok(createCall)
+  assert.deepEqual(createCall.body, { label: "2026", categories })
+  assert.equal(refreshCount, 1)
+  assert.deepEqual(selected, [["collection-1", "version-new"]])
+  assert.deepEqual(notices, ["Versjonen er opprettet."])
+})
