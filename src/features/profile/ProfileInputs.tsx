@@ -1,5 +1,6 @@
 import clsx from "clsx"
 import { AsYouType } from "libphonenumber-js"
+import { useRef } from "react"
 import type { UseFormRegisterReturn } from "react-hook-form"
 
 import { t } from "@/i18n/messages"
@@ -33,6 +34,7 @@ type ProfileInputsProps = {
 }
 
 export const ProfileInputs = ({ registerField, errors, namesInRow = false, setCity }: ProfileInputsProps) => {
+  const latestZipRequest = useRef(0)
   return (
     <div className={clsx("grid gap-4", { "sm:grid-cols-6": namesInRow, "sm:grid-cols-2": !namesInRow })}>
       {fields.map(({ key, label, autoComplete, type }) => {
@@ -59,6 +61,7 @@ export const ProfileInputs = ({ registerField, errors, namesInRow = false, setCi
             ...registration,
             onChange: async (event) => {
               const zip = event.target.value
+              const requestId = ++latestZipRequest.current
               await registration.onChange(event)
               if (!/^\d{4}$/.test(zip)) return
               try {
@@ -66,6 +69,8 @@ export const ProfileInputs = ({ registerField, errors, namesInRow = false, setCi
                 if (!response.ok) return
                 const result: unknown = await response.json()
                 if (
+                  requestId === latestZipRequest.current &&
+                  event.target.value === zip &&
                   typeof result === "object" &&
                   result !== null &&
                   "data" in result &&
