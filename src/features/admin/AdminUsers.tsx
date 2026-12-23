@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState } from "react"
 import { useSearchParams } from "react-router"
 
-import { ApiRequestError, deleteUser, setJudgeActive, setUserLocked } from "@/api/client"
-import { client } from "@/api/generated/client.gen"
+import { ApiRequestError, deleteUser, listUsersPage, setJudgeActive, setUserLocked } from "@/api/client"
 import { isSessionError } from "@/features/auth/sessionErrors"
 import { t } from "@/i18n/messages"
 import { dangerButton, primaryButton, secondaryButton } from "@/shared/buttonStyles"
 import type { AdminUser } from "@/types"
-import type { PagedList } from "@/types"
 
 import { UserEditor } from "./UserEditor"
 import { UserTable } from "./UserTable"
@@ -56,24 +54,22 @@ export const AdminUsers = ({
     const requestedPage = Math.max(0, Number(searchParams.get("side") ?? "1") - 1)
     const [sortColumn, sortDirection] = (searchParams.get("sortering") ?? "displayName.asc").split(".")
     const roles = searchParams.get("roller") ?? ""
-    const query = new URLSearchParams({
-      page: String(Number.isSafeInteger(requestedPage) ? requestedPage : 0),
-      size: String(pageSize),
-      search: searchParams.get("sok") ?? "",
-      roles,
-      sort: sortColumn === "email" ? "email" : "displayName",
-      direction: sortDirection === "desc" ? "desc" : "asc",
+    void listUsersPage({
+      query: {
+        page: Number.isSafeInteger(requestedPage) ? requestedPage : 0,
+        size: pageSize,
+        search: searchParams.get("sok") ?? "",
+        roles,
+        sort: sortColumn === "email" ? "email" : "displayName",
+        direction: sortDirection === "desc" ? "desc" : "asc",
+      },
+      signal: controller.signal,
+      cache: "no-store",
+      throwOnError: true,
     })
-    void client
-      .get({
-        url: `/api/v1/admin/users/page?${query}`,
-        signal: controller.signal,
-        cache: "no-store",
-        throwOnError: true,
-      })
       .then((response) => {
         if (!controller.signal.aborted) {
-          const data = response.data as PagedList<AdminUser>
+          const data = response.data
           setResult({
             request,
             users: data.items,
