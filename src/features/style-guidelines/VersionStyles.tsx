@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useDispatch } from "react-redux"
+import { useQueryClient } from "@tanstack/react-query"
 
 import { refreshSessionOnError } from "@/features/auth/sessionErrors"
 import { t } from "@/i18n/messages"
@@ -32,7 +32,7 @@ export const VersionStyles = ({
 }: VersionStylesProps) => {
   const [categoryFilter, setCategoryFilter] = useState("")
   const [edit, setEdit] = useState<{ change: StyleChange; snapshot: VersionSnapshot }>()
-  const dispatch = useDispatch()
+  const queryClient = useQueryClient()
   const { version } = snapshot
   const category = version.categories.find((item) => String(item.number) === categoryFilter)
   const selectedRow = version.categories
@@ -59,10 +59,10 @@ export const VersionStyles = ({
       await saveVersion(guidelineId, base, { label: base.version.label, categories })
     } catch (failure) {
       await refreshSessionOnError(failure, refreshSession)
-      if (needsVersionRefresh(failure)) dispatch(versionInvalidation(base.version.id))
+      if (needsVersionRefresh(failure)) await versionInvalidation(queryClient, base.version.id)
       throw failure
     }
-    dispatch(versionInvalidation(base.version.id))
+    await versionInvalidation(queryClient, base.version.id)
     onSelection(selection)
     onSaved(message)
   }

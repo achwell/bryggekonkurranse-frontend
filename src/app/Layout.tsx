@@ -60,10 +60,19 @@ export const Layout = () => {
     }
   }, [activeOrganization, profile, selectedOrganizationId])
 
-  const [logout, { isLoading: loggingOut, isError: logoutFailed }] = useLogoutMutation()
+  const { mutateAsync: logout, isPending: loggingOut, isError: logoutFailed } = useLogoutMutation()
+
+  const logoutAndClearSession = async () => {
+    try {
+      await logout()
+    } catch {
+      // The mutation state renders the error in the header.
+    }
+  }
 
   const refreshSession = async () => {
-    await refetch().unwrap()
+    const result = await refetch()
+    if (result.isError) throw result.error
   }
 
   return (
@@ -75,7 +84,7 @@ export const Layout = () => {
         signedIn={profile === undefined ? undefined : profile !== null}
         logoutDisabled={isFetching || loggingOut}
         logoutFailed={logoutFailed}
-        onLogout={() => logout()}
+        onLogout={() => void logoutAndClearSession()}
       />
       <main
         className={clsx("mx-auto w-full min-w-0 px-4 py-7 sm:px-8 sm:py-10", compactForm ? "max-w-4xl" : "max-w-7xl")}

@@ -21,7 +21,7 @@ export type OrganizerEditorState =
 export type OrganizerEditorSave = (
   action: () => Promise<unknown>,
   message: string,
-  changes?: { entries?: boolean; ranking?: boolean },
+  changes?: { entries?: boolean },
 ) => Promise<void>
 
 export type OrganizerEditorProps = {

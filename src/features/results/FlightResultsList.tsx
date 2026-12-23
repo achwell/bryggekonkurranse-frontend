@@ -84,7 +84,7 @@ const PagedFlightTable = ({
   const [direction, setDirection] = useState<"asc" | "desc">("asc")
   const query = useCompetitionRoundResultsPageQuery(
     { competitionId, roundId: flight.id, page, size, search, sort, direction },
-    { skip: !paginated || !active },
+    paginated && active,
   )
   const results = paginated ? query.data?.items ?? [] : flight.results
   const pageReviews = new Map<string, ReactNode>()

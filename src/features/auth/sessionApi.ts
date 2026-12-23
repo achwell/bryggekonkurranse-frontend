@@ -1,46 +1,30 @@
-import type { FetchBaseQueryError } from "@reduxjs/toolkit/query"
-import { createApi, fakeBaseQuery } from "@reduxjs/toolkit/query/react"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { ApiRequestError, logout, profile } from "@/api/client"
-import { t } from "@/i18n/messages"
 import type { Profile } from "@/types"
 
-export const queryError = (failure: unknown): FetchBaseQueryError => {
-  if (failure instanceof ApiRequestError) {
-    return { status: failure.status, data: null }
-  }
-  return { status: "FETCH_ERROR", error: t("couldNotReachTheApi") }
+export const profileQueryKey = ["session-profile"] as const
+
+export const useProfileQuery = () =>
+  useQuery({
+    queryKey: profileQueryKey,
+    queryFn: async ({ signal }): Promise<Profile | null> => {
+      try {
+        return (await profile({ cache: "no-store", signal, throwOnError: true })).data
+      } catch (failure) {
+        if (failure instanceof ApiRequestError && failure.status === 401) return null
+        throw failure
+      }
+    },
+  })
+
+export const useLogoutMutation = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async () => {
+      await logout({ throwOnError: true })
+      return null
+    },
+    onSuccess: () => queryClient.setQueryData(profileQueryKey, null),
+  })
 }
-
-export const authApi = createApi({
-  reducerPath: "authApi",
-  baseQuery: fakeBaseQuery<FetchBaseQueryError>(),
-  tagTypes: ["Session", "Competitions", "BeerEntries", "JudgingWorkspace", "JudgeAssignments", "CompetitionRanking"],
-  endpoints: (build) => ({
-    profile: build.query<Profile | null, void>({
-      queryFn: async (_arg, { signal }) => {
-        try {
-          const { data } = await profile({ cache: "no-store", signal, throwOnError: true })
-          return { data }
-        } catch (failure) {
-          const error = queryError(failure)
-          return error.status === 401 ? { data: null } : { error }
-        }
-      },
-      providesTags: ["Session"],
-    }),
-    logout: build.mutation<null, void>({
-      queryFn: async (_arg, { signal }) => {
-        try {
-          await logout({ signal, throwOnError: true })
-          return { data: null }
-        } catch (failure) {
-          return { error: queryError(failure) }
-        }
-      },
-      invalidatesTags: (_data, error) => (error ? [] : ["Session"]),
-    }),
-  }),
-})
-
-export const { useProfileQuery, useLogoutMutation } = authApi

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { readFile } from "node:fs/promises"
 import { cleanup, render, screen, waitFor } from "@testing-library/react"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest"
 import { MemoryRouter, Route, Routes } from "react-router"
 
@@ -19,7 +20,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("../src/features/auth/sessionApi", () => ({
   useProfileQuery: () => ({ data: state.profile, isLoading: false, isFetching: false, isError: false, refetch: vi.fn() }),
-  useLogoutMutation: () => [vi.fn(), { isLoading: false, isError: false }],
+  useLogoutMutation: () => ({ mutateAsync: vi.fn(), isPending: false, isError: false }),
 }))
 
 vi.mock("../src/features/competitions/competitionsApi", () => ({
@@ -42,7 +43,7 @@ vi.mock("../src/features/competitions/competitionsApi", () => ({
 }))
 
 vi.mock("../src/features/competitions/beerEntriesApi", () => ({
-  useBeerEntriesQuery: () => ({ currentData: undefined, isLoading: false }),
+  useBeerEntriesQuery: () => ({ data: undefined, isLoading: false }),
 }))
 
 vi.mock("../src/features/competitions/CompetitionPageContainer", () => ({
@@ -55,19 +56,23 @@ let Layout
 let CompetitionsRoute
 
 const OtherPage = () => <h1>Account page</h1>
+const queryClient = new QueryClient()
 const renderApp = () =>
   render(
-    <MemoryRouter initialEntries={["/konkurranser"]}>
-      <Routes>
-        <Route element={<Layout />}>
-          <Route path="/konkurranser" element={<CompetitionsRoute />} />
-          <Route path="/min-konto" element={<OtherPage />} />
-        </Route>
-      </Routes>
-    </MemoryRouter>,
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={["/konkurranser"]}>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route path="/konkurranser" element={<CompetitionsRoute />} />
+            <Route path="/min-konto" element={<OtherPage />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
 
 beforeEach(() => {
+  queryClient.clear()
   state.competitionResult = { loading: true, items: [], totalItems: undefined }
   state.organizationQueries = []
   window.matchMedia = () => ({ matches: true, addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false })
@@ -91,14 +96,16 @@ test("mobile nav receives competition total and clears it after navigating away"
     totalItems: 3,
   }
   app.rerender(
-    <MemoryRouter initialEntries={["/konkurranser"]}>
-      <Routes>
-        <Route element={<Layout />}>
-          <Route path="/konkurranser" element={<CompetitionsRoute />} />
-          <Route path="/min-konto" element={<OtherPage />} />
-        </Route>
-      </Routes>
-    </MemoryRouter>,
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={["/konkurranser"]}>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route path="/konkurranser" element={<CompetitionsRoute />} />
+            <Route path="/min-konto" element={<OtherPage />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
   expect(await screen.findByRole("link", { name: "Alle konkurranser" })).toBeTruthy()
 

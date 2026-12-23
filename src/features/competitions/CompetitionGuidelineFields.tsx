@@ -1,4 +1,4 @@
-import { styleGuidelinesApi } from "@/features/style-guidelines/styleGuidelinesApi"
+import { useStyleVersionQuery } from "@/features/style-guidelines/styleGuidelinesApi"
 import { t } from "@/i18n/messages"
 import { inputBox } from "@/shared/forms/EditDialog"
 import { CheckboxSelectionButtons, SelectionButtons } from "@/shared/forms/SelectionButtons"
@@ -17,8 +17,8 @@ const CategoryFields = ({
   versionId: string
   selectedCategories?: number[] | null
 }) => {
-  const query = styleGuidelinesApi.useStyleVersionQuery({ guidelineId, versionId })
-  const categories = query.currentData?.version.categories
+  const query = useStyleVersionQuery({ guidelineId, versionId })
+  const categories = query.data?.version.categories
   const name = `category-${versionId}`
   if (query.isError) return <LoadError retry={query.refetch}>{t("couldNotLoadCompetitionCategories")}</LoadError>
   if (!categories || query.isFetching) return <output>{t("loadingCompetitionCategories")}</output>

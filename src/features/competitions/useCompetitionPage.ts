@@ -1,5 +1,6 @@
 import { useSearchParams } from "react-router"
 
+import { ApiRequestError } from "@/api/client"
 import type { Profile } from "@/types"
 import { resolveSelectedOrganization, useSelectedOrganizationId } from "@/app/selectedOrganization"
 
@@ -28,15 +29,11 @@ export const useCompetitionPage = (profile: Profile, refreshSession: () => Promi
       sort: sortColumn === "date" ? "date" : "name",
       direction: sortDirection === "desc" ? "desc" : "asc",
     },
-    { skip: Boolean(requestedId) },
+    !requestedId,
   )
-  const selectedQuery = useCompetitionByIdQuery(requestedId ?? "", { skip: !requestedId })
+  const selectedQuery = useCompetitionByIdQuery(requestedId ?? "", Boolean(requestedId))
   const selected = selectedQuery.data
-  const selectedNotFound =
-    typeof selectedQuery.error === "object" &&
-    selectedQuery.error !== null &&
-    "status" in selectedQuery.error &&
-    selectedQuery.error.status === 404
+  const selectedNotFound = selectedQuery.error instanceof ApiRequestError && selectedQuery.error.status === 404
   const competitions = requestedId
     ? selected
       ? [selected]
@@ -46,7 +43,7 @@ export const useCompetitionPage = (profile: Profile, refreshSession: () => Promi
     : pageQuery.data?.items
   const query = requestedId ? selectedQuery : pageQuery
   const isBrewer = profile.roles.includes("BREWER")
-  const ownEntriesQuery = useBeerEntriesQuery(selected?.id ?? "", { skip: !selected || !isBrewer })
+  const ownEntriesQuery = useBeerEntriesQuery(selected?.id ?? "", Boolean(selected && isBrewer))
   return createCompetitionPageModel({
     isLoading: query.isLoading,
     isError: requestedId ? Boolean(query.isError && !selectedNotFound) : query.isError,
@@ -55,7 +52,7 @@ export const useCompetitionPage = (profile: Profile, refreshSession: () => Promi
     page: pageQuery.data?.page ?? 0,
     totalPages: pageQuery.data?.totalPages ?? 0,
     requestedId,
-    ownEntryIds: ownEntriesQuery.currentData?.map(({ id }) => id),
+    ownEntryIds: ownEntriesQuery.data?.map(({ id }) => id),
     ownEntriesLoading: Boolean(selected && isBrewer && ownEntriesQuery.isLoading),
     refetch: query.refetch,
     profile,

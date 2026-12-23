@@ -1,4 +1,3 @@
-import { skipToken } from "@reduxjs/toolkit/query"
 import { useState } from "react"
 import { useSearchParams } from "react-router"
 
@@ -9,7 +8,7 @@ import { LoadError } from "@/shared/LoadError"
 import { CompareStyleVersions } from "./CompareStyleVersions"
 import { GuidelineSelectors } from "./GuidelineSelectors"
 import { type StyleGuidelineAdminAction, StyleGuidelineAdminDialog } from "./StyleGuidelineAdminDialog"
-import { styleGuidelinesApi } from "./styleGuidelinesApi"
+import { useStyleGuidelineQuery, useStyleGuidelinesQuery, useStyleVersionQuery } from "./styleGuidelinesApi"
 import { VersionStyles } from "./VersionStyles"
 
 export const StyleGuidelines = ({
@@ -22,19 +21,17 @@ export const StyleGuidelines = ({
   const [editor, setEditor] = useState<StyleGuidelineAdminAction>()
   const [notice, setNotice] = useState("")
   const [search, setSearch] = useSearchParams()
-  const list = styleGuidelinesApi.useStyleGuidelinesQuery()
+  const list = useStyleGuidelinesQuery()
   const guidelineId = search.get("samling") ?? list.data?.[0]?.id ?? ""
   const sortedGuidelines = list.data
     ?.slice()
     .sort((left, right) => left.name.localeCompare(right.name, "nb", { sensitivity: "base" }))
-  const guidelineQuery = styleGuidelinesApi.useStyleGuidelineQuery(guidelineId || skipToken)
-  const guideline = guidelineQuery.currentData
+  const guidelineQuery = useStyleGuidelineQuery(guidelineId || undefined)
+  const guideline = guidelineQuery.data
   const versionId = search.get("versjon") ?? guideline?.versions[0]?.id ?? ""
   const selectedVersion = guideline?.versions.find((version) => version.id === versionId)
-  const versionQuery = styleGuidelinesApi.useStyleVersionQuery(
-    guideline && versionId ? { guidelineId, versionId } : skipToken,
-  )
-  const snapshot = versionQuery.currentData
+  const versionQuery = useStyleVersionQuery(guideline && versionId ? { guidelineId, versionId } : undefined)
+  const snapshot = versionQuery.data
 
   const select = (nextGuideline: string, nextVersion?: string, style?: string) => {
     const params = new URLSearchParams({ samling: nextGuideline })

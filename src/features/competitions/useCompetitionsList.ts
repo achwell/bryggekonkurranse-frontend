@@ -1,5 +1,3 @@
-import { skipToken } from "@reduxjs/toolkit/query"
-
 import { useRouteSession } from "@/app/Layout"
 import { resolveSelectedOrganization, useSelectedOrganizationId } from "@/app/selectedOrganization"
 
@@ -9,7 +7,7 @@ export const useCompetitionsList = (enabled = true) => {
   const { profile } = useRouteSession()
   const organizations = profile?.organizations ?? []
   const activeId = resolveSelectedOrganization(organizations, useSelectedOrganizationId())?.id
-  const query = useCompetitionsQuery(enabled ? activeId : skipToken)
+  const query = useCompetitionsQuery(activeId, enabled)
 
   return {
     competitions: query.data,

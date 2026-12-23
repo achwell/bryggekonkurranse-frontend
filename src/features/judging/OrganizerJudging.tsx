@@ -1,6 +1,6 @@
 import clsx from "clsx"
+import { useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
-import { useDispatch } from "react-redux"
 
 import { ApiRequestError } from "@/api/client"
 import { refreshSessionOnError } from "@/features/auth/sessionErrors"
@@ -30,7 +30,7 @@ export const OrganizerJudging = ({
   competition: CompetitionDetails
   refreshSession: () => Promise<void>
 }) => {
-  const dispatch = useDispatch()
+  const queryClient = useQueryClient()
   const query = useJudgingWorkspaceQuery(competitionId)
   const [editor, setEditor] = useState<OrganizerEditorState>()
   const [siteId, setSiteId] = useState("")
@@ -44,7 +44,7 @@ export const OrganizerJudging = ({
   const save = async (
     action: () => Promise<unknown>,
     message: string,
-    changes?: { entries?: boolean; ranking?: boolean },
+    changes?: { entries?: boolean },
   ) => {
     try {
       await action()
@@ -56,7 +56,7 @@ export const OrganizerJudging = ({
       }
       throw failure
     }
-    dispatch(invalidateJudgingChange(competitionId, changes))
+    void invalidateJudgingChange(queryClient, competitionId, changes)
     setNotice(message)
   }
 
@@ -68,7 +68,7 @@ export const OrganizerJudging = ({
           <button
             className={secondaryButton}
             type="button"
-            onClick={query.refetch}
+            onClick={() => void query.refetch()}
             aria-busy={query.isFetching}
             disabled={query.isFetching}
           >

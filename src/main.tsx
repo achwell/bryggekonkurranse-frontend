@@ -1,10 +1,11 @@
+import { QueryClientProvider } from "@tanstack/react-query"
 import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
-import { Provider } from "react-redux"
 
 import "@/styles/tailwind.css"
 import { RouterProvider } from "react-router/dom"
 
+import { queryClient } from "@/app/queryClient"
 import { AppErrorBoundary, AppErrorPage } from "@/app/RouteError"
 import { getLanguage } from "@/i18n/language"
 import { loadMessages, t } from "@/i18n/messages"
@@ -33,14 +34,14 @@ const start = async () => {
     return
   }
   try {
-    const [{ router }, { store }] = await Promise.all([import("@/app/router"), import("@/app/store")])
+    const { router } = await import("@/app/router")
     document.title = t("appTitle")
     reactRoot.render(
       <StrictMode>
         <AppErrorBoundary>
-          <Provider store={store}>
+          <QueryClientProvider client={queryClient}>
             <RouterProvider router={router} />
-          </Provider>
+          </QueryClientProvider>
         </AppErrorBoundary>
       </StrictMode>,
     )

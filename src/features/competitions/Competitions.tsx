@@ -25,9 +25,7 @@ export const Competitions = ({
     setCompetitionCount(competitionCount)
     return () => setCompetitionCount(undefined)
   }, [competitionCount, setCompetitionCount])
-  const judgeAssignmentIds = useJudgeAssignmentCompetitionIdsQuery(undefined, {
-    skip: !searchParams.get("mobil")?.includes("dommer"),
-  })
+  const judgeAssignmentIds = useJudgeAssignmentCompetitionIdsQuery(searchParams.get("mobil")?.includes("dommer"))
   const visibleModel =
     searchParams.get("mobil") === "dommer" && model.status === "ready"
       ? { ...model, competitions: filterJudgeAssignmentCompetitions(model.competitions, judgeAssignmentIds.data) }

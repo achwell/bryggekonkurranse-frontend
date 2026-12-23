@@ -1,4 +1,3 @@
-import { skipToken } from "@reduxjs/toolkit/query"
 import { useState } from "react"
 
 import { t } from "@/i18n/messages"
@@ -91,8 +90,8 @@ type BeerEntryEditorProps = {
 export const BeerEntryEditor = ({ competitionId, entry, conflictMessage, onSave, onClose }: BeerEntryEditorProps) => {
   const options = useEntryStylesQuery(competitionId)
   const [styleId, setStyleId] = useState(entry?.style.styleId ?? "")
-  const customFields = useEntryStyleFieldsQuery(styleId ? { competitionId, styleId, entryId: entry?.id } : skipToken)
-  const fieldOptions = customFields.currentData
+  const customFields = useEntryStyleFieldsQuery(styleId ? { competitionId, styleId, entryId: entry?.id } : undefined)
+  const fieldOptions = customFields.data
   const original = entry?.style
   const sameStyle = original?.styleId === styleId
   const beverageType = sameStyle
