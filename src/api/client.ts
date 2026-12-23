@@ -155,10 +155,57 @@ export class ApiRequestError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    readonly code?: string,
   ) {
     super(message)
     this.name = "ApiRequestError"
   }
+}
+
+type ErrorPayload = {
+  detail?: unknown
+  message?: unknown
+  title?: unknown
+  code?: unknown
+  errorCode?: unknown
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+
+const errorMessage = (payload: unknown): string | undefined => {
+  if (typeof payload === "string") return payload.trim() || undefined
+  if (!isRecord(payload)) return undefined
+  const values = payload as ErrorPayload
+  for (const candidate of [values.detail, values.message, values.title]) {
+    if (typeof candidate === "string" && candidate.trim()) return candidate.trim()
+  }
+  return undefined
+}
+
+const errorCode = (payload: unknown): string | undefined => {
+  if (!isRecord(payload)) return undefined
+  for (const candidate of [payload.code, payload.errorCode]) {
+    if (typeof candidate === "string" && candidate.trim()) return candidate.trim()
+  }
+  return undefined
+}
+
+export const normalizeApiError = async (response: Response): Promise<ApiRequestError> => {
+  const body = await response.clone().text().catch(() => "")
+  let payload: unknown = body
+  if (body.trim()) {
+    try {
+      payload = JSON.parse(body) as unknown
+    } catch {
+      payload = body
+    }
+  }
+  return new ApiRequestError(
+    response.status,
+    errorMessage(payload) ?? `API request failed (${response.status})`,
+    errorCode(payload),
+  )
 }
 
 client.setConfig({ baseUrl: getApiBaseUrl(window.location), credentials: "include" })
@@ -204,21 +251,7 @@ client.interceptors.response.use(async (response) => {
   if (isSessionTransition) invalidateCsrf()
   if (!response.ok) {
     if (response.status === 403) invalidateCsrf()
-    const body = await response.clone().text()
-    let message = body.trim()
-    if (message) {
-      try {
-        const json: unknown = JSON.parse(message)
-        if (typeof json === "object" && json !== null) {
-          const payload = json as Record<string, unknown>
-          const candidate = payload.detail ?? payload.message ?? payload.title
-          if (typeof candidate === "string") message = candidate
-        }
-      } catch {
-        // Keep a plain text error body as the message.
-      }
-    }
-    throw new ApiRequestError(response.status, message || `API request failed (${response.status})`)
+    throw await normalizeApiError(response)
   }
   return response
 })

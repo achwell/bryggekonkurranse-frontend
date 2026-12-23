@@ -3,6 +3,7 @@ import { useForm } from "react-hook-form"
 import { z } from "zod"
 
 import { ApiRequestError, createOrganizationWithAdminAccount, register as registerAccount } from "@/api/client"
+import { apiErrorMessage } from "@/api/errorMessages"
 import { ProfileInputs } from "@/features/profile/ProfileInputs"
 import { profileSchema, profileValues } from "@/features/profile/profileSchema"
 import { t } from "@/i18n/messages"
@@ -84,14 +85,21 @@ export const RegistrationForm = ({
       }
       onRegistered()
     } catch (failure) {
-      if (failure instanceof ApiRequestError && failure.status === 409) {
-        if (organizationRegistration) setError("root", { message: t("organizationNameOrNumberAlreadyInUse") })
-        else setError("profile.email", { message: t("thisEmailAddressIsAlreadyInUse") }, { shouldFocus: true })
+      const conflict = failure instanceof ApiRequestError && failure.status === 409
+      if (conflict && !organizationRegistration) {
+        setError(
+          "profile.email",
+          { message: apiErrorMessage(failure, { fallback: t("thisEmailAddressIsAlreadyInUse") }) },
+          { shouldFocus: true },
+        )
       } else {
-        const message =
-          failure instanceof ApiRequestError && failure.status === 400
-            ? t("checkTheProfileInformationAndPassword")
-            : t("couldNotCreateTheAccountPleaseTryAgain")
+        const message = apiErrorMessage(failure, {
+          fallback: t("couldNotCreateTheAccountPleaseTryAgain"),
+          byStatus: {
+            400: t("checkTheProfileInformationAndPassword"),
+            ...(organizationRegistration && conflict ? { 409: t("organizationNameOrNumberAlreadyInUse") } : {}),
+          },
+        })
         setError("root", { message })
       }
     }

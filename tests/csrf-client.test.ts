@@ -174,3 +174,39 @@ test("ApiRequestError preserves plain text error messages", async () => {
     return true
   })
 })
+
+test("normalizeApiError extracts a stable backend code and ignores malformed fields", async () => {
+  const api = await setup()
+  const error = await api.normalizeApiError(
+    Response.json({ detail: "  Conflict  ", code: "ENTRY_PUBLISHED", errorCode: "ignored" }, { status: 409 }),
+  )
+  assert.equal(error.status, 409)
+  assert.equal(error.message, "Conflict")
+  assert.equal(error.code, "ENTRY_PUBLISHED")
+})
+
+test("normalizeApiError checks detail, message, then title and accepts errorCode", async () => {
+  const api = await setup()
+  const message = await api.normalizeApiError(
+    Response.json({ message: " Message ", title: "Title", errorCode: "  PROFILE_INVALID " }, { status: 400 }),
+  )
+  assert.equal(message.message, "Message")
+  assert.equal(message.code, "PROFILE_INVALID")
+
+  const title = await api.normalizeApiError(Response.json({ title: "Title only", detail: 42 }, { status: 400 }))
+  assert.equal(title.message, "Title only")
+
+  const fallback = await api.normalizeApiError(
+    Response.json({ detail: { field: "email" }, message: false }, { status: 400 }),
+  )
+  assert.equal(fallback.message, "API request failed (400)")
+})
+
+test("normalizeApiError supplies a status fallback for empty or unusable bodies", async () => {
+  const api = await setup()
+  const error = await api.normalizeApiError(new Response("{bad json", { status: 502 }))
+  assert.equal(error.message, "{bad json")
+  assert.equal(error.code, undefined)
+  const empty = await api.normalizeApiError(new Response(null, { status: 503 }))
+  assert.equal(empty.message, "API request failed (503)")
+})

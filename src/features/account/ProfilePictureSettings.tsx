@@ -3,7 +3,8 @@ import { FC, useId, useState } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 
-import { ApiRequestError, choosePicture, uploadPicture } from "@/api/client"
+import { choosePicture, uploadPicture } from "@/api/client"
+import { apiErrorMessage } from "@/api/errorMessages"
 import { localizedValidationError } from "@/features/auth/localCredentials"
 import { t } from "@/i18n/messages"
 import { primaryButton } from "@/shared/buttonStyles"
@@ -51,14 +52,17 @@ export const ProfilePictureSettings: FC<ProfilePictureSettingsProps> = ({
       await change()
       await onSaved()
     } catch (failure) {
-      const status = failure instanceof ApiRequestError ? failure.status : undefined
-      const messages: Record<number, string> = {
-        400: t("chooseAValidPngOrJpegImageUpTo"),
-        409: t("uploadACustomPictureBeforeSelectingIt"),
-        413: t("theImageFileMustBeNoLargerThan2"),
-        415: t("useAPngOrJpegImage"),
-      }
-      setError((status && messages[status]) || t("couldNotSaveTheProfilePicturePleaseTryAgain"))
+      setError(
+        apiErrorMessage(failure, {
+          fallback: t("couldNotSaveTheProfilePicturePleaseTryAgain"),
+          byStatus: {
+            400: t("chooseAValidPngOrJpegImageUpTo"),
+            409: t("uploadACustomPictureBeforeSelectingIt"),
+            413: t("theImageFileMustBeNoLargerThan2"),
+            415: t("useAPngOrJpegImage"),
+          },
+        }),
+      )
     } finally {
       setSaving(false)
     }

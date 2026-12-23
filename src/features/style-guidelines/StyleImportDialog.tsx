@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 
 import { ApiRequestError, importStyleGuidelineVersion, previewStyleGuidelineImport } from "@/api/client"
+import { apiErrorMessage } from "@/api/errorMessages"
 import type { StyleImportPreview } from "@/api/generated/types.gen"
 import { refreshSessionOnError } from "@/features/auth/sessionErrors"
 import { t } from "@/i18n/messages"
@@ -82,11 +83,13 @@ export const StyleImportDialog = ({
         setReview({ ...review, summary: { ...review.summary, versionNameInUse: true } })
         return false as const
       }
-      if (failure instanceof ApiRequestError && [400, 415].includes(failure.status)) {
-        throw new InputError(t("styleImportUnrecognized"))
-      }
-      if (failure instanceof ApiRequestError && failure.status === 413) {
-        throw new InputError(t("styleImportTooLarge"))
+      if (failure instanceof ApiRequestError && [400, 413, 415].includes(failure.status)) {
+        throw new InputError(
+          apiErrorMessage(failure, {
+            fallback: t("styleImportUnrecognized"),
+            byStatus: { 413: t("styleImportTooLarge") },
+          }),
+        )
       }
       throw failure
     }

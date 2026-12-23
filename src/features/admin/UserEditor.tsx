@@ -4,6 +4,7 @@ import { Controller, useForm, useWatch } from "react-hook-form"
 import { z } from "zod"
 
 import { ApiRequestError, createUser, setOrganizationMembership, updateUser } from "@/api/client"
+import { apiErrorMessage } from "@/api/errorMessages"
 import { zJudgeQualification } from "@/api/generated/zod.gen"
 import { localizedValidationError, passwordSchema } from "@/features/auth/localCredentials"
 import { isSessionError } from "@/features/auth/sessionErrors"
@@ -100,17 +101,20 @@ export const UserEditor = ({ user, onSaved, onCancel, onAccessLost, organization
         onAccessLost()
         return
       }
-      if (failure instanceof ApiRequestError) {
-        if (failure.status === 409) {
-          setError("profile.email", { message: t("thisEmailAddressIsAlreadyInUse") }, { shouldFocus: true })
-          return
-        }
-        if (failure.status === 404) {
-          setError("root", { message: t("thisUserNoLongerExists") })
-          return
-        }
+      if (failure instanceof ApiRequestError && failure.status === 409) {
+        setError(
+          "profile.email",
+          { message: apiErrorMessage(failure, { fallback: t("thisEmailAddressIsAlreadyInUse") }) },
+          { shouldFocus: true },
+        )
+        return
       }
-      setError("root", { message: t("couldNotSaveTheUserCheckTheInformationAnd") })
+      setError("root", {
+        message: apiErrorMessage(failure, {
+          fallback: t("couldNotSaveTheUserCheckTheInformationAnd"),
+          byStatus: { 404: t("thisUserNoLongerExists") },
+        }),
+      })
     }
   }
 
