@@ -1,7 +1,7 @@
 import { useSearchParams } from "react-router"
 
 import type { Profile } from "@/types"
-import { getSelectedOrganizationId, resolveSelectedOrganization } from "@/app/selectedOrganization"
+import { resolveSelectedOrganization, useSelectedOrganizationId } from "@/app/selectedOrganization"
 
 import { useBeerEntriesQuery } from "./beerEntriesApi"
 import { createCompetitionPageModel, type CompetitionPageModel } from "./competitionPageModel"
@@ -15,8 +15,9 @@ export const useCompetitionPage = (profile: Profile, refreshSession: () => Promi
   const requestedId = search.get("konkurranse")
   const requestedPage = Math.max(0, Number(search.get("side") ?? "1") - 1)
   const [sortColumn, sortDirection] = (search.get("sortering") ?? "name.asc").split(".")
+  const selectedOrganizationId = useSelectedOrganizationId()
   const organizations = profile.organizations ?? []
-  const activeOrganizationId = resolveSelectedOrganization(organizations, getSelectedOrganizationId())?.id
+  const activeOrganizationId = resolveSelectedOrganization(organizations, selectedOrganizationId)?.id
   const pageQuery = useCompetitionsPageQuery(
     {
       organizationId: activeOrganizationId,
