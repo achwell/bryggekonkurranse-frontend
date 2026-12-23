@@ -573,7 +573,10 @@ try {
     setValue.call(input, "")
     input.dispatchEvent(new Event("input", { bubbles: true }))
   })()`)
-  await waitFor("the competition search to clear", () => evaluate(`!new URL(location.href).searchParams.has("sok")`))
+  await waitFor("the competition search to clear", () =>
+    evaluate(`!new URL(location.href).searchParams.has("sok") &&
+      !!Array.from(document.querySelectorAll('[role="tab"]')).find(tab => tab.textContent.trim() === "Arkiverte")`),
+  )
   await evaluate(
     `Array.from(document.querySelectorAll('[role="tab"]')).find(tab => tab.textContent.trim() === "Arkiverte").click()`,
   )
