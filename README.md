@@ -4,7 +4,7 @@ TypeScript, React, Vite, Tailwind CSS, SCSS og Redux Toolkit med RTK Query. API 
 
 ## Lokal oppstart
 
-Bruk Node.js 22.12 eller nyere, og sjekk ut repoene side om side som `frontend/` og `backend/`. Start backenden på port 8080 etter [oppsettet i backendrepoet](https://github.com/achwell/bryggekonkurranse-backend#lokal-oppstart). Kjør så fra frontendrepoet.
+Bruk Node.js 26 eller nyere, og sjekk ut repoene side om side som `frontend/` og `backend/`. Start backenden på port 8080 etter [oppsettet i backendrepoet](https://github.com/achwell/bryggekonkurranse-backend#lokal-oppstart). Kjør så fra frontendrepoet.
 
 ```sh
 npm ci
@@ -54,10 +54,11 @@ Hovedmenyen vises på alle sider med Logg inn og Opprett konto for gjester, og M
 
 ## Bygg, tester og drift
 
-React Compiler er aktivert i Vite via `reactCompilerPreset()`. Kjør fra frontendrepoet.
+React Compiler er aktivert i Vite via `reactCompilerPreset()`. Frontendtestene kjøres med Vitest og bruker happy-dom som standard. Noen tester bruker Node-miljøet eksplisitt. Kjør fra frontendrepoet.
 
 ```sh
 npm run lint
+npm test
 npm run test:i18n
 npm run test:judging
 npm run test:catalog
