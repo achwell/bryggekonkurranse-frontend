@@ -2,7 +2,7 @@ import type { StyleImportPreview } from "@/api/generated/types.gen"
 import { t } from "@/i18n/messages"
 import { LoadError } from "@/shared/LoadError"
 
-import { styleGuidelinesApi } from "./styleGuidelinesApi"
+import { useStyleVersionQuery } from "./styleGuidelinesApi"
 import {
   PreviewBlock,
   PreviewStyleDescription,
@@ -20,16 +20,16 @@ const VersionComparison = ({
   previous: NonNullable<StyleImportPreview["previousVersion"]>
   preview: StyleImportPreview
 }) => {
-  const query = styleGuidelinesApi.useStyleVersionQuery({ guidelineId, versionId: previous.id })
+  const query = useStyleVersionQuery({ guidelineId, versionId: previous.id })
   if (query.isError) {
     return <LoadError retry={query.refetch}>{t("couldNotLoadTheVersion")}</LoadError>
   }
-  if (!query.currentData) {
+  if (!query.data) {
     return <output>{t("loadingVersion")}</output>
   }
   return (
     <StyleVersionChanges
-      before={query.currentData.version.categories}
+      before={query.data.version.categories}
       after={preview.categories}
       positionalCodes={preview.format === "Brewers Association PDF"}
     />

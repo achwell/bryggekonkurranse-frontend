@@ -40,7 +40,7 @@ const DisqualifyEntryDialog = ({
       return save(
         () => disqualifyEntry({ path: { competitionId, entryId: entry.id }, body: { comment }, throwOnError: true }),
         t("entryDisqualified"),
-        { entries: true, ranking: true },
+        { entries: true },
       )
     }}
   >
@@ -80,7 +80,7 @@ const ReinstateEntryDialog = ({
       save(
         () => reinstateEntry({ path: { competitionId, entryId: entry.id }, throwOnError: true }),
         t("entryReinstated"),
-        { entries: true, ranking: true },
+        { entries: true },
       )
     }
   >

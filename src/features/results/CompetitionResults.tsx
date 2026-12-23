@@ -1,4 +1,5 @@
 import clsx from "clsx"
+import { useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 
 import { ApiRequestError, publishCompetitionResults } from "@/api/client"
@@ -17,6 +18,7 @@ import {
   useCompetitionResultsPageQuery,
   useCompetitionResultsPreviewQuery,
   useCompetitionResultsQuery,
+  invalidateCompetitionResults,
 } from "./resultsApi"
 import { ResultTable } from "./ResultTable"
 
@@ -38,8 +40,9 @@ export const CompetitionResults = ({
   ownEntryIds = [],
   refreshSession,
 }: CompetitionResultsProps) => {
+  const queryClient = useQueryClient()
   const published = useCompetitionResultsQuery(competitionId)
-  const preview = useCompetitionResultsPreviewQuery(competitionId, { skip: !canPublish })
+  const preview = useCompetitionResultsPreviewQuery(competitionId, canPublish)
   const [resultPage, setResultPage] = useState(0)
   const [resultPageSize, setResultPageSize] = useState(25)
   const [resultSearch, setResultSearch] = useState("")
@@ -75,7 +78,10 @@ export const CompetitionResults = ({
       }
       throw error_
     }
-    await Promise.all([published.refetch(), preview.refetch(), resultPageQuery.refetch()])
+    await Promise.all([
+      published.refetch(),
+      invalidateCompetitionResults(queryClient, competitionId),
+    ])
     setNotice(t("resultsPublished"))
   }
 
@@ -85,7 +91,7 @@ export const CompetitionResults = ({
       <FlightResultsList competitionId={competitionId} results={flights} ownEntries={ownEntries}>
         {notice && <output className="notice">{notice}</output>}
         {published.isLoading && <output>{t("loadingResults")}</output>}
-        {published.isError && <LoadError retry={published.refetch}>{t("couldNotLoadResults")}</LoadError>}
+        {published.isError && <LoadError retry={() => void published.refetch()}>{t("couldNotLoadResults")}</LoadError>}
         {result &&
           (result.publishedAt ? (
             <>
@@ -155,7 +161,7 @@ export const CompetitionResults = ({
                       {t(resultDirection === "asc" ? "ascending" : "descending")}
                     </button>
                     {resultPageQuery.isError && (
-                      <LoadError retry={resultPageQuery.refetch}>{t("couldNotLoadResults")}</LoadError>
+                      <LoadError retry={() => void resultPageQuery.refetch()}>{t("couldNotLoadResults")}</LoadError>
                     )}
                     <ResultTable
                       results={resultPageQuery.data?.items ?? []}
@@ -187,7 +193,7 @@ export const CompetitionResults = ({
             <button
               className={clsx(secondaryButton, "justify-self-start")}
               type="button"
-              onClick={preview.refetch}
+              onClick={() => void preview.refetch()}
               aria-busy={preview.isFetching}
               disabled={preview.isFetching}
             >
@@ -195,7 +201,7 @@ export const CompetitionResults = ({
             </button>
           )}
           {preview.isLoading && !published.isLoading && <output>{t("loadingResults")}</output>}
-          {preview.isError && <LoadError retry={preview.refetch}>{t("couldNotLoadResults")}</LoadError>}
+          {preview.isError && <LoadError retry={() => void preview.refetch()}>{t("couldNotLoadResults")}</LoadError>}
           {draft && (
             <>
               {flights.length === 0 && <p>{t("noRoundsHaveBeenCreatedYet")}</p>}

@@ -30,7 +30,7 @@ export const CompetitionOrganizersEditor = ({
           <p className="error" role="alert">
             {t("couldNotLoadOrganizers")}
           </p>
-          <button type="button" className={secondaryButton} onClick={query.refetch}>
+          <button type="button" className={secondaryButton} onClick={() => void query.refetch()}>
             {t("tryAgain")}
           </button>
         </div>

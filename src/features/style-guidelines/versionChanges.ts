@@ -3,7 +3,7 @@ import { t } from "@/i18n/messages"
 import { InputError } from "@/shared/forms/EditDialog"
 import type { StyleCategoryData, StyleVersionWrite, VersionSnapshot } from "@/types"
 
-import { styleGuidelinesApi } from "./styleGuidelinesApi"
+export { invalidateStyleVersion as versionInvalidation } from "./queryInvalidation"
 
 export const saveVersion = async (guidelineId: string, snapshot: VersionSnapshot, body: StyleVersionWrite) => {
   if (!snapshot.etag) throw new InputError(t("reloadTheVersionBeforeSaving"))
@@ -14,9 +14,6 @@ export const saveVersion = async (guidelineId: string, snapshot: VersionSnapshot
     throwOnError: true,
   })
 }
-
-export const versionInvalidation = (versionId: string) =>
-  styleGuidelinesApi.util.invalidateTags([{ type: "StyleGuidelines", id: versionId }])
 
 export const needsVersionRefresh = (failure: unknown) =>
   failure instanceof ApiRequestError && (failure.status === 404 || failure.status === 412)

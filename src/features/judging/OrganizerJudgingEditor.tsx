@@ -61,7 +61,6 @@ export const OrganizerJudgingEditor = ({
             save(
               () => closeJudgingRound({ path: { ...path, roundId: editor.round.id }, throwOnError: true }),
               t("roundClosed"),
-              { ranking: true },
             )
           }
         >

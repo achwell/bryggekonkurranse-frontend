@@ -1,10 +1,9 @@
 import { readFile } from "node:fs/promises"
 
-import { configureStore } from "@reduxjs/toolkit"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, cleanup, within, waitFor, act } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { createElement } from "react"
-import { Provider } from "react-redux"
 import { MemoryRouter, Outlet, Route, Routes } from "react-router"
 // @vitest-environment jsdom
 import { beforeEach, afterEach, beforeAll, expect, test, vi } from "vitest"
@@ -13,7 +12,6 @@ import { setLanguage } from "../src/i18n/language"
 import { installMessages } from "../src/i18n/messages"
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
-let authApi
 let Competitions
 
 beforeAll(async () => {
@@ -21,7 +19,6 @@ beforeAll(async () => {
     "nb",
     JSON.parse(await readFile(`${process.cwd()}/../backend/src/main/resources/i18n/nb.json`, "utf8")),
   )
-  ;({ authApi } = await import("../src/features/auth/sessionApi"))
   ;({ Competitions } = await import("../src/features/competitions/Competitions"))
 })
 
@@ -80,12 +77,6 @@ test("competition judging is available only to authorised organisers", async () 
     historicalSites: [],
     panels: [],
   }
-  const store = configureStore({
-    reducer: { [authApi.reducerPath]: authApi.reducer },
-    middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(authApi.middleware),
-  })
-  await store.dispatch(authApi.util.upsertQueryData("competitions", "org", [competition]))
-  await store.dispatch(authApi.util.upsertQueryData("judgingWorkspace", competition.id, workspace))
   vi.stubGlobal("fetch", async (request) => {
     const path = new URL(request.url).pathname
     const payload =
@@ -95,7 +86,7 @@ test("competition judging is available only to authorised organisers", async () 
           ? competition
           : path === "/api/v1/competitions/page"
             ? { items: [competition], page: 0, size: 10, totalItems: 1, totalPages: 1 }
-          : null
+            : null
     if (payload === null) throw new Error(`Unexpected request: ${request.method} ${path}`)
     return new Response(JSON.stringify(payload), { headers: { "content-type": "application/json" } })
   })
@@ -107,8 +98,8 @@ test("competition judging is available only to authorised organisers", async () 
     }
     return render(
       createElement(
-        Provider,
-        { store },
+        QueryClientProvider,
+        { client: new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }) },
         createElement(
           MemoryRouter,
           { initialEntries: ["/konkurranser?konkurranse=competition-1"] },
@@ -142,13 +133,14 @@ test("competition judging is available only to authorised organisers", async () 
     view.unmount()
   }
   const admin = viewFor("admin", ["ADMIN"])
-  expect(within(admin.container).getByRole("button", { name: "Administrer arrangører" })).toBeTruthy()
+  expect(await within(admin.container).findByRole("button", { name: "Administrer arrangører" })).toBeTruthy()
   admin.unmount()
   const other = viewFor("other", ["ORGANIZER"])
-  expect(within(other.container).getByRole("tab", { name: "Resultater" })).toBeTruthy()
+  expect(await within(other.container).findByRole("tab", { name: "Resultater" })).toBeTruthy()
   expect(within(other.container).queryByRole("tab", { name: "Bedømmingsplan" })).toBeNull()
   other.unmount()
   const brewer = viewFor("assigned", ["BREWER"])
+  expect(await within(brewer.container).findByRole("tab", { name: "Resultater" })).toBeTruthy()
   expect(within(brewer.container).queryByRole("tab", { name: "Bedømmingsplan" })).toBeNull()
   brewer.unmount()
 })

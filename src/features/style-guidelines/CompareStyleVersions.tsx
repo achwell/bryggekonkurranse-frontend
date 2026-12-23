@@ -1,4 +1,3 @@
-import { skipToken } from "@reduxjs/toolkit/query"
 import { useSearchParams } from "react-router"
 
 import type { StyleGuidelineDetails } from "@/api/generated/types.gen"
@@ -7,7 +6,7 @@ import { secondaryButton } from "@/shared/buttonStyles"
 import { inputBox } from "@/shared/forms/EditDialog"
 import { LoadError } from "@/shared/LoadError"
 
-import { styleGuidelinesApi } from "./styleGuidelinesApi"
+import { useStyleVersionQuery } from "./styleGuidelinesApi"
 import { PreviewBlock, StyleVersionChanges } from "./StyleVersionChanges"
 
 const VersionSelectors = ({
@@ -23,12 +22,8 @@ const VersionSelectors = ({
 }) => {
   const { versions } = guideline
   const valid = before !== after
-  const previous = styleGuidelinesApi.useStyleVersionQuery(
-    valid ? { guidelineId: guideline.id, versionId: before } : skipToken,
-  )
-  const current = styleGuidelinesApi.useStyleVersionQuery(
-    valid ? { guidelineId: guideline.id, versionId: after } : skipToken,
-  )
+  const previous = useStyleVersionQuery(valid ? { guidelineId: guideline.id, versionId: before } : undefined)
+  const current = useStyleVersionQuery(valid ? { guidelineId: guideline.id, versionId: after } : undefined)
   const options = versions.map((version) => (
     <option key={version.id} value={version.id}>
       {version.label}
@@ -48,11 +43,11 @@ const VersionSelectors = ({
         {t("couldNotLoadTheVersion")}
       </LoadError>
     )
-  } else if (previous.currentData && current.currentData) {
+  } else if (previous.data && current.data) {
     comparison = (
       <StyleVersionChanges
-        before={previous.currentData.version.categories}
-        after={current.currentData.version.categories}
+        before={previous.data.version.categories}
+        after={current.data.version.categories}
         positionalCodes={guideline.name === "Brewers Association"}
         beforeLabel={t("styleCompareFrom")}
         afterLabel={t("styleCompareTo")}

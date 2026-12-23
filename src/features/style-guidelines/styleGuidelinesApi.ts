@@ -1,66 +1,61 @@
-import type { FetchBaseQueryError } from "@reduxjs/toolkit/query"
+import { useQuery } from "@tanstack/react-query"
 
 import { getStyleGuideline, getStyleGuidelineVersion, listStyleGuidelines } from "@/api/client"
-import { authApi, queryError } from "@/features/auth/sessionApi"
 import type { StyleGuidelineDetails, StyleGuidelineSummary, VersionPath, VersionSnapshot } from "@/types"
 
-const runQuery = async <T>(request: () => Promise<T>): Promise<{ data: T } | { error: FetchBaseQueryError }> => {
-  try {
-    return { data: await request() }
-  } catch (failure) {
-    return { error: queryError(failure) }
-  }
+export const styleGuidelineKeys = {
+  all: ["style-guidelines"] as const,
+  lists: () => [...styleGuidelineKeys.all, "list"] as const,
+  details: () => [...styleGuidelineKeys.all, "detail"] as const,
+  detail: (guidelineId: string) => [...styleGuidelineKeys.details(), guidelineId] as const,
+  options: () => [...styleGuidelineKeys.all, "options"] as const,
+  versions: () => [...styleGuidelineKeys.all, "version"] as const,
+  version: ({ guidelineId, versionId }: VersionPath) => [...styleGuidelineKeys.versions(), guidelineId, versionId] as const,
 }
 
-export const styleGuidelinesApi = authApi.enhanceEndpoints({ addTagTypes: ["StyleGuidelines"] }).injectEndpoints({
-  endpoints: (build) => ({
-    styleGuidelines: build.query<StyleGuidelineSummary[], void>({
-      queryFn: (_arg, { signal }) =>
-        runQuery(async () => (await listStyleGuidelines({ cache: "no-store", signal, throwOnError: true })).data),
-      providesTags: ["StyleGuidelines"],
-      keepUnusedDataFor: 0,
-    }),
-    styleGuideline: build.query<StyleGuidelineDetails, string>({
-      queryFn: (guidelineId, { signal }) =>
-        runQuery(
-          async () =>
-            (
-              await getStyleGuideline({
-                path: { guidelineId },
-                cache: "no-store",
-                signal,
-                throwOnError: true,
-              })
-            ).data,
-        ),
-      providesTags: ["StyleGuidelines"],
-      keepUnusedDataFor: 0,
-    }),
-    styleGuidelineOptions: build.query<StyleGuidelineDetails[], void>({
-      queryFn: (_arg, { signal }) =>
-        runQuery(async () => {
-          const options = { cache: "no-store", signal, throwOnError: true } as const
-          const { data } = await listStyleGuidelines(options)
-          return Promise.all(
-            data.map(async ({ id }) => (await getStyleGuideline({ ...options, path: { guidelineId: id } })).data),
-          )
-        }),
-      providesTags: ["StyleGuidelines"],
-      keepUnusedDataFor: 0,
-    }),
-    styleVersion: build.query<VersionSnapshot, VersionPath>({
-      queryFn: (path, { signal }) =>
-        runQuery(async () => {
-          const { data, response } = await getStyleGuidelineVersion({
-            path,
-            cache: "no-store",
-            signal,
-            throwOnError: true,
-          })
-          return { version: data, etag: response.headers.get("ETag") ?? "" }
-        }),
-      providesTags: (_data, _error, { versionId }) => [{ type: "StyleGuidelines", id: versionId }],
-      keepUnusedDataFor: 0,
-    }),
-  }),
-})
+export const useStyleGuidelinesQuery = () =>
+  useQuery({
+    queryKey: styleGuidelineKeys.lists(),
+    queryFn: async ({ signal }): Promise<StyleGuidelineSummary[]> =>
+      (await listStyleGuidelines({ cache: "no-store", signal, throwOnError: true })).data,
+  })
+
+export const useStyleGuidelineQuery = (guidelineId: string | undefined) =>
+  useQuery({
+    queryKey: styleGuidelineKeys.detail(guidelineId ?? ""),
+    enabled: Boolean(guidelineId),
+    queryFn: async ({ signal }): Promise<StyleGuidelineDetails> =>
+      (
+        await getStyleGuideline({
+          path: { guidelineId: guidelineId! },
+          cache: "no-store",
+          signal,
+          throwOnError: true,
+        })
+      ).data,
+  })
+
+export const useStyleGuidelineOptionsQuery = () =>
+  useQuery({
+    queryKey: styleGuidelineKeys.options(),
+    queryFn: async ({ signal }): Promise<StyleGuidelineDetails[]> => {
+      const options = { cache: "no-store", signal, throwOnError: true } as const
+      const { data } = await listStyleGuidelines(options)
+      return Promise.all(data.map(async ({ id }) => (await getStyleGuideline({ ...options, path: { guidelineId: id } })).data))
+    },
+  })
+
+export const useStyleVersionQuery = (path: VersionPath | undefined) =>
+  useQuery({
+    queryKey: styleGuidelineKeys.version(path ?? { guidelineId: "", versionId: "" }),
+    enabled: Boolean(path),
+    queryFn: async ({ signal }): Promise<VersionSnapshot> => {
+      const { data, response } = await getStyleGuidelineVersion({
+        path: path!,
+        cache: "no-store",
+        signal,
+        throwOnError: true,
+      })
+      return { version: data, etag: response.headers.get("ETag") ?? "" }
+    },
+  })

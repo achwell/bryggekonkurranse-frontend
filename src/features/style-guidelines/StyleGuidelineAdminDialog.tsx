@@ -1,10 +1,10 @@
-import { useDispatch } from "react-redux"
+import { useQueryClient } from "@tanstack/react-query"
 
 import { refreshSessionOnError } from "@/features/auth/sessionErrors"
 import type { StyleGuidelineDetails, StyleVersionSummary, VersionSnapshot } from "@/types"
 
 import { CollectionAdminDialogs } from "./CollectionAdminDialogs"
-import { styleGuidelinesApi } from "./styleGuidelinesApi"
+import { styleGuidelineKeys } from "./styleGuidelinesApi"
 import { VersionAdminDialogs } from "./VersionAdminDialogs"
 import { versionInvalidation } from "./versionChanges"
 
@@ -37,8 +37,8 @@ export const StyleGuidelineAdminDialog = ({
   close,
   refreshSession,
 }: StyleGuidelineAdminDialogProps) => {
-  const dispatch = useDispatch()
-  const refreshLists = () => dispatch(styleGuidelinesApi.util.invalidateTags(["StyleGuidelines"]))
+  const queryClient = useQueryClient()
+  const refreshLists = () => queryClient.invalidateQueries({ queryKey: styleGuidelineKeys.all })
 
   const run = async (action: () => Promise<void>) => {
     try {
@@ -77,7 +77,7 @@ export const StyleGuidelineAdminDialog = ({
       refreshLists={refreshLists}
       refreshSession={refreshSession}
       run={run}
-      invalidateVersion={(versionId) => dispatch(versionInvalidation(versionId))}
+      invalidateVersion={(versionId) => versionInvalidation(queryClient, versionId)}
     />
   )
 }

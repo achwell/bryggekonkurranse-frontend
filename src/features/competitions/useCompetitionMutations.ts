@@ -1,5 +1,5 @@
-import { useDispatch } from "react-redux"
 import { useNavigate, useSearchParams } from "react-router"
+import { useQueryClient } from "@tanstack/react-query"
 
 import {
   ApiRequestError,
@@ -9,15 +9,16 @@ import {
   updateCompetitionOrganizers,
 } from "@/api/client"
 import { refreshSessionOnError } from "@/features/auth/sessionErrors"
-import { invalidateRanking } from "@/features/results/resultsApi"
+import { invalidateCompetitionResults } from "@/features/results/resultsApi"
 import { t } from "@/i18n/messages"
 import type { CompetitionDetails, CompetitionWrite } from "@/types"
 
 import { competitionLink } from "./CompetitionTable"
 import { useCompetitionsList } from "./useCompetitionsList"
+import { invalidateCompetitionPages } from "./competitionsApi"
 
 export const useCompetitionMutations = (refreshSession: () => Promise<void>, onNotice: (notice: string) => void) => {
-  const dispatch = useDispatch()
+  const queryClient = useQueryClient()
   const navigate = useNavigate()
   const [search] = useSearchParams()
   const { refetch } = useCompetitionsList()
@@ -36,6 +37,7 @@ export const useCompetitionMutations = (refreshSession: () => Promise<void>, onN
     run(async () => {
       const { data } = await createCompetition({ body, throwOnError: true })
       await refetch()
+      await invalidateCompetitionPages(queryClient)
       void navigate(competitionLink(data.id, search), { preventScrollReset: true })
       onNotice(t("competitionCreated"))
     })
@@ -43,8 +45,9 @@ export const useCompetitionMutations = (refreshSession: () => Promise<void>, onN
   const update = (competition: CompetitionDetails, body: CompetitionWrite) =>
     run(async () => {
       await updateCompetition({ path: { id: competition.id }, body, throwOnError: true })
-      dispatch(invalidateRanking(competition.id))
+      await invalidateCompetitionResults(queryClient, competition.id)
       await refetch()
+      await invalidateCompetitionPages(queryClient)
       onNotice(t("competitionUpdated"))
     })
 
@@ -52,6 +55,7 @@ export const useCompetitionMutations = (refreshSession: () => Promise<void>, onN
     run(async () => {
       await updateCompetitionOrganizers({ path: { id: competitionId }, body: { organizerIds }, throwOnError: true })
       await refetch()
+      await invalidateCompetitionPages(queryClient)
       onNotice(t("organizersUpdated"))
     })
 
@@ -59,6 +63,7 @@ export const useCompetitionMutations = (refreshSession: () => Promise<void>, onN
     run(async () => {
       await deleteCompetition({ path: { id: competition.id }, throwOnError: true })
       await refetch()
+      await invalidateCompetitionPages(queryClient)
       void navigate(competitionLink(null, search), { preventScrollReset: true })
       onNotice(t("competitionDeleted"))
     })

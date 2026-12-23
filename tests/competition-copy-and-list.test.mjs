@@ -1,10 +1,9 @@
 import assert from "node:assert/strict"
 import { after, afterEach, before, test } from "node:test"
 
-import { configureStore } from "@reduxjs/toolkit"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { JSDOM } from "jsdom"
 import { createElement } from "react"
-import { Provider } from "react-redux"
 import { Link, MemoryRouter, useLocation } from "react-router"
 import { createServer } from "vite"
 
@@ -39,7 +38,6 @@ dom.window.HTMLDialogElement.prototype.close = function () {
 
 const originalFetch = globalThis.fetch
 let server
-let authApi
 let CompetitionEditor
 let CompetitionTable
 let CompetitionDetailView
@@ -62,7 +60,6 @@ before(async () => {
   for (const language of ["en", "nb"]) installMessages(language, await readCatalog(language))
   ;({ setLanguage } = await server.ssrLoadModule("/src/i18n/language.ts"))
   setLanguage("nb")
-  ;({ authApi } = await server.ssrLoadModule("/src/features/auth/sessionApi.ts"))
   ;({ CompetitionEditor } = await server.ssrLoadModule("/src/features/competitions/CompetitionEditor.tsx"))
   ;({ CompetitionTable } = await server.ssrLoadModule("/src/features/competitions/CompetitionTable.tsx"))
   ;({ CompetitionDetailView } = await server.ssrLoadModule("/src/features/competitions/CompetitionDetailView.tsx"))
@@ -82,6 +79,13 @@ after(async () => {
   await server?.close()
   dom.window.close()
 })
+
+const withQueryClient = (child) =>
+  createElement(
+    QueryClientProvider,
+    { client: new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }) },
+    child,
+  )
 
 const sourceCompetition = {
   id: "previous-competition",
@@ -107,15 +111,11 @@ test("copies competition settings and moves event and registration dates to the 
     }
     throw new Error(`Unexpected request: ${path}`)
   }
-  const store = configureStore({
-    reducer: { [authApi.reducerPath]: authApi.reducer },
-    middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(authApi.middleware),
-  })
   const saved = []
   const view = render(
     createElement(
-      Provider,
-      { store },
+      QueryClientProvider,
+      { client: new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }) },
       createElement(CompetitionEditor, {
         copySources: [sourceCompetition],
         onClose: () => {},
@@ -172,17 +172,24 @@ test("active and archived tabs filter competitions by archived status", async ()
 
 test("allows choosing a page size when the competitions fit on one page", async () => {
   const LocationProbe = () => createElement("output", null, useLocation().search)
-  const view = render(createElement(
-    MemoryRouter,
-    null,
-    createElement(CompetitionTable, { competitions: [{ id: "one", name: "Én konkurranse", status: "PLANNING", styleVersions: [] }], totalPages: 1 }),
-    createElement(LocationProbe),
-  ))
+  const view = render(
+    createElement(
+      MemoryRouter,
+      null,
+      createElement(CompetitionTable, {
+        competitions: [{ id: "one", name: "Én konkurranse", status: "PLANNING", styleVersions: [] }],
+        totalPages: 1,
+      }),
+      createElement(LocationProbe),
+    ),
+  )
   const user = userEvent.setup()
   const sizeControl = view.getByRole("button", { name: "Rader per side: 10" })
   await user.click(sizeControl)
   await user.click(view.getByRole("button", { name: "25" }))
-  await waitFor(() => assert.equal(new URLSearchParams(view.container.querySelector("output").textContent.slice(1)).get("size"), "25"))
+  await waitFor(() =>
+    assert.equal(new URLSearchParams(view.container.querySelector("output").textContent.slice(1)).get("size"), "25"),
+  )
   assert.ok(view.getByRole("button", { name: "Rader per side: 25" }))
 })
 
@@ -395,10 +402,6 @@ test("mobile judge flow opens the assigned competition and renders its assigned 
     hasJudgingBeenDone: false,
   }
   const profile = { id: "judge-1", roles: [], organizations: [{ id: "org-1", roles: ["JUDGE"] }] }
-  const store = configureStore({
-    reducer: { [authApi.reducerPath]: authApi.reducer },
-    middleware: (getDefault) => getDefault().concat(authApi.middleware),
-  })
   const Screen = () => {
     const location = useLocation()
     const params = new URLSearchParams(location.search)
@@ -432,8 +435,8 @@ test("mobile judge flow opens the assigned competition and renders its assigned 
   }
   const view = render(
     createElement(
-      Provider,
-      { store },
+      QueryClientProvider,
+      { client: new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }) },
       createElement(MemoryRouter, { initialEntries: ["/konkurranser?mobil=dommer"] }, createElement(Screen)),
     ),
   )
@@ -452,14 +455,8 @@ test("mobile judge flow opens the assigned competition and renders its assigned 
 
 test("return to registration is disabled after the registration deadline", async () => {
   globalThis.fetch = async () => new Response("{}", { status: 503 })
-  const store = configureStore({
-    reducer: { [authApi.reducerPath]: authApi.reducer },
-    middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(authApi.middleware),
-  })
   const view = render(
-    createElement(
-      Provider,
-      { store },
+    withQueryClient(
       createElement(
         MemoryRouter,
         null,
@@ -502,14 +499,8 @@ for (const scenario of [
   { name: "an entry not placed in a flight", hasEntries: true },
 ]) {
   test(`start judging is disabled with ${scenario.name}`, () => {
-    const store = configureStore({
-      reducer: { [authApi.reducerPath]: authApi.reducer },
-      middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(authApi.middleware),
-    })
     const view = render(
-      createElement(
-        Provider,
-        { store },
+      withQueryClient(
         createElement(
           MemoryRouter,
           null,

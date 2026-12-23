@@ -1,10 +1,9 @@
 import assert from "node:assert/strict"
 import { after, afterEach, before, test } from "node:test"
 
-import { configureStore } from "@reduxjs/toolkit"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { JSDOM } from "jsdom"
 import { createElement } from "react"
-import { Provider } from "react-redux"
 import { MemoryRouter, useLocation } from "react-router"
 import { createServer } from "vite"
 
@@ -38,7 +37,6 @@ dom.window.HTMLDialogElement.prototype.close = function () {
 
 let server
 let OrganizerJudging
-let authApi
 let act
 let render
 let cleanup
@@ -47,6 +45,12 @@ let within
 let userEvent
 let setLanguage
 let CompetitionResults
+const withQueryClient = (child) =>
+  createElement(
+    QueryClientProvider,
+    { client: new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }) },
+    child,
+  )
 const originalFetch = globalThis.fetch
 
 before(async () => {
@@ -57,13 +61,10 @@ before(async () => {
     appType: "custom",
   })
   const { installMessages } = await server.ssrLoadModule("/src/i18n/messages.ts")
-  for (const language of ["en", "nb"]) {
-    installMessages(language, await readCatalog(language))
-  }
+  for (const language of ["en", "nb"]) installMessages(language, await readCatalog(language))
   ;({ setLanguage } = await server.ssrLoadModule("/src/i18n/language.ts"))
   setLanguage("nb")
   ;({ OrganizerJudging } = await server.ssrLoadModule("/src/features/judging/OrganizerJudging.tsx"))
-  ;({ authApi } = await server.ssrLoadModule("/src/features/auth/sessionApi.ts"))
   ;({ CompetitionResults } = await server.ssrLoadModule("/src/features/results/CompetitionResults.tsx"))
 })
 
@@ -145,14 +146,8 @@ const renderWorkspace = (workspace, onWrite, refreshSession = async () => {}) =>
     }
     throw new Error(`Unexpected request: ${request.method} ${path}`)
   }
-  const store = configureStore({
-    reducer: { [authApi.reducerPath]: authApi.reducer },
-    middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(authApi.middleware),
-  })
   const view = render(
-    createElement(
-      Provider,
-      { store },
+    withQueryClient(
       createElement(OrganizerJudging, {
         competitionId: "competition-1",
         versions: [],
@@ -455,14 +450,8 @@ test("published reviews expand below their entry and PDF links use the selected 
   }
   try {
     setLanguage("en")
-    const store = configureStore({
-      reducer: { [authApi.reducerPath]: authApi.reducer },
-      middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(authApi.middleware),
-    })
     const view = render(
-      createElement(
-        Provider,
-        { store },
+      withQueryClient(
         createElement(CompetitionResults, {
           competitionId: "competition-1",
           canPublish: true,
@@ -548,14 +537,8 @@ test("organisers can download the published competition report as PDF and CSV", 
         : { publishedAt: "2026-11-25T12:00:00Z", results: [], unscoredEntries: 0 }
     return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } })
   }
-  const store = configureStore({
-    reducer: { [authApi.reducerPath]: authApi.reducer },
-    middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(authApi.middleware),
-  })
   const view = render(
-    createElement(
-      Provider,
-      { store },
+    withQueryClient(
       createElement(CompetitionResults, {
         competitionId: "competition-1",
         canPublish: true,
@@ -603,14 +586,10 @@ test("style links work with either URL key and new selections use a fixed key", 
       ["en", "stil=1-A&style=1-B"],
     ]) {
       setLanguage(language)
-      const store = configureStore({
-        reducer: { [authApi.reducerPath]: authApi.reducer },
-        middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(authApi.middleware),
-      })
       const view = render(
         createElement(
-          Provider,
-          { store },
+          QueryClientProvider,
+          { client: new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }) },
           createElement(
             MemoryRouter,
             { initialEntries: [`/typedefinisjoner?samling=guideline-1&versjon=version-1&${link}`] },
@@ -657,15 +636,11 @@ test("limits a collection to selected main categories and supports bulk selectio
     if (path.endsWith("/versions/version-1")) return json({ categories })
     throw new Error(`Unexpected request: ${path}`)
   }
-  const store = configureStore({
-    reducer: { [authApi.reducerPath]: authApi.reducer },
-    middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(authApi.middleware),
-  })
   const saved = []
   const view = render(
     createElement(
-      Provider,
-      { store },
+      QueryClientProvider,
+      { client: new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }) },
       createElement(CompetitionEditor, {
         competition: {
           id: "competition-1",
@@ -758,14 +733,8 @@ test("shows each flight once with published rankings and closed-flight reviews",
     metadataRequests++
     return new Response(JSON.stringify({ ...result, results: [] }), { headers: { "content-type": "application/json" } })
   }
-  const store = configureStore({
-    reducer: { [authApi.reducerPath]: authApi.reducer },
-    middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(authApi.middleware),
-  })
   const view = render(
-    createElement(
-      Provider,
-      { store },
+    withQueryClient(
       createElement(CompetitionResults, {
         competitionId: "competition-1",
         canPublish: false,
@@ -834,15 +803,17 @@ test("loads published round rankings from server pages and lets the user change 
     }
     return Response.json({ headerName: "X-CSRF-TOKEN", token: "test-token" })
   }
-  const store = configureStore({
-    reducer: { [authApi.reducerPath]: authApi.reducer },
-    middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(authApi.middleware),
-  })
-  const view = render(createElement(Provider, { store }, createElement(FlightResultsList, {
-    competitionId: "competition-1",
-    ownEntries: new Set(),
-    results: [{ id: roundId, name: "Finale", results: [], resultCount: 1, categoryReviews: [], myResults: [] }],
-  })))
+  const view = render(
+    createElement(
+      QueryClientProvider,
+      { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) },
+      createElement(FlightResultsList, {
+        competitionId: "competition-1",
+        ownEntries: new Set(),
+        results: [{ id: roundId, name: "Finale", results: [], resultCount: 1, categoryReviews: [], myResults: [] }],
+      }),
+    ),
+  )
 
   assert.equal(requests.length, 0, "closed round results should not be fetched before the user opens the round")
   await userEvent.setup().click(view.getByText("Finale", { selector: "summary" }))
@@ -853,7 +824,10 @@ test("loads published round rankings from server pages and lets the user change 
   const pagination = sizeWrapper.closest("nav")
   assert.equal(pagination.firstElementChild, sizeWrapper)
   await userEvent.setup().click(sizeControl)
-  assert.equal(sizeWrapper.nextElementSibling.querySelector('[aria-label="Forrige"]'), view.getByRole("button", { name: "Forrige" }))
+  assert.equal(
+    sizeWrapper.nextElementSibling.querySelector('[aria-label="Forrige"]'),
+    view.getByRole("button", { name: "Forrige" }),
+  )
   const pageControls = sizeWrapper.nextElementSibling
   assert.equal(pageControls.querySelector('[aria-label="Forrige"]'), view.getByRole("button", { name: "Forrige" }))
   assert.equal(pageControls.querySelector('[aria-label="Neste"]'), view.getByRole("button", { name: "Neste" }))
@@ -904,14 +878,8 @@ test("published flights keep the same rankings while sharing controls review row
     }
     globalThis.fetch = async () =>
       new Response(JSON.stringify(result), { headers: { "content-type": "application/json" } })
-    const store = configureStore({
-      reducer: { [authApi.reducerPath]: authApi.reducer },
-      middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(authApi.middleware),
-    })
     const view = render(
-      createElement(
-        Provider,
-        { store },
+      withQueryClient(
         createElement(CompetitionResults, {
           competitionId: "competition-1",
           canPublish: false,
@@ -966,14 +934,8 @@ test("hides the brewer's delete action after the registration deadline", async (
     new Response(JSON.stringify({ items: [entry], page: 0, size: 10, totalItems: 1, totalPages: 1 }), {
       headers: { "content-type": "application/json" },
     })
-  const store = configureStore({
-    reducer: { [authApi.reducerPath]: authApi.reducer },
-    middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(authApi.middleware),
-  })
   const entries = (registrationDeadline) =>
-    createElement(
-      Provider,
-      { store },
+    withQueryClient(
       createElement(BeerEntries, {
         competition: { id: "competition-1", status: "REGISTRATION", styleVersions: [], registrationDeadline },
         refreshSession: async () => {},
@@ -994,10 +956,6 @@ test("updates the registration deadline when the Oslo date changes", async () =>
     new Response(JSON.stringify({ items: [entry], page: 0, size: 10, totalItems: 1, totalPages: 1 }), {
       headers: { "content-type": "application/json" },
     })
-  const store = configureStore({
-    reducer: { [authApi.reducerPath]: authApi.reducer },
-    middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(authApi.middleware),
-  })
   const originalDate = globalThis.Date
   const originalSetInterval = window.setInterval
   const originalClearInterval = window.clearInterval
@@ -1021,9 +979,7 @@ test("updates the registration deadline when the Oslo date changes", async () =>
   let view
   try {
     view = render(
-      createElement(
-        Provider,
-        { store },
+      withQueryClient(
         createElement(BeerEntries, {
           competition: { id: "competition-1", styleVersions: [], registrationDeadline: "2026-12-07" },
           refreshSession: async () => {},

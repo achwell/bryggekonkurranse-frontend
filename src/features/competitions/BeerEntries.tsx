@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useDispatch } from "react-redux"
+import { useQueryClient } from "@tanstack/react-query"
 
 import { ApiRequestError, createBeerEntry, deleteBeerEntry, updateBeerEntry } from "@/api/client"
 import { refreshSessionOnError } from "@/features/auth/sessionErrors"
@@ -27,7 +27,7 @@ export const BeerEntries = ({
   competition: CompetitionDetails
   refreshSession: () => Promise<void>
 }) => {
-  const dispatch = useDispatch()
+  const queryClient = useQueryClient()
   const competitionId = competition.id
   const today = useOsloToday()
   const registrationClosed = !!competition.registrationDeadline && competition.registrationDeadline < today
@@ -54,7 +54,7 @@ export const BeerEntries = ({
       }
       throw failure
     }
-    dispatch(invalidateEntryChange(competitionId))
+    void invalidateEntryChange(queryClient, competitionId)
     setNotice(message)
   }
 

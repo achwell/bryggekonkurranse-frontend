@@ -1,6 +1,6 @@
 import { useState } from "react"
 
-import { styleGuidelinesApi } from "@/features/style-guidelines/styleGuidelinesApi"
+import { useStyleGuidelineOptionsQuery } from "@/features/style-guidelines/styleGuidelinesApi"
 import { t } from "@/i18n/messages"
 import { useSelectedOrganizationId } from "@/app/selectedOrganization"
 import { DateInput } from "@/shared/forms/DateInput"
@@ -28,7 +28,7 @@ type CompetitionEditorProps = {
 
 export const CompetitionEditor = ({ competition, copySources = [], onSave, onClose }: CompetitionEditorProps) => {
   const selectedOrganizationId = useSelectedOrganizationId()
-  const options = styleGuidelinesApi.useStyleGuidelineOptionsQuery()
+  const options = useStyleGuidelineOptionsQuery()
   const [versionOverrides, setVersionOverrides] = useState<Record<string, string>>({})
   const [copyFromCompetitionId, setCopyFromCompetitionId] = useState("")
   const [description, setDescription] = useState(competition?.description ?? "")

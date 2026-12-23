@@ -1,117 +1,121 @@
-import { getCompetitionOrganizers, listCompetitions } from "@/api/client"
+import { getCompetition, getCompetitionOrganizers, listCompetitions, listCompetitionsPage } from "@/api/client"
 import { client } from "@/api/generated/client.gen"
-import { authApi, queryError } from "@/features/auth/sessionApi"
-import type { CompetitionDetails, CompetitionOrganizers, PagedList } from "@/types"
+import { useQuery, type QueryClient } from "@tanstack/react-query"
+import type { CompetitionDetails } from "@/types"
 
-export const {
-  useCompetitionsQuery,
-  useCompetitionsPageQuery,
-  useCompetitionByIdQuery,
-  useCompetitionOrganizersQuery,
-  useJudgeAssignmentCompetitionIdsQuery,
-} = authApi.injectEndpoints({
-  endpoints: (build) => ({
-    competitions: build.query<CompetitionDetails[], string | undefined>({
-      queryFn: async (organizationId, { signal }) => {
-        try {
-          const { data } = await listCompetitions({
-            query: organizationId ? { organizationId } : {},
-            cache: "no-store",
-            signal,
-            throwOnError: true,
-          })
-          return { data }
-        } catch (failure) {
-          return { error: queryError(failure) }
-        }
-      },
-      keepUnusedDataFor: 0,
-      providesTags: ["Competitions"],
-    }),
-    competitionsPage: build.query<
-      PagedList<CompetitionDetails>,
-      {
-        organizationId?: string
-        page: number
-        size?: number
-        archived: boolean
-        search: string
-        sort: string
-        direction: string
-      }
-    >({
-      queryFn: async (arg, { signal }) => {
-        try {
-          const query = new URLSearchParams({
-            page: String(arg.page),
-            size: String(arg.size ?? 10),
-            archived: String(arg.archived),
-            search: arg.search,
-            sort: arg.sort,
-            direction: arg.direction,
-          })
-          if (arg.organizationId) query.set("organizationId", arg.organizationId)
-          const response = await client.get({
-            url: `/api/v1/competitions/page?${query}`,
-            signal,
-            cache: "no-store",
-            throwOnError: true,
-          })
-          return { data: response.data as PagedList<CompetitionDetails> }
-        } catch (failure) {
-          return { error: queryError(failure) }
-        }
-      },
-      keepUnusedDataFor: 0,
-      providesTags: ["Competitions"],
-    }),
-    competitionById: build.query<CompetitionDetails, string>({
-      queryFn: async (id, { signal }) => {
-        try {
-          const response = await client.get({
-            url: `/api/v1/competitions/${id}`,
-            signal,
-            cache: "no-store",
-            throwOnError: true,
-          })
-          return { data: response.data as CompetitionDetails }
-        } catch (failure) {
-          return { error: queryError(failure) }
-        }
-      },
-      keepUnusedDataFor: 0,
-    }),
-    competitionOrganizers: build.query<CompetitionOrganizers, string>({
-      queryFn: async (id, { signal }) => {
-        try {
-          const { data } = await getCompetitionOrganizers({
-            path: { id },
-            cache: "no-store",
-            signal,
-            throwOnError: true,
-          })
-          return { data }
-        } catch (failure) {
-          return { error: queryError(failure) }
-        }
-      },
-      keepUnusedDataFor: 0,
-    }),
-    judgeAssignmentCompetitionIds: build.query<string[], void>({
-      queryFn: async (_arg, { signal }) => {
-        try {
-          const response = await client.get({
-            url: "/api/v1/competitions/my-judge-assignments",
-            signal,
-            cache: "no-store",
-            throwOnError: true,
-          })
-          return { data: response.data as string[] }
-        } catch (failure) {
-          return { error: queryError(failure) }
-        }
-      },
-      keepUnusedDataFor: 0,
-    }),
-  }),
-})
+export const competitionListKeys = {
+  all: ["competitions"] as const,
+  organization: (organizationId?: string) => [...competitionListKeys.all, organizationId ?? null] as const,
+}
+
+export const useCompetitionsQuery = (organizationId?: string, enabled = true) =>
+  useQuery<CompetitionDetails[]>({
+    queryKey: competitionListKeys.organization(organizationId),
+    enabled,
+    queryFn: async ({ signal }) =>
+      (
+        await listCompetitions({
+          query: organizationId ? { organizationId } : {},
+          cache: "no-store",
+          signal,
+          throwOnError: true,
+        })
+      ).data,
+  })
+
+export const competitionOrganizerKeys = {
+  all: ["competition-organizers"] as const,
+  detail: (competitionId: string) => [...competitionOrganizerKeys.all, competitionId] as const,
+}
+
+export const useCompetitionOrganizersQuery = (competitionId: string) =>
+  useQuery({
+    queryKey: competitionOrganizerKeys.detail(competitionId),
+    queryFn: async ({ signal }) =>
+      (
+        await getCompetitionOrganizers({
+          path: { id: competitionId },
+          cache: "no-store",
+          signal,
+          throwOnError: true,
+        })
+      ).data,
+  })
+
+export const competitionDetailKeys = {
+  all: ["competition-detail"] as const,
+  detail: (competitionId: string) => [...competitionDetailKeys.all, competitionId] as const,
+}
+
+type CompetitionPageParams = {
+  organizationId?: string
+  page: number
+  size?: number
+  archived: boolean
+  search: string
+  sort: string
+  direction: string
+}
+
+export const competitionPageKeys = {
+  all: ["competition-pages"] as const,
+  page: (params: CompetitionPageParams) => [...competitionPageKeys.all, params] as const,
+}
+
+export const invalidateCompetitionPages = (queryClient: QueryClient) =>
+  queryClient.invalidateQueries({ queryKey: competitionPageKeys.all })
+
+export const useCompetitionsPageQuery = (params: CompetitionPageParams, enabled = true) =>
+  useQuery({
+    queryKey: competitionPageKeys.page(params),
+    enabled,
+    queryFn: async ({ signal }) =>
+      (
+        await listCompetitionsPage({
+          query: {
+            page: params.page,
+            size: params.size ?? 10,
+            archived: params.archived,
+            search: params.search,
+            sort: params.sort,
+            direction: params.direction,
+            organizationId: params.organizationId,
+          },
+          cache: "no-store",
+          signal,
+          throwOnError: true,
+        })
+      ).data,
+  })
+
+export const useCompetitionByIdQuery = (competitionId: string, enabled = true) =>
+  useQuery({
+    queryKey: competitionDetailKeys.detail(competitionId),
+    enabled,
+    queryFn: async ({ signal }) =>
+      (
+        await getCompetition({
+          path: { id: competitionId },
+          cache: "no-store",
+          signal,
+          throwOnError: true,
+        })
+      ).data,
+  })
+
+export const judgeAssignmentCompetitionIdsKey = ["judge-assignment-competition-ids"] as const
+
+export const useJudgeAssignmentCompetitionIdsQuery = (enabled = true) =>
+  useQuery({
+    queryKey: judgeAssignmentCompetitionIdsKey,
+    enabled,
+    queryFn: async ({ signal }): Promise<string[]> => {
+      const response = await client.get({
+        url: "/api/v1/competitions/my-judge-assignments",
+        signal,
+        cache: "no-store",
+        throwOnError: true,
+      })
+      return response.data as string[]
+    },
+  })

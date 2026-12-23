@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useDispatch } from "react-redux"
+import { useQueryClient } from "@tanstack/react-query"
 
 import { ApiRequestError, disqualifyAssignedEntry, saveJudgeReview } from "@/api/client"
 import type { JudgeReviewWrite } from "@/api/generated/types.gen"
@@ -26,7 +26,7 @@ type JudgeAssignmentsProps = {
 }
 
 export const JudgeAssignments = ({ competitionId, competitionName, refreshSession }: JudgeAssignmentsProps) => {
-  const dispatch = useDispatch()
+  const queryClient = useQueryClient()
   const [page, setPage] = useState(0)
   const [size, setSize] = useState(10)
   const [search, setSearch] = useState("")
@@ -50,7 +50,7 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
       }
       throw failure
     }
-    dispatch(invalidateJudgingChange(competitionId, { ranking: true }))
+    void invalidateJudgingChange(queryClient, competitionId)
     setNotice(t("reviewSaved"))
   }
 
@@ -70,7 +70,7 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
       }
       throw failure
     }
-    dispatch(invalidateJudgingChange(competitionId, { entries: true, ranking: true }))
+    void invalidateJudgingChange(queryClient, competitionId, { entries: true })
     setNotice(t("entryDisqualified"))
   }
 
@@ -84,7 +84,7 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
             type="button"
             aria-busy={query.isFetching}
             disabled={query.isFetching}
-            onClick={query.refetch}
+            onClick={() => void query.refetch()}
           >
             {t("refreshAssignments")}
           </button>
@@ -92,7 +92,7 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
       </div>
       {notice && <output className="notice">{notice}</output>}
       {query.isLoading && <output>{t("loadingJudgingAssignments")}</output>}
-      {query.isError && <LoadError retry={query.refetch}>{t("couldNotLoadJudgingAssignments")}</LoadError>}
+      {query.isError && <LoadError retry={() => void query.refetch()}>{t("couldNotLoadJudgingAssignments")}</LoadError>}
       {query.data && (
         <div className="grid gap-3">
           <div className="flex flex-wrap items-end gap-3">
