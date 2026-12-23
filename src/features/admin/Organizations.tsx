@@ -9,6 +9,7 @@ import {
   updateOrganization,
   type OrganizationRecord,
 } from "@/api/client"
+import { apiErrorMessage } from "@/api/errorMessages"
 import { t } from "@/i18n/messages"
 import { dangerButton, primaryButton, secondaryButton } from "@/shared/buttonStyles"
 
@@ -60,9 +61,10 @@ export const Organizations = () => {
       setNotice(success)
     } catch (failure) {
       setError(
-        failure instanceof ApiRequestError && failure.status === 409
-          ? t("organizationIsInUseOrNameExists")
-          : t("couldNotSaveOrganization"),
+        apiErrorMessage(failure, {
+          fallback: t("couldNotSaveOrganization"),
+          byStatus: { 409: t("organizationIsInUseOrNameExists") },
+        }),
       )
     } finally {
       setBusy(false)

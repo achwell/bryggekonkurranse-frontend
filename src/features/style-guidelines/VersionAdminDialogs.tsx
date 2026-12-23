@@ -5,6 +5,7 @@ import {
   setDefaultStyleVersion,
   uploadStyleGuidelineVersionSource,
 } from "@/api/client"
+import { apiErrorMessage } from "@/api/errorMessages"
 import { t } from "@/i18n/messages"
 import { EditDialog, InputError, nameValue, textValue } from "@/shared/forms/EditDialog"
 import { FieldLabel } from "@/shared/forms/FieldLabel"
@@ -113,14 +114,16 @@ export const VersionAdminDialogs = ({
                   if (failure.status === 409) {
                     refreshLists()
                   }
-                  if (failure.status === 422) {
-                    throw new InputError(t("styleSourceDoesNotMatch"))
-                  }
-                  if ([400, 415].includes(failure.status)) {
-                    throw new InputError(t("styleImportUnrecognized"))
-                  }
-                  if (failure.status === 413) {
-                    throw new InputError(t("styleImportTooLarge"))
+                  if ([400, 413, 415, 422].includes(failure.status)) {
+                    throw new InputError(
+                      apiErrorMessage(failure, {
+                        fallback: t("styleImportUnrecognized"),
+                        byStatus: {
+                          413: t("styleImportTooLarge"),
+                          422: t("styleSourceDoesNotMatch"),
+                        },
+                      }),
+                    )
                   }
                 }
                 throw failure

@@ -4,6 +4,7 @@ import { Controller, useForm } from "react-hook-form"
 import { z } from "zod"
 
 import { ApiRequestError, updateProfile } from "@/api/client"
+import { apiErrorMessage } from "@/api/errorMessages"
 import { zJudgeQualification } from "@/api/generated/zod.gen"
 import { localizedValidationError } from "@/features/auth/localCredentials"
 import { JudgeQualificationFields } from "@/features/judging/JudgeQualificationFields"
@@ -55,10 +56,10 @@ export const ProfileForm = ({ profile, judgeQualifications, onSaved }: ProfileFo
         setError("email", { message: t("thisEmailAddressIsAlreadyInUse") }, { shouldFocus: true })
         return
       }
-      const message =
-        failure instanceof ApiRequestError && failure.status === 400
-          ? t("checkTheProfileInformationBeforeSaving")
-          : t("couldNotSaveTheProfilePleaseTryAgain")
+      const message = apiErrorMessage(failure, {
+        fallback: t("couldNotSaveTheProfilePleaseTryAgain"),
+        byStatus: { 400: t("checkTheProfileInformationBeforeSaving") },
+      })
       setError("root", { message })
     }
   }

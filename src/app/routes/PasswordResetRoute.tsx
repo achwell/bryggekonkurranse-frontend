@@ -5,6 +5,7 @@ import { Link, useLocation, useNavigate } from "react-router"
 import { z } from "zod"
 
 import { ApiRequestError } from "@/api/client"
+import { apiErrorMessage } from "@/api/errorMessages"
 import { confirmPasswordReset, requestPasswordReset } from "@/api/generated"
 import { zPasswordResetConfirmation, zPasswordResetRequest } from "@/api/generated/zod.gen"
 import { useRouteSession } from "@/app/Layout"
@@ -79,13 +80,14 @@ export const Component = () => {
         setResult({ path, sent: true })
       }
     } catch (failure) {
-      if (confirming && failure instanceof ApiRequestError && failure.status === 400) {
-        setError("root", { message: t("thisLinkIsInvalidOrHasExpiredRequestA") })
-      } else if (!confirming && failure instanceof ApiRequestError && failure.status === 503) {
-        setError("root", { message: t("passwordResetIsTemporarilyUnavailable") })
-      } else {
-        setError("root", { message: t("somethingWentWrongPleaseTryAgain") })
-      }
+      setError("root", {
+        message: apiErrorMessage(failure, {
+          fallback: t("somethingWentWrongPleaseTryAgain"),
+          byStatus: confirming
+            ? { 400: t("thisLinkIsInvalidOrHasExpiredRequestA") }
+            : { 503: t("passwordResetIsTemporarilyUnavailable") },
+        }),
+      })
     }
   }
 

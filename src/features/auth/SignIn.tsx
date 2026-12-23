@@ -1,9 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
-import { Link, useLocation } from "react-router"
+import { Link } from "react-router"
 import { z } from "zod"
 
-import { ApiRequestError, login } from "@/api/client"
+import { login } from "@/api/client"
+import { apiErrorMessage } from "@/api/errorMessages"
 import { paths } from "@/app/paths"
 import { localizedValidationError } from "@/features/auth/localCredentials"
 import { t } from "@/i18n/messages"
@@ -19,11 +20,10 @@ type SignInValues = z.infer<typeof signInSchema>
 type SignInProps = {
   checkingSession: boolean
   refreshSession: () => Promise<void>
+  message?: string | null
 }
 
-export const SignIn = ({ checkingSession, refreshSession }: SignInProps) => {
-  const { state } = useLocation()
-  const message = typeof state?.message === "string" ? state.message : null
+export const SignIn = ({ checkingSession, refreshSession, message = null }: SignInProps) => {
   const {
     register,
     handleSubmit,
@@ -41,10 +41,10 @@ export const SignIn = ({ checkingSession, refreshSession }: SignInProps) => {
       await refreshSession()
     } catch (failure) {
       setError("root", {
-        message:
-          failure instanceof ApiRequestError && failure.status === 401
-            ? t("incorrectEmailAddressOrPassword")
-            : t("somethingWentWrongPleaseTryAgain"),
+        message: apiErrorMessage(failure, {
+          fallback: t("somethingWentWrongPleaseTryAgain"),
+          byStatus: { 401: t("incorrectEmailAddressOrPassword") },
+        }),
       })
     }
   }

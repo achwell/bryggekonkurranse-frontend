@@ -4,6 +4,7 @@ import { useForm } from "react-hook-form"
 import { z } from "zod"
 
 import { ApiRequestError } from "@/api/client"
+import { apiErrorMessage } from "@/api/errorMessages"
 import { localizedValidationError } from "@/features/auth/localCredentials"
 import { isSessionError } from "@/features/auth/sessionErrors"
 import { t } from "@/i18n/messages"
@@ -13,20 +14,16 @@ export class InputError extends Error {}
 
 const errorMessage = (failure: unknown, conflictMessage?: string) => {
   if (failure instanceof InputError) return failure.message
-  if (isSessionError(failure)) return t("youNoLongerHavePermissionToMakeThisChange")
-  if (failure instanceof ApiRequestError) {
-    switch (failure.status) {
-      case 400:
-        return t("checkTheFieldsAndTryAgain")
-      case 404:
-        return t("thisItemNoLongerExistsCloseTheFormAnd")
-      case 409:
-        return conflictMessage ?? t("thisNameOrVersionNameIsAlreadyInUse")
-      case 412:
-        return t("theVersionHasChangedSinceYouOpenedTheForm")
-    }
-  }
-  return t("couldNotSaveTheChangePleaseTryAgain")
+  return apiErrorMessage(failure, {
+    fallback: t("couldNotSaveTheChangePleaseTryAgain"),
+    session: t("youNoLongerHavePermissionToMakeThisChange"),
+    byStatus: {
+      400: t("checkTheFieldsAndTryAgain"),
+      404: t("thisItemNoLongerExistsCloseTheFormAnd"),
+      409: conflictMessage ?? t("thisNameOrVersionNameIsAlreadyInUse"),
+      412: t("theVersionHasChangedSinceYouOpenedTheForm"),
+    },
+  })
 }
 
 export const inputBox = "form-control"
