@@ -42,6 +42,25 @@ test("style guideline data is reused after remount while cached", async () => {
   second.unmount()
 })
 
+test("fresh style guideline data does not refetch on remount", async () => {
+  let calls = 0
+  vi.stubGlobal("fetch", async () => {
+    calls += 1
+    return new Response(JSON.stringify([{ id: "guideline-1", name: "Guide" }]), {
+      headers: { "content-type": "application/json" },
+    })
+  })
+
+  const first = renderHook(() => useStyleGuidelinesQuery(), { wrapper })
+  await waitFor(() => expect(first.result.current.data?.[0].id).toBe("guideline-1"))
+  first.unmount()
+  const second = renderHook(() => useStyleGuidelinesQuery(), { wrapper })
+  expect(second.result.current.data?.[0].id).toBe("guideline-1")
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  expect(calls).toBe(1)
+  second.unmount()
+})
+
 test("style guideline list refetches after collection invalidation", async () => {
   let calls = 0
   vi.stubGlobal("fetch", async () => {
