@@ -1,21 +1,20 @@
 import { useState } from "react"
+import type { ZodType } from "zod"
 
+import {
+  zJudgeQualification,
+  zSampleBody,
+  zSampleCarbonation,
+  zSampleClarity,
+  zSampleColor,
+  zSampleContainer,
+  zSampleFill,
+} from "@/api/generated/zod.gen"
 import { t } from "@/i18n/messages"
 import { inputBox, InputError, textValue } from "@/shared/forms/EditDialog"
 import { FieldLabel } from "@/shared/forms/FieldLabel"
 import { useIsMobile } from "@/shared/useIsMobile"
-import type {
-  CompletedJudgeSheet,
-  JudgeQualification,
-  JudgeSheet,
-  SampleBody,
-  SampleCarbonation,
-  SampleClarity,
-  SampleColor,
-  SampleContainer,
-  SampleFill,
-  StyleProfileData,
-} from "@/types"
+import type { CompletedJudgeSheet, JudgeSheet, StyleProfileData } from "@/types"
 
 import {
   bodyLabels,
@@ -28,6 +27,11 @@ import {
 } from "./judgeSheetOptions"
 
 export const readJudgeSheet = (form: FormData): JudgeSheet => {
+  const readEnum = <T extends string>(name: string, schema: ZodType<T>): T => {
+    const result = schema.safeParse(textValue(form, name))
+    if (!result.success) throw new InputError(t("checkTheFieldsAndTryAgain"))
+    return result.data
+  }
   const readCriterion = (key: (typeof criteria)[number]["key"]) => {
     const criterion = criteria.find((item) => item.key === key)!
     const description = textValue(form, `${key}Description`)
@@ -42,19 +46,19 @@ export const readJudgeSheet = (form: FormData): JudgeSheet => {
     return { score, description, deduction: deduction || null }
   }
   return {
-    qualification: textValue(form, "qualification") as JudgeQualification,
-    container: textValue(form, "container") as SampleContainer,
-    fill: textValue(form, "fill") as SampleFill,
+    qualification: readEnum("qualification", zJudgeQualification),
+    container: readEnum("container", zSampleContainer),
+    fill: readEnum("fill", zSampleFill),
     containerComment: textValue(form, "containerComment") || null,
     aroma: readCriterion("aroma"),
     appearance: readCriterion("appearance"),
-    color: textValue(form, "color") as SampleColor,
-    clarity: textValue(form, "clarity") as SampleClarity,
+    color: readEnum("color", zSampleColor),
+    clarity: readEnum("clarity", zSampleClarity),
     particles: form.has("particles"),
     flavor: readCriterion("flavor"),
     mouthfeel: readCriterion("mouthfeel"),
-    body: textValue(form, "body") as SampleBody,
-    carbonation: textValue(form, "carbonation") as SampleCarbonation,
+    body: readEnum("body", zSampleBody),
+    carbonation: readEnum("carbonation", zSampleCarbonation),
   }
 }
 
