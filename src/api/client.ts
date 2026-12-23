@@ -26,6 +26,8 @@ export {
   getCompetitionOrganizers,
   updateCompetitionOrganizers,
   listJudgeAssignments,
+  listJudgeAssignmentsPage,
+  listMyJudgeAssignments,
   removeJudgeAssignment,
   saveJudgeReview,
   createBeerEntry,
@@ -57,6 +59,7 @@ export {
   createUser,
   deleteUser,
   listUsers,
+  listUsersPage,
   updateUser,
   choosePicture,
   logout,
@@ -192,7 +195,10 @@ const errorCode = (payload: unknown): string | undefined => {
 }
 
 export const normalizeApiError = async (response: Response): Promise<ApiRequestError> => {
-  const body = await response.clone().text().catch(() => "")
+  const body = await response
+    .clone()
+    .text()
+    .catch(() => "")
   let payload: unknown = body
   if (body.trim()) {
     try {

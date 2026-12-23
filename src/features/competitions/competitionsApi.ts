@@ -1,6 +1,12 @@
-import { getCompetition, getCompetitionOrganizers, listCompetitions, listCompetitionsPage } from "@/api/client"
-import { client } from "@/api/generated/client.gen"
 import { useQuery, type QueryClient } from "@tanstack/react-query"
+
+import {
+  getCompetition,
+  getCompetitionOrganizers,
+  listCompetitions,
+  listCompetitionsPage,
+  listMyJudgeAssignments,
+} from "@/api/client"
 import type { CompetitionDetails } from "@/types"
 
 export const competitionListKeys = {
@@ -110,12 +116,11 @@ export const useJudgeAssignmentCompetitionIdsQuery = (enabled = true) =>
     queryKey: judgeAssignmentCompetitionIdsKey,
     enabled,
     queryFn: async ({ signal }): Promise<string[]> => {
-      const response = await client.get({
-        url: "/api/v1/competitions/my-judge-assignments",
+      const response = await listMyJudgeAssignments({
         signal,
         cache: "no-store",
         throwOnError: true,
       })
-      return response.data as string[]
+      return response.data
     },
   })

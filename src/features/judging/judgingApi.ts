@@ -1,6 +1,6 @@
-import { getJudgingWorkspace } from "@/api/client"
-import { client } from "@/api/generated/client.gen"
 import { useQuery, type QueryClient } from "@tanstack/react-query"
+
+import { getJudgingWorkspace, listJudgeAssignmentsPage } from "@/api/client"
 import type { JudgeAssignment, JudgingWorkspace, PagedList } from "@/types"
 
 type JudgeAssignmentsPageParams = {
@@ -14,25 +14,31 @@ type JudgeAssignmentsPageParams = {
 export const judgeAssignmentKeys = {
   all: ["judge-assignments"] as const,
   competition: (competitionId: string) => [...judgeAssignmentKeys.all, competitionId] as const,
-  page: (params: JudgeAssignmentsPageParams) => [...judgeAssignmentKeys.competition(params.competitionId), params] as const,
+  page: (params: JudgeAssignmentsPageParams) =>
+    [...judgeAssignmentKeys.competition(params.competitionId), params] as const,
 }
 
 export const invalidateJudgeAssignments = (queryClient: QueryClient, competitionId: string) =>
   queryClient.invalidateQueries({ queryKey: judgeAssignmentKeys.competition(competitionId) })
 
-export const useJudgeAssignmentsPageQuery = ({ competitionId, page, size, search, direction }: JudgeAssignmentsPageParams) =>
+export const useJudgeAssignmentsPageQuery = ({
+  competitionId,
+  page,
+  size,
+  search,
+  direction,
+}: JudgeAssignmentsPageParams) =>
   useQuery({
     queryKey: judgeAssignmentKeys.page({ competitionId, page, size, search, direction }),
     queryFn: async ({ signal }): Promise<PagedList<JudgeAssignment>> => {
-      const response = await client.get({
-        url: "/api/v1/competitions/{competitionId}/judge-assignments/page",
+      const response = await listJudgeAssignmentsPage({
         path: { competitionId },
         query: { page, size, sort: "name", direction, search },
         cache: "no-store",
         signal,
         throwOnError: true,
       })
-      return response.data as PagedList<JudgeAssignment>
+      return response.data
     },
   })
 
