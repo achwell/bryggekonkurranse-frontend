@@ -33,6 +33,8 @@ export const CompetitionDetailView = (props: Props) => {
     return "results"
   })
   const [statusChangeError, setStatusChangeError] = useState(false)
+  const [statusChangePending, setStatusChangePending] = useState(false)
+  const statusChangeInFlight = useRef(false)
   const today = useOsloToday()
   const tabRefs = useRef(new Map<string, HTMLButtonElement>())
   const tabs = getCompetitionTabs({
@@ -65,6 +67,20 @@ export const CompetitionDetailView = (props: Props) => {
       { status: "ARCHIVED", label: () => t("archiveCompetition") },
     ],
     ARCHIVED: [{ status: "COMPLETED", label: () => t("reopenCompetition") }],
+  }
+  const changeStatus = async (status: CompetitionStatus) => {
+    if (statusChangeInFlight.current) return
+    statusChangeInFlight.current = true
+    setStatusChangePending(true)
+    setStatusChangeError(false)
+    try {
+      await onStatusChange(status)
+    } catch {
+      setStatusChangeError(true)
+    } finally {
+      statusChangeInFlight.current = false
+      setStatusChangePending(false)
+    }
   }
 
   return (
@@ -128,11 +144,8 @@ export const CompetitionDetailView = (props: Props) => {
               key={status}
               type="button"
               className={secondaryButton}
-              disabled={disabled}
-              onClick={() => {
-                setStatusChangeError(false)
-                void onStatusChange(status).catch(() => setStatusChangeError(true))
-              }}
+              disabled={disabled || statusChangePending}
+              onClick={() => void changeStatus(status)}
             >
               {label()}
             </button>
