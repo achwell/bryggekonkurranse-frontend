@@ -51,7 +51,7 @@ export const Organizations = () => {
     }
   }, [])
 
-  const save = async (operation: () => Promise<unknown>, success: string) => {
+  const save = async (operation: () => Promise<unknown>, success: string): Promise<boolean> => {
     setBusy(true)
     setError("")
     setNotice("")
@@ -65,11 +65,12 @@ export const Organizations = () => {
             byStatus: { 409: t("organizationIsInUseOrNameExists") },
           }),
         )
-        return
+        return false
       }
 
       await refresh()
       setNotice(success)
+      return true
     } finally {
       setBusy(false)
     }
@@ -79,7 +80,11 @@ export const Organizations = () => {
     event.preventDefault()
     const nextName = name.trim()
     if (!nextName) return
-    await save(() => createOrganization(nextName, organizationNumber, logoDataUrl), t("organizationCreated"))
+    const saved = await save(
+      () => createOrganization(nextName, organizationNumber, logoDataUrl),
+      t("organizationCreated"),
+    )
+    if (!saved) return
     setName("")
     setOrganizationNumber("")
     setLogoDataUrl(null)
@@ -136,7 +141,7 @@ const OrganizationRow = ({
 }: {
   organization: OrganizationRecord
   busy: boolean
-  save: (operation: () => Promise<unknown>, success: string) => Promise<void>
+  save: (operation: () => Promise<unknown>, success: string) => Promise<boolean>
 }) => {
   const [name, setName] = useState(organization.name)
   const [organizationNumber, setOrganizationNumber] = useState(organization.organizationNumber)
