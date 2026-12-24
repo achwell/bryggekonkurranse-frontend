@@ -7,7 +7,7 @@ import { Window } from "happy-dom"
 import { createElement } from "react"
 import type { ReactNode } from "react"
 import { Link, MemoryRouter, useLocation } from "react-router"
-import { afterAll, afterEach, beforeAll, test } from "vitest"
+import { afterAll, afterEach, beforeAll, test, vi } from "vitest"
 
 import { readCatalog } from "../scripts/message-catalogs.mjs"
 
@@ -513,6 +513,56 @@ test("return to registration is disabled after the registration deadline", async
     ),
   )
   assert.equal(input(view.getByRole("button", { name: "Tilbake til påmelding" })).disabled, true)
+})
+
+test("disables competition status changes while saving and ignores repeated clicks", async () => {
+  let finishStatusChange: (() => void) | undefined
+  const onStatusChange = vi.fn(
+    () =>
+      new Promise<void>((resolve) => {
+        finishStatusChange = resolve
+      }),
+  )
+  const selected = competitionFixture({
+    id: "competition-1",
+    organizationId: "org",
+    organizerId: "organizer-1",
+    name: "Bryggecup",
+    status: "PLANNING",
+  })
+  const view = render(
+    withQueryClient(
+      createElement(
+        MemoryRouter,
+        null,
+        createElement(CompetitionDetailView, {
+          context: {
+            selected,
+            view: { kind: "detail", competition: selected },
+            profile: {
+              ...profileFixture,
+              organizations: [{ id: "org", name: "Demo", roles: ["ORGANIZER"], organizationNumber: "123456789" }],
+            },
+            onBack: () => {},
+            onEdit: () => {},
+            onStatusChange,
+            refreshSession: async () => {},
+          },
+        }),
+      ),
+    ),
+  )
+  const user = userEvent.setup()
+  const button = view.getByRole("button", { name: "Start påmelding" }) as HTMLButtonElement
+
+  await user.click(button)
+  assert.equal(button.disabled, true)
+  await user.dblClick(button)
+  assert.equal(onStatusChange.mock.calls.length, 1)
+  assert.ok(finishStatusChange)
+
+  finishStatusChange?.()
+  await waitFor(() => assert.equal(button.disabled, false))
 })
 
 for (const scenario of [
