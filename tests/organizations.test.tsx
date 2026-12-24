@@ -61,3 +61,22 @@ it("keeps organization form values when creation fails", async () => {
   expect(organizationNumber.value).toBe("123456789")
   expect(listOrganizations).toHaveBeenCalledTimes(1)
 })
+
+it("retries loading organizations after the initial request fails", async () => {
+  listOrganizations.mockRejectedValueOnce(new Error("Temporary failure")).mockResolvedValueOnce([
+    {
+      id: "org-1",
+      name: "Bryggelaget",
+      organizationNumber: "123456789",
+      logoDataUrl: null,
+      locked: false,
+    },
+  ])
+  const user = userEvent.setup()
+  render(<Organizations />)
+
+  await user.click(await screen.findByRole("button", { name: "Prøv igjen" }))
+
+  expect(await screen.findByDisplayValue("Bryggelaget")).toBeTruthy()
+  expect(listOrganizations).toHaveBeenCalledTimes(2)
+})

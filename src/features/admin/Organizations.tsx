@@ -12,6 +12,7 @@ import {
 import { apiErrorMessage } from "@/api/errorMessages"
 import { t } from "@/i18n/messages"
 import { dangerButton, primaryButton, secondaryButton } from "@/shared/buttonStyles"
+import { LoadError } from "@/shared/LoadError"
 
 export const Organizations = () => {
   const [organizations, setOrganizations] = useState<OrganizationRecord[]>([])
@@ -94,11 +95,7 @@ export const Organizations = () => {
     <section className="grid gap-5">
       <h1>{t("organizationAdministration")}</h1>
       {notice && <output className="notice">{notice}</output>}
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <LoadError retry={() => void refresh()}>{error}</LoadError>}
       <form className="flex flex-wrap items-end gap-3" onSubmit={create}>
         <label className="grid gap-1">
           {t("organizationName")}
