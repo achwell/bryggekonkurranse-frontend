@@ -175,6 +175,7 @@ export const AdminUsers = ({
       saved(!user.locked ? t("userLocked") : t("userUnlocked"))
     } catch (error_) {
       if (isSessionError(error_)) accessLost()
+      else if (error_ instanceof ApiRequestError && error_.status === 404) saved(t("thisUserNoLongerExists"))
       else setNotice(t("couldNotUpdateUserLock"))
     } finally {
       setUpdatingLockId(undefined)
