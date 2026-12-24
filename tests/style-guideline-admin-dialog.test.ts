@@ -1,11 +1,11 @@
 // @vitest-environment node
 
 import assert from "node:assert/strict"
-import { afterAll, afterEach, beforeAll, test } from "vitest"
 
 import { Window } from "happy-dom"
 import { createElement } from "react"
 import { createServer } from "vite"
+import { afterAll, afterEach, beforeAll, test } from "vitest"
 
 import { readCatalog } from "../scripts/message-catalogs.mjs"
 
@@ -145,6 +145,44 @@ test("collection dialog creates a collection and refreshes the list and selectio
   assert.deepEqual(createCall.body, { name: "Test collection", beverageType: "MEAD" })
   assert.deepEqual(selected, ["refresh", "collection-new"])
   assert.deepEqual(notices, ["Samlingen er opprettet."])
+})
+
+test("collection dialogs reject an invalid beverage type before calling the API", async () => {
+  for (const editor of [
+    { kind: "createGuideline" as const },
+    {
+      kind: "editGuideline" as const,
+      guideline: {
+        id: "collection-1",
+        name: "Test collection",
+        beverageType: "BEER" as const,
+        versions: [],
+        isDefault: false as const,
+      },
+    },
+  ]) {
+    cleanup()
+    calls = []
+    mockStyleGuidelineApi(() => ({ id: "collection-new" }))
+    const view = render(createElement(CollectionAdminDialogs, defaults(editor)))
+    const user = userEvent.setup()
+    if (editor.kind === "createGuideline") {
+      await user.type(view.getByRole("textbox", { name: /samlingsnavn/i }), "Test collection")
+    }
+    const beverageType = view.getByRole("combobox", { name: /drikketype/i }) as HTMLSelectElement
+    const invalidOption = document.createElement("option")
+    invalidOption.value = "INVALID"
+    invalidOption.textContent = "Invalid"
+    beverageType.append(invalidOption)
+    await user.selectOptions(beverageType, "INVALID")
+    await user.click(view.getByRole("button", { name: "Lagre" }))
+
+    await waitFor(() => assert.match(view.getByRole("alert").textContent ?? "", /feltene/i))
+    assert.equal(
+      calls.some(({ method }) => method !== "GET"),
+      false,
+    )
+  }
 })
 
 test("version dialog copies categories when creating a version", async () => {
