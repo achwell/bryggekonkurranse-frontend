@@ -35,6 +35,7 @@ export const ProfilePictureSettings: FC<ProfilePictureSettingsProps> = ({
   const helpId = useId()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
+  const [notice, setNotice] = useState("")
   const {
     register,
     handleSubmit,
@@ -48,21 +49,30 @@ export const ProfilePictureSettings: FC<ProfilePictureSettingsProps> = ({
   const save = async (change: () => Promise<unknown>) => {
     setSaving(true)
     setError("")
+    setNotice("")
     try {
-      await change()
-      await onSaved()
-    } catch (failure) {
-      setError(
-        apiErrorMessage(failure, {
-          fallback: t("couldNotSaveTheProfilePicturePleaseTryAgain"),
-          byStatus: {
-            400: t("chooseAValidPngOrJpegImageUpTo"),
-            409: t("uploadACustomPictureBeforeSelectingIt"),
-            413: t("theImageFileMustBeNoLargerThan2"),
-            415: t("useAPngOrJpegImage"),
-          },
-        }),
-      )
+      try {
+        await change()
+      } catch (failure) {
+        setError(
+          apiErrorMessage(failure, {
+            fallback: t("couldNotSaveTheProfilePicturePleaseTryAgain"),
+            byStatus: {
+              400: t("chooseAValidPngOrJpegImageUpTo"),
+              409: t("uploadACustomPictureBeforeSelectingIt"),
+              413: t("theImageFileMustBeNoLargerThan2"),
+              415: t("useAPngOrJpegImage"),
+            },
+          }),
+        )
+        return
+      }
+      setNotice(t("profilePictureUpdated"))
+      try {
+        await onSaved()
+      } catch {
+        setError(t("profilePictureUpdatedButProfileCouldNotBeRefreshed"))
+      }
     } finally {
       setSaving(false)
     }
@@ -121,6 +131,7 @@ export const ProfilePictureSettings: FC<ProfilePictureSettingsProps> = ({
           {t("uploadAndShowPicture")}
         </button>
       </form>
+      {notice && <output className="notice">{notice}</output>}
       {error && (
         <p className="error" role="alert">
           {error}
