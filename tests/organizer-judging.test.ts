@@ -40,6 +40,7 @@ dom.HTMLDialogElement.prototype.close = function () {
 }
 
 let OrganizerJudging: typeof import("../src/features/judging/OrganizerJudging.tsx").OrganizerJudging
+let parseJudgingStage: typeof import("../src/features/judging/RoundEditor.tsx").parseJudgingStage
 let act: typeof import("@testing-library/react").act
 let render: typeof import("@testing-library/react").render
 let cleanup: typeof import("@testing-library/react").cleanup
@@ -64,6 +65,7 @@ beforeAll(async () => {
   ;({ setLanguage } = await import("../src/i18n/language.ts"))
   setLanguage("nb")
   ;({ OrganizerJudging } = await import("../src/features/judging/OrganizerJudging.tsx"))
+  ;({ parseJudgingStage } = await import("../src/features/judging/RoundEditor.tsx"))
   ;({ CompetitionResults } = await import("../src/features/results/CompetitionResults.tsx"))
 })
 
@@ -74,6 +76,11 @@ afterEach(() => {
 
 afterAll(async () => {
   await dom.happyDOM.close()
+})
+
+test("rejects an invalid judging stage value", () => {
+  assert.equal(parseJudgingStage("INVALID_STAGE"), undefined)
+  assert.equal(parseJudgingStage("CATEGORY_FINAL"), "CATEGORY_FINAL")
 })
 
 const fixture = (): JudgingWorkspace => ({
