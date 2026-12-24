@@ -957,6 +957,43 @@ test("retries loading a published round after a result page request fails", asyn
   assert.equal(pageRequests, 2)
 })
 
+test("sends one published round search request after rapid typing", async () => {
+  const { FlightResultsList } = await import("../src/features/results/FlightResultsList.tsx")
+  const roundId = "123e4567-e89b-12d3-a456-426614174000"
+  const requests: URL[] = []
+  globalThis.fetch = async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    const url = new URL(request.url)
+    requests.push(url)
+    if (url.pathname.endsWith(`/results/rounds/${roundId}/page`)) {
+      return Response.json({ items: [], page: 0, size: 10, totalItems: 0, totalPages: 0 })
+    }
+    return Response.json({ headerName: "X-CSRF-TOKEN", token: "test-token" })
+  }
+  const view = render(
+    createElement(
+      QueryClientProvider,
+      { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) },
+      createElement(FlightResultsList, {
+        competitionId: "competition-1",
+        ownEntries: new Set<string>(),
+        results: [{ id: roundId, name: "Finale", results: [], resultCount: 1, categoryReviews: [], myResults: [] }],
+      }),
+    ),
+  )
+
+  await userEvent.setup().click(view.getByText("Finale", { selector: "summary" }))
+  await waitFor(() => assert.equal(requests.filter((url) => url.pathname.endsWith(`/results/rounds/${roundId}/page`)).length, 1))
+  await userEvent.setup().type(view.getByRole("searchbox"), "pils")
+  await waitFor(() => assert.ok(requests.some((url) => url.searchParams.get("search") === "pils")))
+  await new Promise((resolve) => setTimeout(resolve, 350))
+
+  assert.equal(
+    requests.filter((url) => url.searchParams.get("search") !== null && url.searchParams.get("search") !== "").length,
+    1,
+  )
+})
+
 test("published flights keep the same rankings while sharing controls review rows and PDF links", async () => {
   const { CompetitionResults } = await import("../src/features/results/CompetitionResults.tsx")
   const style = fixture().entries[0].style
