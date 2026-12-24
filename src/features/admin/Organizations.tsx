@@ -12,6 +12,7 @@ import {
 import { apiErrorMessage } from "@/api/errorMessages"
 import { t } from "@/i18n/messages"
 import { dangerButton, primaryButton, secondaryButton } from "@/shared/buttonStyles"
+import { LoadError } from "@/shared/LoadError"
 
 export const Organizations = () => {
   const [organizations, setOrganizations] = useState<OrganizationRecord[]>([])
@@ -51,21 +52,26 @@ export const Organizations = () => {
     }
   }, [])
 
-  const save = async (operation: () => Promise<unknown>, success: string) => {
+  const save = async (operation: () => Promise<unknown>, success: string): Promise<boolean> => {
     setBusy(true)
     setError("")
     setNotice("")
     try {
-      await operation()
+      try {
+        await operation()
+      } catch (failure) {
+        setError(
+          apiErrorMessage(failure, {
+            fallback: t("couldNotSaveOrganization"),
+            byStatus: { 409: t("organizationIsInUseOrNameExists") },
+          }),
+        )
+        return false
+      }
+
       await refresh()
       setNotice(success)
-    } catch (failure) {
-      setError(
-        apiErrorMessage(failure, {
-          fallback: t("couldNotSaveOrganization"),
-          byStatus: { 409: t("organizationIsInUseOrNameExists") },
-        }),
-      )
+      return true
     } finally {
       setBusy(false)
     }
@@ -75,7 +81,11 @@ export const Organizations = () => {
     event.preventDefault()
     const nextName = name.trim()
     if (!nextName) return
-    await save(() => createOrganization(nextName, organizationNumber, logoDataUrl), t("organizationCreated"))
+    const saved = await save(
+      () => createOrganization(nextName, organizationNumber, logoDataUrl),
+      t("organizationCreated"),
+    )
+    if (!saved) return
     setName("")
     setOrganizationNumber("")
     setLogoDataUrl(null)
@@ -85,11 +95,7 @@ export const Organizations = () => {
     <section className="grid gap-5">
       <h1>{t("organizationAdministration")}</h1>
       {notice && <output className="notice">{notice}</output>}
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <LoadError retry={() => void refresh()}>{error}</LoadError>}
       <form className="flex flex-wrap items-end gap-3" onSubmit={create}>
         <label className="grid gap-1">
           {t("organizationName")}
@@ -132,7 +138,7 @@ const OrganizationRow = ({
 }: {
   organization: OrganizationRecord
   busy: boolean
-  save: (operation: () => Promise<unknown>, success: string) => Promise<void>
+  save: (operation: () => Promise<unknown>, success: string) => Promise<boolean>
 }) => {
   const [name, setName] = useState(organization.name)
   const [organizationNumber, setOrganizationNumber] = useState(organization.organizationNumber)

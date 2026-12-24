@@ -1,25 +1,19 @@
 import { useState } from "react"
 
+import { zCarbonation, zSweetness } from "@/api/generated/zod.gen"
 import { t } from "@/i18n/messages"
 import { formatStyleCode } from "@/shared/formatStyleCode"
 import { EditDialog, inputBox, InputError, nameValue, textValue } from "@/shared/forms/EditDialog"
 import { FieldLabel } from "@/shared/forms/FieldLabel"
 import { LoadError } from "@/shared/LoadError"
-import type {
-  BeerEntryDetails,
-  BeerEntryWrite,
-  Carbonation,
-  EntryFieldOptions,
-  EntryFieldValue,
-  Sweetness,
-} from "@/types"
+import type { BeerEntryDetails, BeerEntryWrite, EntryFieldOptions, EntryFieldValue } from "@/types"
 
 import { useEntryStyleFieldsQuery, useEntryStylesQuery } from "./beerEntriesApi"
 import { displayFieldValue, isBasicStyleField } from "./entryFieldLabels"
 import { EntryProductionDetails } from "./EntryProductionDetails"
 import { EntryStyleSelector } from "./EntryStyleSelector"
 
-const measurements = (form: FormData, isBeer: boolean, required: boolean) => {
+export const measurements = (form: FormData, isBeer: boolean, required: boolean) => {
   const abv = textValue(form, "abv")
   if (isBeer) {
     const ibu = textValue(form, "ibu")
@@ -33,13 +27,23 @@ const measurements = (form: FormData, isBeer: boolean, required: boolean) => {
   }
 
   const productionDate = textValue(form, "productionDate")
-  const sweetness = textValue(form, "sweetness") as Sweetness
-  const carbonation = textValue(form, "carbonation") as Carbonation
+  const sweetness = textValue(form, "sweetness")
+  const carbonation = textValue(form, "carbonation")
   if (!required && !abv && !productionDate && !sweetness && !carbonation) return {}
   if (!abv || !productionDate || !sweetness || !carbonation) {
     throw new InputError(t("completeAbvProductionDateSweetnessAndCarbonation"))
   }
-  return { abv: Number(abv), productionDate, sweetness, carbonation }
+  const parsedSweetness = zSweetness.safeParse(sweetness)
+  const parsedCarbonation = zCarbonation.safeParse(carbonation)
+  if (!parsedSweetness.success || !parsedCarbonation.success) {
+    throw new InputError(t("completeAbvProductionDateSweetnessAndCarbonation"))
+  }
+  return {
+    abv: Number(abv),
+    productionDate,
+    sweetness: parsedSweetness.data,
+    carbonation: parsedCarbonation.data,
+  }
 }
 
 const StyleEntryFields = ({ options, saved }: { options: EntryFieldOptions; saved?: EntryFieldValue[] }) => (

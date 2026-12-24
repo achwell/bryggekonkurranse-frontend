@@ -9,7 +9,9 @@ import { DisqualificationNotice } from "@/shared/DisqualificationNotice"
 import { formatStyleCode } from "@/shared/formatStyleCode"
 import { EditDialog, InputError } from "@/shared/forms/EditDialog"
 import { LoadError } from "@/shared/LoadError"
+import { parseSortDirection } from "@/shared/sortDirection"
 import { ServerPagination } from "@/shared/tables/ServerPagination"
+import { useDebouncedValue } from "@/shared/useDebouncedValue"
 import { useOsloToday } from "@/shared/useOsloToday"
 import type { BeerEntryDetails, CompetitionDetails } from "@/types"
 
@@ -35,8 +37,9 @@ export const BeerEntries = ({
   const [page, setPage] = useState(0)
   const [size, setSize] = useState(10)
   const [search, setSearch] = useState("")
+  const debouncedSearch = useDebouncedValue(search)
   const [direction, setDirection] = useState<"asc" | "desc">("asc")
-  const query = useBeerEntriesPageQuery({ competitionId, page, size, search, direction })
+  const query = useBeerEntriesPageQuery({ competitionId, page, size, search: debouncedSearch, direction })
   const [editor, setEditor] = useState<Editor>()
   const [notice, setNotice] = useState("")
   const closeEditor = () => setEditor(undefined)
@@ -94,8 +97,11 @@ export const BeerEntries = ({
               <select
                 value={direction}
                 onChange={(event) => {
-                  setDirection(event.target.value as "asc" | "desc")
-                  setPage(0)
+                  const nextDirection = parseSortDirection(event.target.value)
+                  if (nextDirection) {
+                    setDirection(nextDirection)
+                    setPage(0)
+                  }
                 }}
               >
                 <option value="asc">↑</option>

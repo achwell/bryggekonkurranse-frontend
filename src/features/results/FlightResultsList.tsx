@@ -7,7 +7,10 @@ import { t } from "@/i18n/messages"
 import { secondaryButton } from "@/shared/buttonStyles"
 import { formatDate } from "@/shared/formatDate"
 import { stageLabels } from "@/shared/judgingStage"
+import { LoadError } from "@/shared/LoadError"
+import { parseSortDirection } from "@/shared/sortDirection"
 import { ServerPagination } from "@/shared/tables/ServerPagination"
+import { useDebouncedValue } from "@/shared/useDebouncedValue"
 import type { OwnBeerResult } from "@/types"
 
 import type { FlightResult } from "./flightResults"
@@ -80,10 +83,11 @@ const PagedFlightTable = ({
   const [page, setPage] = useState(0)
   const [size, setSize] = useState(10)
   const [search, setSearch] = useState("")
+  const querySearch = useDebouncedValue(search)
   const [sort, setSort] = useState("rank")
   const [direction, setDirection] = useState<"asc" | "desc">("asc")
   const query = useCompetitionRoundResultsPageQuery(
-    { competitionId, roundId: flight.id, page, size, search, sort, direction },
+    { competitionId, roundId: flight.id, page, size, search: querySearch, sort, direction },
     paginated && active,
   )
   const results = paginated ? query.data?.items ?? [] : flight.results
@@ -101,12 +105,18 @@ const PagedFlightTable = ({
           <label>{t("sortBy")} <select value={sort} onChange={(event) => { setSort(event.target.value); setPage(0) }}>
             <option value="rank">{t("rank")}</option><option value="name">{t("name")}</option><option value="score">{t("averageScore")}</option>
           </select></label>
-          <label>{t(direction === "asc" ? "ascending" : "descending")} <select value={direction} onChange={(event) => { setDirection(event.target.value as "asc" | "desc"); setPage(0) }}>
+          <label>{t(direction === "asc" ? "ascending" : "descending")} <select value={direction} onChange={(event) => {
+            const nextDirection = parseSortDirection(event.target.value)
+            if (nextDirection) {
+              setDirection(nextDirection)
+              setPage(0)
+            }
+          }}>
             <option value="asc">↑</option><option value="desc">↓</option>
           </select></label>
         </div>
       )}
-      {query.isError && <p role="alert">{t("couldNotLoadResults")}</p>}
+      {query.isError && <LoadError retry={() => void query.refetch()}>{t("couldNotLoadResults")}</LoadError>}
       {query.isLoading && paginated && <output>{t("loadingResults")}</output>}
       {results.length > 0 ? (
         <ResultTable results={results} caption={caption} ownEntries={ownEntries} reviewsByEntry={pageReviews} expandedEntries={expandedEntries} onExpandedEntriesChange={onExpandedEntriesChange} />

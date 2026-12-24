@@ -39,7 +39,9 @@ const setup = async () => {
   installMessages("nb", await readCatalog("nb"))
   const { EntryStyleSelector } = await server.ssrLoadModule("/src/features/competitions/EntryStyleSelector.tsx")
   const { EntryProductionDetails } = await server.ssrLoadModule("/src/features/competitions/EntryProductionDetails.tsx")
-  return { EntryStyleSelector, EntryProductionDetails, render, userEvent }
+  const { measurements } = await server.ssrLoadModule("/src/features/competitions/BeerEntryEditor.tsx")
+  const { InputError } = await server.ssrLoadModule("/src/shared/forms/EditDialog.tsx")
+  return { EntryStyleSelector, EntryProductionDetails, measurements, InputError, render, userEvent }
 }
 
 test("EntryStyleSelector searches grouped styles and reports selection", async () => {
@@ -153,4 +155,19 @@ test("EntryProductionDetails renders cider production fields", async () => {
   assert.equal((view.getByRole("combobox", { name: /Sødme/ }) as HTMLSelectElement).value, "SEMI_DRY")
   assert.equal((view.getByRole("combobox", { name: /Karbonering/ }) as HTMLSelectElement).value, "SPARKLING")
   assert.equal(view.queryByRole("spinbutton", { name: /IBU/ }), null)
+})
+
+test("measurements rejects invalid cider sweetness and carbonation values", async () => {
+  const { measurements, InputError } = await setup()
+  for (const [field, value] of [
+    ["sweetness", "INVALID_SWEETNESS"],
+    ["carbonation", "INVALID_CARBONATION"],
+  ]) {
+    const form = new FormData()
+    form.set("abv", "6.2")
+    form.set("productionDate", "2026-02-03")
+    form.set("sweetness", field === "sweetness" ? value : "SEMI_DRY")
+    form.set("carbonation", field === "carbonation" ? value : "SPARKLING")
+    assert.throws(() => measurements(form, false, true), InputError, `${field} should be validated`)
+  }
 })

@@ -1,5 +1,6 @@
 import { useState } from "react"
 
+import { zJudgingStage } from "@/api/generated/zod.gen"
 import { getLocale } from "@/i18n/language"
 import { t } from "@/i18n/messages"
 import { EditDialog, inputBox, InputError, nameValue } from "@/shared/forms/EditDialog"
@@ -15,7 +16,6 @@ import type {
   JudgingWorkspace,
 } from "@/types"
 
-import { sampleCode, siteLabel } from "./JudgingDetails"
 import {
   allEntriesHaveScores,
   availableEntriesForRound,
@@ -25,6 +25,7 @@ import {
   suggestAdvancements,
   totalEligibleScores,
 } from "./advancement"
+import { sampleCode, siteLabel } from "./JudgingDetails"
 
 type Props = {
   workspace: JudgingWorkspace
@@ -34,14 +35,17 @@ type Props = {
   onClose: () => void
 }
 
+export const parseJudgingStage = (value: string): JudgingStage | undefined => {
+  const parsed = zJudgingStage.safeParse(value)
+  return parsed.success ? parsed.data : undefined
+}
+
 export const RoundEditor = ({ workspace, competition, versions, onSave, onClose }: Props) => {
   const activeEntries = workspace.entries.filter((entry) => !entry.disqualificationComment)
   const [stage, setStage] = useState<JudgingStage>(competition.judgingStages[0])
   const [siteId, setSiteId] = useState("")
   const stages = competition.judgingStages
-  const sitesByCategory = new Map(
-    workspace.sites.map((site) => [`${site.versionId}:${site.categoryNumber}`, site]),
-  )
+  const sitesByCategory = new Map(workspace.sites.map((site) => [`${site.versionId}:${site.categoryNumber}`, site]))
   const roundModel = buildJudgingRoundModel(workspace.rounds)
   const { roundsByStage, entryIdsByStage } = roundModel
   const categorySite = (entry: JudgingEntry) =>
@@ -78,14 +82,14 @@ export const RoundEditor = ({ workspace, competition, versions, onSave, onClose 
     scheduledEntryIds: scheduled,
     overallFinal: chosenStage === "OVERALL_FINAL",
   })
-  const scoreTotals = new Map(
-    source.map((entry) => [
-      entry.id,
-      totalEligibleScores(entry.assignments, previousIds),
-    ]),
-  )
+  const scoreTotals = new Map(source.map((entry) => [entry.id, totalEligibleScores(entry.assignments, previousIds)]))
   const scoreFor = (entryId: string) => scoreTotals.get(entryId) ?? { total: 0, count: 0 }
-  const missingScores = index > 0 && !allEntriesHaveScores(source.map((entry) => entry.id), scoreTotals)
+  const missingScores =
+    index > 0 &&
+    !allEntriesHaveScores(
+      source.map((entry) => entry.id),
+      scoreTotals,
+    )
 
   const suggested = new Set<string>()
   let tie = false
@@ -126,8 +130,11 @@ export const RoundEditor = ({ workspace, competition, versions, onSave, onClose 
               className={inputBox}
               value={chosenStage}
               onChange={(event) => {
-                setStage(event.target.value as JudgingStage)
-                setSiteId("")
+                const nextStage = parseJudgingStage(event.target.value)
+                if (nextStage) {
+                  setStage(nextStage)
+                  setSiteId("")
+                }
               }}
             >
               {availableStages.map((item) => (
@@ -186,7 +193,7 @@ export const RoundEditor = ({ workspace, competition, versions, onSave, onClose 
                   <span>
                     {entry.name} · {entry.style.categoryName} · {sampleCode(entry.id)}
                     {index > 0 &&
-                    score.count > 0 &&
+                      score.count > 0 &&
                       ` · ${t("roundAverageValue", {
                         average: new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 4 }).format(
                           score.total / score.count,

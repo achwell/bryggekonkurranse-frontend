@@ -4,8 +4,9 @@ import {
   setDefaultStyleGuideline,
   updateStyleGuideline,
 } from "@/api/client"
+import { zBeverageType } from "@/api/generated/zod.gen"
 import { t } from "@/i18n/messages"
-import { EditDialog, inputBox, nameValue, textValue } from "@/shared/forms/EditDialog"
+import { EditDialog, inputBox, InputError, nameValue, textValue } from "@/shared/forms/EditDialog"
 import { FieldLabel } from "@/shared/forms/FieldLabel"
 import type { BeverageType } from "@/types"
 
@@ -37,6 +38,12 @@ const BeverageTypeField = ({ value = "BEER" }: { value?: BeverageType }) => (
   </label>
 )
 
+const beverageTypeValue = (form: FormData): BeverageType => {
+  const parsed = zBeverageType.safeParse(textValue(form, "beverageType"))
+  if (!parsed.success) throw new InputError(t("checkTheFieldsAndTryAgain"))
+  return parsed.data
+}
+
 export const CollectionAdminDialogs = ({ editor, guidelines, close, select, setNotice, refreshLists, run }: Props) => {
   switch (editor.kind) {
     case "createGuideline":
@@ -49,7 +56,7 @@ export const CollectionAdminDialogs = ({ editor, guidelines, close, select, setN
               const { data } = await createStyleGuideline({
                 body: {
                   name: nameValue(form, "name"),
-                  beverageType: textValue(form, "beverageType") as BeverageType,
+                  beverageType: beverageTypeValue(form),
                 },
                 throwOnError: true,
               })
@@ -96,7 +103,7 @@ export const CollectionAdminDialogs = ({ editor, guidelines, close, select, setN
                 path: { guidelineId: editor.guideline.id },
                 body: {
                   name: nameValue(form, "name"),
-                  beverageType: textValue(form, "beverageType") as BeverageType,
+                  beverageType: beverageTypeValue(form),
                 },
                 throwOnError: true,
               })

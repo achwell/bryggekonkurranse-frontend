@@ -65,6 +65,31 @@ export const UserEditor = ({ user, onSaved, onCancel, onAccessLost, organization
   const formRoles = useWatch({ control, name: "roles" })
   const organizationMember = useWatch({ control, name: "organizationMember" })
 
+  const handleFailure = (
+    failure: unknown,
+    emailConflict: boolean,
+    fallback = t("couldNotSaveTheUserCheckTheInformationAnd"),
+  ) => {
+    if (isSessionError(failure)) {
+      onAccessLost()
+      return
+    }
+    if (emailConflict && failure instanceof ApiRequestError && failure.status === 409) {
+      setError(
+        "profile.email",
+        { message: apiErrorMessage(failure, { fallback: t("thisEmailAddressIsAlreadyInUse") }) },
+        { shouldFocus: true },
+      )
+      return
+    }
+    setError("root", {
+      message: apiErrorMessage(failure, {
+        fallback,
+        byStatus: { 404: t("thisUserNoLongerExists") },
+      }),
+    })
+  }
+
   const submit = async ({
     password,
     profile,
@@ -88,34 +113,27 @@ export const UserEditor = ({ user, onSaved, onCancel, onAccessLost, organization
           },
           throwOnError: true,
         })
-        await setOrganizationMembership(organizationId, user.id, selectedRoles, organizationMember)
       } else {
         await createUser({
           body: { password, profile },
           throwOnError: true,
         })
       }
-      onSaved(user ? t("userUpdated") : t("userCreated"))
     } catch (failure) {
-      if (isSessionError(failure)) {
-        onAccessLost()
-        return
-      }
-      if (failure instanceof ApiRequestError && failure.status === 409) {
-        setError(
-          "profile.email",
-          { message: apiErrorMessage(failure, { fallback: t("thisEmailAddressIsAlreadyInUse") }) },
-          { shouldFocus: true },
-        )
-        return
-      }
-      setError("root", {
-        message: apiErrorMessage(failure, {
-          fallback: t("couldNotSaveTheUserCheckTheInformationAnd"),
-          byStatus: { 404: t("thisUserNoLongerExists") },
-        }),
-      })
+      handleFailure(failure, true)
+      return
     }
+
+    if (user) {
+      try {
+        await setOrganizationMembership(organizationId, user.id, roles, organizationMember)
+      } catch (failure) {
+        handleFailure(failure, false, t("userProfileUpdatedButOrganizationMembershipCouldNotBeSaved"))
+        return
+      }
+    }
+
+    onSaved(user ? t("userUpdated") : t("userCreated"))
   }
 
   return (

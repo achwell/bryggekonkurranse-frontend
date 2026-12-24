@@ -12,7 +12,9 @@ import { EditDialog, inputBox, InputError, textValue } from "@/shared/forms/Edit
 import { FieldLabel } from "@/shared/forms/FieldLabel"
 import { stageLabels } from "@/shared/judgingStage"
 import { LoadError } from "@/shared/LoadError"
+import { parseSortDirection } from "@/shared/sortDirection"
 import { ServerPagination } from "@/shared/tables/ServerPagination"
+import { useDebouncedValue } from "@/shared/useDebouncedValue"
 import type { JudgeAssignment } from "@/types"
 
 import { JudgeReviewDialog } from "./JudgeReviewDialog"
@@ -30,8 +32,9 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
   const [page, setPage] = useState(0)
   const [size, setSize] = useState(10)
   const [search, setSearch] = useState("")
+  const debouncedSearch = useDebouncedValue(search)
   const [direction, setDirection] = useState<"asc" | "desc">("asc")
-  const query = useJudgeAssignmentsPageQuery({ competitionId, page, size, search, direction })
+  const query = useJudgeAssignmentsPageQuery({ competitionId, page, size, search: debouncedSearch, direction })
   const [editing, setEditing] = useState<JudgeAssignment>()
   const [disqualifying, setDisqualifying] = useState<JudgeAssignment>()
   const [notice, setNotice] = useState("")
@@ -112,8 +115,11 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
               <select
                 value={direction}
                 onChange={(event) => {
-                  setDirection(event.target.value as "asc" | "desc")
-                  setPage(0)
+                  const nextDirection = parseSortDirection(event.target.value)
+                  if (nextDirection) {
+                    setDirection(nextDirection)
+                    setPage(0)
+                  }
                 }}
               >
                 <option value="asc">↑</option>
