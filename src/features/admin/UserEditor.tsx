@@ -65,7 +65,11 @@ export const UserEditor = ({ user, onSaved, onCancel, onAccessLost, organization
   const formRoles = useWatch({ control, name: "roles" })
   const organizationMember = useWatch({ control, name: "organizationMember" })
 
-  const handleFailure = (failure: unknown, emailConflict: boolean) => {
+  const handleFailure = (
+    failure: unknown,
+    emailConflict: boolean,
+    fallback = t("couldNotSaveTheUserCheckTheInformationAnd"),
+  ) => {
     if (isSessionError(failure)) {
       onAccessLost()
       return
@@ -80,7 +84,7 @@ export const UserEditor = ({ user, onSaved, onCancel, onAccessLost, organization
     }
     setError("root", {
       message: apiErrorMessage(failure, {
-        fallback: t("couldNotSaveTheUserCheckTheInformationAnd"),
+        fallback,
         byStatus: { 404: t("thisUserNoLongerExists") },
       }),
     })
@@ -124,7 +128,7 @@ export const UserEditor = ({ user, onSaved, onCancel, onAccessLost, organization
       try {
         await setOrganizationMembership(organizationId, user.id, roles, organizationMember)
       } catch (failure) {
-        handleFailure(failure, false)
+        handleFailure(failure, false, t("userProfileUpdatedButOrganizationMembershipCouldNotBeSaved"))
         return
       }
     }

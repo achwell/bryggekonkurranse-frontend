@@ -68,6 +68,9 @@ it("does not show an email conflict when organization membership update returns 
   await user.click(screen.getByRole("button", { name: "Lagre endringer" }))
 
   expect(await screen.findByRole("alert")).toBeTruthy()
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "Brukerprofilen er oppdatert, men organisasjonstilhørigheten ble ikke lagret.",
+  )
   expect(screen.queryByText(/E-postadressen er allerede i bruk/)).toBeNull()
   expect(screen.getByLabelText(/E-postadresse/).getAttribute("aria-invalid")).not.toBe("true")
   expect(updateUser).toHaveBeenCalledOnce()
