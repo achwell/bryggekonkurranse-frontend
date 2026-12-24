@@ -56,16 +56,20 @@ export const Organizations = () => {
     setError("")
     setNotice("")
     try {
-      await operation()
+      try {
+        await operation()
+      } catch (failure) {
+        setError(
+          apiErrorMessage(failure, {
+            fallback: t("couldNotSaveOrganization"),
+            byStatus: { 409: t("organizationIsInUseOrNameExists") },
+          }),
+        )
+        return
+      }
+
       await refresh()
       setNotice(success)
-    } catch (failure) {
-      setError(
-        apiErrorMessage(failure, {
-          fallback: t("couldNotSaveOrganization"),
-          byStatus: { 409: t("organizationIsInUseOrNameExists") },
-        }),
-      )
     } finally {
       setBusy(false)
     }
