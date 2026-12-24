@@ -7,6 +7,7 @@ import { t } from "@/i18n/messages"
 import { secondaryButton } from "@/shared/buttonStyles"
 import { formatDate } from "@/shared/formatDate"
 import { stageLabels } from "@/shared/judgingStage"
+import { LoadError } from "@/shared/LoadError"
 import { parseSortDirection } from "@/shared/sortDirection"
 import { ServerPagination } from "@/shared/tables/ServerPagination"
 import type { OwnBeerResult } from "@/types"
@@ -113,7 +114,7 @@ const PagedFlightTable = ({
           </select></label>
         </div>
       )}
-      {query.isError && <p role="alert">{t("couldNotLoadResults")}</p>}
+      {query.isError && <LoadError retry={() => void query.refetch()}>{t("couldNotLoadResults")}</LoadError>}
       {query.isLoading && paginated && <output>{t("loadingResults")}</output>}
       {results.length > 0 ? (
         <ResultTable results={results} caption={caption} ownEntries={ownEntries} reviewsByEntry={pageReviews} expandedEntries={expandedEntries} onExpandedEntriesChange={onExpandedEntriesChange} />

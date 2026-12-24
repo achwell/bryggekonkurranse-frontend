@@ -916,6 +916,47 @@ test("loads published round rankings from server pages and lets the user change 
   assert.equal(requests.at(-1)?.searchParams.get("page"), "0")
 })
 
+test("retries loading a published round after a result page request fails", async () => {
+  const { FlightResultsList } = await import("../src/features/results/FlightResultsList.tsx")
+  const style = fixture().entries[0].style
+  const roundId = "123e4567-e89b-12d3-a456-426614174000"
+  let pageRequests = 0
+  globalThis.fetch = async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    if (new URL(request.url).pathname.endsWith(`/results/rounds/${roundId}/page`)) {
+      pageRequests++
+      if (pageRequests === 1) return Response.json({ message: "Temporary failure" }, { status: 503 })
+      return Response.json({
+        items: [{ entryId: "entry-1", rank: 1, name: "Vinnerøl", style, averageScore: 45, reviewCount: 2 }],
+        page: 0,
+        size: 10,
+        totalItems: 1,
+        totalPages: 1,
+      })
+    }
+    return Response.json({ headerName: "X-CSRF-TOKEN", token: "test-token" })
+  }
+  const view = render(
+    createElement(
+      QueryClientProvider,
+      { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) },
+      createElement(FlightResultsList, {
+        competitionId: "competition-1",
+        ownEntries: new Set<string>(),
+        results: [{ id: roundId, name: "Finale", results: [], resultCount: 1, categoryReviews: [], myResults: [] }],
+      }),
+    ),
+  )
+
+  await userEvent.setup().click(view.getByText("Finale", { selector: "summary" }))
+  await view.findByRole("button", { name: "Prøv igjen" })
+  assert.equal(pageRequests, 1)
+
+  await userEvent.setup().click(view.getByRole("button", { name: "Prøv igjen" }))
+  assert.ok(await view.findByText("Vinnerøl"))
+  assert.equal(pageRequests, 2)
+})
+
 test("published flights keep the same rankings while sharing controls review rows and PDF links", async () => {
   const { CompetitionResults } = await import("../src/features/results/CompetitionResults.tsx")
   const style = fixture().entries[0].style
