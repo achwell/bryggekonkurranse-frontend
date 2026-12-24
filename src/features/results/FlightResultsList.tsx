@@ -1,5 +1,5 @@
 import clsx from "clsx"
-import { type ReactNode, useEffect, useState } from "react"
+import { type ReactNode, useState } from "react"
 
 import { JudgeSheetSummary } from "@/features/judging/JudgeSheetSummary"
 import { getLanguage } from "@/i18n/language"
@@ -10,6 +10,7 @@ import { stageLabels } from "@/shared/judgingStage"
 import { LoadError } from "@/shared/LoadError"
 import { parseSortDirection } from "@/shared/sortDirection"
 import { ServerPagination } from "@/shared/tables/ServerPagination"
+import { useDebouncedValue } from "@/shared/useDebouncedValue"
 import type { OwnBeerResult } from "@/types"
 
 import type { FlightResult } from "./flightResults"
@@ -82,16 +83,9 @@ const PagedFlightTable = ({
   const [page, setPage] = useState(0)
   const [size, setSize] = useState(10)
   const [search, setSearch] = useState("")
-  const [querySearch, setQuerySearch] = useState("")
+  const querySearch = useDebouncedValue(search)
   const [sort, setSort] = useState("rank")
   const [direction, setDirection] = useState<"asc" | "desc">("asc")
-  useEffect(() => {
-    const timeout = window.setTimeout(() => {
-      setQuerySearch(search)
-      setPage(0)
-    }, 300)
-    return () => window.clearTimeout(timeout)
-  }, [search])
   const query = useCompetitionRoundResultsPageQuery(
     { competitionId, roundId: flight.id, page, size, search: querySearch, sort, direction },
     paginated && active,
@@ -107,7 +101,7 @@ const PagedFlightTable = ({
     <div className="grid gap-3">
       {paginated && (
         <div className="flex flex-wrap items-end gap-3">
-          <label>{t("searchEntries")} <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+          <label>{t("searchEntries")} <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(0) }} /></label>
           <label>{t("sortBy")} <select value={sort} onChange={(event) => { setSort(event.target.value); setPage(0) }}>
             <option value="rank">{t("rank")}</option><option value="name">{t("name")}</option><option value="score">{t("averageScore")}</option>
           </select></label>

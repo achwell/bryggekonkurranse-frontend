@@ -994,6 +994,72 @@ test("sends one published round search request after rapid typing", async () => 
   )
 })
 
+test("sends one beer entry search request after rapid typing", async () => {
+  const { BeerEntries } = await import("../src/features/competitions/BeerEntries.tsx")
+  const requests: URL[] = []
+  globalThis.fetch = async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    const url = new URL(request.url)
+    if (url.pathname.endsWith("/entries/page")) requests.push(url)
+    return Response.json({ items: [], page: 0, size: 10, totalItems: 0, totalPages: 0 })
+  }
+  const view = render(
+    withQueryClient(
+      createElement(BeerEntries, {
+        competition: {
+          id: "competition-1",
+          name: "Competition",
+          openToAllBrewers: true,
+          status: "REGISTRATION",
+          styleVersions: [],
+          coOrganizerIds: [],
+          judgingStages: [],
+          preliminaryAdvances: 1,
+          categoryFinalAdvances: 1,
+          shareCategoryReviews: false,
+          showJudgeNames: false,
+          hasEntries: true,
+          hasJudgingBeenDone: false,
+          readyForJudging: false,
+        },
+        refreshSession: async () => {},
+      }),
+    ),
+  )
+
+  await userEvent.setup().type(await view.findByRole("searchbox"), "lager")
+  await waitFor(() => assert.ok(requests.some((url) => url.searchParams.get("search") === "lager")))
+  await new Promise((resolve) => setTimeout(resolve, 350))
+
+  assert.equal(requests.filter((url) => (url.searchParams.get("search") ?? "") !== "").length, 1)
+})
+
+test("sends one judge assignment search request after rapid typing", async () => {
+  const { JudgeAssignments } = await import("../src/features/judging/JudgeAssignments.tsx")
+  const requests: URL[] = []
+  globalThis.fetch = async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    const url = new URL(request.url)
+    if (url.pathname.endsWith("/judge-assignments/page")) requests.push(url)
+    return Response.json({ items: [], page: 0, size: 10, totalItems: 0, totalPages: 0 })
+  }
+  const view = render(
+    withQueryClient(
+      createElement(JudgeAssignments, {
+        competitionId: "competition-1",
+        competitionName: "Competition",
+        refreshSession: async () => {},
+      }),
+    ),
+  )
+
+  await userEvent.setup().type(await view.findByRole("searchbox"), "lager")
+  await waitFor(() => assert.ok(requests.some((url) => url.searchParams.get("search") === "lager")))
+  await new Promise((resolve) => setTimeout(resolve, 350))
+
+  assert.equal(requests.filter((url) => (url.searchParams.get("search") ?? "") !== "").length, 1)
+})
+
 test("published flights keep the same rankings while sharing controls review rows and PDF links", async () => {
   const { CompetitionResults } = await import("../src/features/results/CompetitionResults.tsx")
   const style = fixture().entries[0].style
