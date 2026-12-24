@@ -1,6 +1,6 @@
 import { t } from "@/i18n/messages"
-import { secondaryButton } from "@/shared/buttonStyles"
 import { EditDialog } from "@/shared/forms/EditDialog"
+import { LoadError } from "@/shared/LoadError"
 import { CheckboxSelectionButtons } from "@/shared/forms/SelectionButtons"
 
 import { useCompetitionOrganizersQuery } from "./competitionsApi"
@@ -25,16 +25,7 @@ export const CompetitionOrganizersEditor = ({
     >
       <p>{t("organizerAccessExplanation")}</p>
       {query.isLoading && <output>{t("loadingOrganizers")}</output>}
-      {query.isError && (
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="error" role="alert">
-            {t("couldNotLoadOrganizers")}
-          </p>
-          <button type="button" className={secondaryButton} onClick={() => void query.refetch()}>
-            {t("tryAgain")}
-          </button>
-        </div>
-      )}
+      {query.isError && <LoadError retry={() => void query.refetch()}>{t("couldNotLoadOrganizers")}</LoadError>}
       {data?.candidates.length === 0 && <p>{t("noOrganizersAvailable")}</p>}
       {!!data?.candidates.length && <CheckboxSelectionButtons name="organizerId" />}
       {data?.candidates.map((candidate) => (

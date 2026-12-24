@@ -12,6 +12,7 @@ import { installMessages } from "../src/i18n/messages"
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 let Competitions: typeof import("../src/features/competitions/Competitions").Competitions
+let CompetitionOrganizersEditor: typeof import("../src/features/competitions/CompetitionOrganizersEditor").CompetitionOrganizersEditor
 
 beforeAll(async () => {
   installMessages(
@@ -19,6 +20,7 @@ beforeAll(async () => {
     JSON.parse(await readFile(`${process.cwd()}/../backend/src/main/resources/i18n/nb.json`, "utf8")),
   )
   ;({ Competitions } = await import("../src/features/competitions/Competitions"))
+  ;({ CompetitionOrganizersEditor } = await import("../src/features/competitions/CompetitionOrganizersEditor"))
 })
 
 beforeEach(() => {
@@ -36,6 +38,32 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+})
+
+test("retries loading competition organizers after a request fails", async () => {
+  let requests = 0
+  vi.stubGlobal("fetch", async () => {
+    requests++
+    if (requests === 1) return Response.json({ message: "Temporary failure" }, { status: 503 })
+    return Response.json({ candidates: [{ id: "123e4567-e89b-12d3-a456-426614174000", name: "Ola arrangør", active: true }], selectedIds: [] })
+  })
+  const view = render(
+    createElement(
+      QueryClientProvider,
+      { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) },
+      createElement(CompetitionOrganizersEditor, {
+        competitionId: "competition-1",
+        onClose: () => {},
+        onSave: async () => {},
+      }),
+    ),
+  )
+  const user = userEvent.setup()
+
+  await user.click(await view.findByRole("button", { name: "Prøv igjen" }))
+
+  expect(await view.findByText("Ola arrangør")).toBeTruthy()
+  expect(requests).toBe(2)
 })
 
 test("competition judging is available only to authorised organisers", async () => {
