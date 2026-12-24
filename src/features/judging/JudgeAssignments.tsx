@@ -12,6 +12,7 @@ import { EditDialog, inputBox, InputError, textValue } from "@/shared/forms/Edit
 import { FieldLabel } from "@/shared/forms/FieldLabel"
 import { stageLabels } from "@/shared/judgingStage"
 import { LoadError } from "@/shared/LoadError"
+import { parseSortDirection } from "@/shared/sortDirection"
 import { ServerPagination } from "@/shared/tables/ServerPagination"
 import type { JudgeAssignment } from "@/types"
 
@@ -112,8 +113,11 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
               <select
                 value={direction}
                 onChange={(event) => {
-                  setDirection(event.target.value as "asc" | "desc")
-                  setPage(0)
+                  const nextDirection = parseSortDirection(event.target.value)
+                  if (nextDirection) {
+                    setDirection(nextDirection)
+                    setPage(0)
+                  }
                 }}
               >
                 <option value="asc">↑</option>

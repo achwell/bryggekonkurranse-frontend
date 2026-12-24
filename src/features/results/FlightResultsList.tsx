@@ -7,6 +7,7 @@ import { t } from "@/i18n/messages"
 import { secondaryButton } from "@/shared/buttonStyles"
 import { formatDate } from "@/shared/formatDate"
 import { stageLabels } from "@/shared/judgingStage"
+import { parseSortDirection } from "@/shared/sortDirection"
 import { ServerPagination } from "@/shared/tables/ServerPagination"
 import type { OwnBeerResult } from "@/types"
 
@@ -101,7 +102,13 @@ const PagedFlightTable = ({
           <label>{t("sortBy")} <select value={sort} onChange={(event) => { setSort(event.target.value); setPage(0) }}>
             <option value="rank">{t("rank")}</option><option value="name">{t("name")}</option><option value="score">{t("averageScore")}</option>
           </select></label>
-          <label>{t(direction === "asc" ? "ascending" : "descending")} <select value={direction} onChange={(event) => { setDirection(event.target.value as "asc" | "desc"); setPage(0) }}>
+          <label>{t(direction === "asc" ? "ascending" : "descending")} <select value={direction} onChange={(event) => {
+            const nextDirection = parseSortDirection(event.target.value)
+            if (nextDirection) {
+              setDirection(nextDirection)
+              setPage(0)
+            }
+          }}>
             <option value="asc">↑</option><option value="desc">↓</option>
           </select></label>
         </div>

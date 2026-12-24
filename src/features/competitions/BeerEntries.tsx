@@ -9,6 +9,7 @@ import { DisqualificationNotice } from "@/shared/DisqualificationNotice"
 import { formatStyleCode } from "@/shared/formatStyleCode"
 import { EditDialog, InputError } from "@/shared/forms/EditDialog"
 import { LoadError } from "@/shared/LoadError"
+import { parseSortDirection } from "@/shared/sortDirection"
 import { ServerPagination } from "@/shared/tables/ServerPagination"
 import { useOsloToday } from "@/shared/useOsloToday"
 import type { BeerEntryDetails, CompetitionDetails } from "@/types"
@@ -94,8 +95,11 @@ export const BeerEntries = ({
               <select
                 value={direction}
                 onChange={(event) => {
-                  setDirection(event.target.value as "asc" | "desc")
-                  setPage(0)
+                  const nextDirection = parseSortDirection(event.target.value)
+                  if (nextDirection) {
+                    setDirection(nextDirection)
+                    setPage(0)
+                  }
                 }}
               >
                 <option value="asc">↑</option>
