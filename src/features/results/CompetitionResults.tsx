@@ -11,6 +11,7 @@ import { formatDateTime } from "@/shared/formatDate"
 import { EditDialog } from "@/shared/forms/EditDialog"
 import { LoadError } from "@/shared/LoadError"
 import { ServerPagination } from "@/shared/tables/ServerPagination"
+import { useDebouncedValue } from "@/shared/useDebouncedValue"
 
 import { flightResults } from "./flightResults"
 import { FlightResultsList } from "./FlightResultsList"
@@ -46,13 +47,14 @@ export const CompetitionResults = ({
   const [resultPage, setResultPage] = useState(0)
   const [resultPageSize, setResultPageSize] = useState(25)
   const [resultSearch, setResultSearch] = useState("")
+  const debouncedResultSearch = useDebouncedValue(resultSearch)
   const [resultSort, setResultSort] = useState<"rank" | "name">("rank")
   const [resultDirection, setResultDirection] = useState<"asc" | "desc">("asc")
   const resultPageQuery = useCompetitionResultsPageQuery({
     competitionId,
     page: resultPage,
     size: resultPageSize,
-    search: resultSearch,
+    search: debouncedResultSearch,
     sort: resultSort,
     direction: resultDirection,
   })
