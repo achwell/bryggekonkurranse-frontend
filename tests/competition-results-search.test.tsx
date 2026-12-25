@@ -47,3 +47,31 @@ test("sends one published-results search request after rapid typing", async () =
 
   await waitFor(() => expect(searches).toEqual(["", "porter"]))
 })
+
+test("shows a loading message while the published results page is pending", async () => {
+  let finishPageRequest: ((response: Response) => void) | undefined
+  const pendingPage = new Promise<Response>((resolve) => {
+    finishPageRequest = resolve
+  })
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    const url = new URL(request.url)
+    if (url.pathname === "/api/v1/competitions/competition-1/results/page") return pendingPage
+    if (url.pathname === "/api/v1/competitions/competition-1/results") {
+      return Response.json({ publishedAt: "2026-12-25T12:00:00Z", results: [], unscoredEntries: 0 })
+    }
+    throw new Error(`Unexpected request: ${request.method} ${url.pathname}`)
+  })
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+
+  render(
+    <QueryClientProvider client={queryClient}>
+      <CompetitionResults competitionId="competition-1" canPublish={false} refreshSession={async () => {}} />
+    </QueryClientProvider>,
+  )
+
+  await screen.findByText(/25\. desember 2026/)
+  expect(screen.getByText("Laster resultatlisten …")).toBeTruthy()
+  finishPageRequest?.(Response.json({ items: [], page: 0, size: 25, totalItems: 0, totalPages: 0 }))
+  await waitFor(() => expect(screen.queryByText("Laster resultatlisten …")).toBeNull())
+})

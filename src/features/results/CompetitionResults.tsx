@@ -127,6 +127,7 @@ export const CompetitionResults = ({
                   {t("downloadAllJudgingSheetsPdf")}
                 </a>
               )}
+              {!draft && resultPageQuery.isFetching && <output>{t("loadingResults")}</output>}
               {!draft && (resultPageQuery.data?.totalItems ?? 0) > 0 && (
                 <details className="rounded-xl border border-line-subtle bg-white p-3">
                   <summary className="cursor-pointer font-semibold">{t("publishedResults")}</summary>
