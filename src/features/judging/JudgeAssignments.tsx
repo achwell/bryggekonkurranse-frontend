@@ -129,7 +129,11 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
             <span className="text-sm">{query.data.totalItems}</span>
           </div>
           {query.data.totalItems === 0 ? (
-            <p>{t("youHaveNoAssignedEntriesInThisCompetition")}</p>
+            <p>
+              {debouncedSearch.trim()
+                ? t("noAssignedEntriesMatchSearch")
+                : t("youHaveNoAssignedEntriesInThisCompetition")}
+            </p>
           ) : (
             <ul className="grid gap-3">
               {query.data.items.map((assignment) => (

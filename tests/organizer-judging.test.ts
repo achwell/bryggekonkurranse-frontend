@@ -1099,6 +1099,33 @@ test("sends one judge assignment search request after rapid typing", async () =>
   assert.equal(requests.filter((url) => (url.searchParams.get("search") ?? "") !== "").length, 1)
 })
 
+test("shows an empty state when the judge assignment search has no matches", async () => {
+  const { JudgeAssignments } = await import("../src/features/judging/JudgeAssignments.tsx")
+  globalThis.fetch = async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    const url = new URL(request.url)
+    if (url.pathname.endsWith("/judge-assignments/page")) {
+      const search = url.searchParams.get("search") ?? ""
+      return Response.json({ items: [], page: 0, size: 10, totalItems: search ? 0 : 1, totalPages: search ? 0 : 1 })
+    }
+    return Response.json({ headerName: "X-CSRF-TOKEN", token: "test-token" })
+  }
+  const view = render(
+    withQueryClient(
+      createElement(JudgeAssignments, {
+        competitionId: "competition-1",
+        competitionName: "Competition",
+        refreshSession: async () => {},
+      }),
+    ),
+  )
+
+  await userEvent.setup().type(await view.findByRole("searchbox"), "lager")
+
+  assert.ok(await view.findByText("Ingen tildelte bidrag samsvarer med søket."))
+  assert.equal(view.queryByText("Du har ingen tildelte bidrag i denne konkurransen."), null)
+})
+
 test("published flights keep the same rankings while sharing controls review rows and PDF links", async () => {
   const { CompetitionResults } = await import("../src/features/results/CompetitionResults.tsx")
   const style = fixture().entries[0].style
