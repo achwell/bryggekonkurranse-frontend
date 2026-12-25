@@ -95,6 +95,7 @@ export const BeerEntryEditor = ({ competitionId, entry, conflictMessage, onSave,
   const options = useEntryStylesQuery(competitionId)
   const [styleId, setStyleId] = useState(entry?.style.styleId ?? "")
   const customFields = useEntryStyleFieldsQuery(styleId ? { competitionId, styleId, entryId: entry?.id } : undefined)
+  const [retryingCustomFields, setRetryingCustomFields] = useState(false)
   const fieldOptions = customFields.data
   const original = entry?.style
   const sameStyle = original?.styleId === styleId
@@ -105,6 +106,15 @@ export const BeerEntryEditor = ({ competitionId, entry, conflictMessage, onSave,
   const isBeer = beverageType === "BEER"
   const requireMeasurements = !!beverageType && (!sameStyle || entry?.abv != null)
   const ready = options.data && options.data.length > 0 && !options.isError
+
+  const retryCustomFields = async () => {
+    setRetryingCustomFields(true)
+    try {
+      await customFields.refetch()
+    } finally {
+      setRetryingCustomFields(false)
+    }
+  }
 
   return (
     <EditDialog
@@ -147,9 +157,22 @@ export const BeerEntryEditor = ({ competitionId, entry, conflictMessage, onSave,
         selectedStyleId={styleId}
         onSelect={setStyleId}
       />
-      {customFields.isFetching && !fieldOptions && <output>{t("loadingStyleSpecificFields")}</output>}
-      {customFields.isError && (
-        <LoadError retry={customFields.refetch}>{t("couldNotLoadTheStyleSpecificFields")}</LoadError>
+      {customFields.isFetching && !fieldOptions && (
+        <output role="status" aria-live="polite" className="inline-flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="size-4 animate-spin rounded-full border-2 border-line-control border-t-malt-400"
+          />
+          {t("loadingStyleSpecificFields")}
+        </output>
+      )}
+      {(customFields.isError || retryingCustomFields) && (
+        <LoadError
+          retry={() => void retryCustomFields()}
+          disabled={customFields.isFetching || retryingCustomFields}
+        >
+          {t("couldNotLoadTheStyleSpecificFields")}
+        </LoadError>
       )}
       {!!fieldOptions?.fields.length && (
         <StyleEntryFields key={styleId} options={fieldOptions} saved={sameStyle ? entry?.customFields : undefined} />
