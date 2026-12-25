@@ -77,6 +77,66 @@ it.each([
   expect(screen.queryByText("Kunne ikke oppdatere brukerens låsestatus.")).toBeNull()
 })
 
+it.each([
+  { locked: false, button: "Lås ola@example.test" },
+  { locked: true, button: "Lås opp ola@example.test" },
+])("shows a clear error when $button fails on the server", async ({ locked, button }) => {
+  const user = userEvent.setup()
+  vi.stubGlobal(
+    "fetch",
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = input instanceof Request ? input : new Request(input, init)
+      const url = new URL(request.url)
+      if (url.pathname === "/api/v1/auth/csrf") {
+        return Response.json({ headerName: "X-CSRF-TOKEN", token: "test-token" })
+      }
+      if (request.method === "GET" && url.pathname === "/api/v1/admin/users/page") {
+        return Response.json({
+          items: [
+            {
+              id: "user-1",
+              displayName: "Ola Nordmann",
+              roles: ["BREWER"],
+              organizations: [],
+              profile: {
+                first_name: "Ola",
+                last_name: "Nordmann",
+                email: "ola@example.test",
+                address: "Testveien 1",
+                zip: "0123",
+                city: "Oslo",
+                phone: "+47 999 99 999",
+              },
+              locked,
+            },
+          ],
+          page: 0,
+          size: 10,
+          totalItems: 1,
+          totalPages: 1,
+        })
+      }
+      if (request.method === "PUT" && url.pathname === "/api/v1/admin/users/user-1/lock") {
+        return Response.json({ message: "Unexpected server failure" }, { status: 500 })
+      }
+      throw new Error(`Unexpected request: ${request.method} ${url.pathname}`)
+    },
+  )
+  const { AdminUsers } = await import("../src/features/admin/AdminUsers")
+
+  render(
+    <MemoryRouter>
+      <AdminUsers currentUserId="admin" isMaster refreshSession={async () => {}} />
+    </MemoryRouter>,
+  )
+
+  await user.click(await screen.findByRole("button", { name: button }))
+
+  expect((await screen.findByRole("alert")).textContent).toBe("Kunne ikke endre kontolåsen. Prøv igjen.")
+  expect(screen.queryByText("Brukeren er låst.")).toBeNull()
+  expect(screen.queryByText("Brukeren er låst opp.")).toBeNull()
+})
+
 it("sends one user search request after rapid typing", async () => {
   const searches: string[] = []
   vi.stubGlobal(

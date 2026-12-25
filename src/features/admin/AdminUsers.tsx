@@ -40,6 +40,7 @@ export const AdminUsers = ({
     accessLost?: boolean
   }>()
   const [notice, setNotice] = useState("")
+  const [lockError, setLockError] = useState("")
   const [deleteError, setDeleteError] = useState("")
   const [deleting, setDeleting] = useState(false)
   const [updatingJudgeId, setUpdatingJudgeId] = useState<string>()
@@ -173,13 +174,15 @@ export const AdminUsers = ({
 
   const toggleLocked = async (user: AdminUser) => {
     setUpdatingLockId(user.id)
+    setLockError("")
+    setNotice("")
     try {
       await setUserLocked(user.id, !user.locked)
       saved(!user.locked ? t("userLocked") : t("userUnlocked"))
     } catch (error_) {
       if (isSessionError(error_)) accessLost()
       else if (error_ instanceof ApiRequestError && error_.status === 404) saved(t("thisUserNoLongerExists"))
-      else setNotice(t("couldNotUpdateUserLock"))
+      else setLockError(t("couldNotUpdateUserLock"))
     } finally {
       setUpdatingLockId(undefined)
     }
@@ -248,6 +251,11 @@ export const AdminUsers = ({
           </button>
         )}
         {notice && <output className="notice mb-4 block">{notice}</output>}
+        {lockError && (
+          <p className="error mb-4" role="alert">
+            {lockError}
+          </p>
+        )}
         {!active && <output>{t("loadingUsers")}</output>}
         {active?.error && (
           <>
