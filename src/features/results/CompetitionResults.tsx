@@ -11,6 +11,7 @@ import { formatDateTime } from "@/shared/formatDate"
 import { EditDialog } from "@/shared/forms/EditDialog"
 import { LoadError } from "@/shared/LoadError"
 import { ServerPagination } from "@/shared/tables/ServerPagination"
+import { useDebouncedValue } from "@/shared/useDebouncedValue"
 
 import { flightResults } from "./flightResults"
 import { FlightResultsList } from "./FlightResultsList"
@@ -46,13 +47,14 @@ export const CompetitionResults = ({
   const [resultPage, setResultPage] = useState(0)
   const [resultPageSize, setResultPageSize] = useState(25)
   const [resultSearch, setResultSearch] = useState("")
+  const debouncedResultSearch = useDebouncedValue(resultSearch)
   const [resultSort, setResultSort] = useState<"rank" | "name">("rank")
   const [resultDirection, setResultDirection] = useState<"asc" | "desc">("asc")
   const resultPageQuery = useCompetitionResultsPageQuery({
     competitionId,
     page: resultPage,
     size: resultPageSize,
-    search: resultSearch,
+    search: debouncedResultSearch,
     sort: resultSort,
     direction: resultDirection,
   })
@@ -125,7 +127,10 @@ export const CompetitionResults = ({
                   {t("downloadAllJudgingSheetsPdf")}
                 </a>
               )}
-              {!draft && (resultPageQuery.data?.totalItems ?? 0) > 0 && (
+              {!draft && resultPageQuery.isFetching && <output>{t("loadingResults")}</output>}
+              {!draft &&
+                resultPageQuery.data &&
+                (resultPageQuery.data.totalItems > 0 || debouncedResultSearch.trim()) && (
                 <details className="rounded-xl border border-line-subtle bg-white p-3">
                   <summary className="cursor-pointer font-semibold">{t("publishedResults")}</summary>
                   <div className="mt-3">
@@ -163,13 +168,17 @@ export const CompetitionResults = ({
                     {resultPageQuery.isError && (
                       <LoadError retry={() => void resultPageQuery.refetch()}>{t("couldNotLoadResults")}</LoadError>
                     )}
-                    <ResultTable
-                      results={resultPageQuery.data?.items ?? []}
-                      caption={t("publishedResults")}
-                      ownEntries={ownEntries}
-                      showStage
-                    />
-                    {resultPageQuery.data && (
+                    {resultPageQuery.data.totalItems === 0 ? (
+                      <p>{t("noPublishedResultsMatchSearch")}</p>
+                    ) : (
+                      <ResultTable
+                        results={resultPageQuery.data.items}
+                        caption={t("publishedResults")}
+                        ownEntries={ownEntries}
+                        showStage
+                      />
+                    )}
+                    {resultPageQuery.data.totalItems > 0 && (
                       <ServerPagination
                         page={resultPageQuery.data.page}
                         totalPages={resultPageQuery.data.totalPages}

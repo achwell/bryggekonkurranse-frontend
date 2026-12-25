@@ -5,6 +5,7 @@ import { ApiRequestError, deleteUser, listUsersPage, setJudgeActive, setUserLock
 import { isSessionError } from "@/features/auth/sessionErrors"
 import { t } from "@/i18n/messages"
 import { dangerButton, primaryButton, secondaryButton } from "@/shared/buttonStyles"
+import { useDebouncedValue } from "@/shared/useDebouncedValue"
 import type { AdminUser } from "@/types"
 
 import { UserEditor } from "./UserEditor"
@@ -39,6 +40,7 @@ export const AdminUsers = ({
     accessLost?: boolean
   }>()
   const [notice, setNotice] = useState("")
+  const [actionError, setActionError] = useState("")
   const [deleteError, setDeleteError] = useState("")
   const [deleting, setDeleting] = useState(false)
   const [updatingJudgeId, setUpdatingJudgeId] = useState<string>()
@@ -48,17 +50,19 @@ export const AdminUsers = ({
   const active = result?.request === request ? result : undefined
   const requestedSize = Number(searchParams.get("size"))
   const pageSize = [10, 25, 50, 100].includes(requestedSize) ? requestedSize : 10
+  const requestedPage = Math.max(0, Number(searchParams.get("side") ?? "1") - 1)
+  const [sortColumn, sortDirection] = (searchParams.get("sortering") ?? "displayName.asc").split(".")
+  const roles = searchParams.get("roller") ?? ""
+  const search = searchParams.get("sok") ?? ""
+  const debouncedSearch = useDebouncedValue(search)
 
   useEffect(() => {
     const controller = new AbortController()
-    const requestedPage = Math.max(0, Number(searchParams.get("side") ?? "1") - 1)
-    const [sortColumn, sortDirection] = (searchParams.get("sortering") ?? "displayName.asc").split(".")
-    const roles = searchParams.get("roller") ?? ""
     void listUsersPage({
       query: {
         page: Number.isSafeInteger(requestedPage) ? requestedPage : 0,
         size: pageSize,
-        search: searchParams.get("sok") ?? "",
+        search: debouncedSearch,
         roles,
         sort: sortColumn === "email" ? "email" : "displayName",
         direction: sortDirection === "desc" ? "desc" : "asc",
@@ -91,7 +95,7 @@ export const AdminUsers = ({
         })
       })
     return () => controller.abort()
-  }, [request, searchParams, pageSize])
+  }, [request, requestedPage, pageSize, debouncedSearch, roles, sortColumn, sortDirection])
 
   useEffect(() => {
     if (view.kind !== "list" || !active || !returnFocus.current) {
@@ -113,6 +117,7 @@ export const AdminUsers = ({
 
   const saved = (message: string) => {
     setNotice(message)
+    setActionError("")
     if (view.kind === "edit" && view.user.id === currentUserId) {
       void refreshSession().catch(() => {})
     }
@@ -122,6 +127,7 @@ export const AdminUsers = ({
 
   const accessLost = () => {
     setNotice("")
+    setActionError("")
     close()
     setResult({ request, accessLost: true, error: t("youDoNotHaveAccessToUserAdministration") })
     void refreshSession().catch(() => {})
@@ -148,6 +154,8 @@ export const AdminUsers = ({
 
   const toggleJudgeActive = async (user: AdminUser) => {
     setUpdatingJudgeId(user.id)
+    setActionError("")
+    setNotice("")
     try {
       await setJudgeActive({
         path: { id: user.id },
@@ -161,7 +169,7 @@ export const AdminUsers = ({
       } else if (error_ instanceof ApiRequestError && error_.status === 404) {
         saved(t("thisUserNoLongerExists"))
       } else {
-        setNotice(t("couldNotUpdateJudgeStatus"))
+        setActionError(t("couldNotUpdateJudgeStatus"))
       }
     } finally {
       setUpdatingJudgeId(undefined)
@@ -170,13 +178,15 @@ export const AdminUsers = ({
 
   const toggleLocked = async (user: AdminUser) => {
     setUpdatingLockId(user.id)
+    setActionError("")
+    setNotice("")
     try {
       await setUserLocked(user.id, !user.locked)
       saved(!user.locked ? t("userLocked") : t("userUnlocked"))
     } catch (error_) {
       if (isSessionError(error_)) accessLost()
       else if (error_ instanceof ApiRequestError && error_.status === 404) saved(t("thisUserNoLongerExists"))
-      else setNotice(t("couldNotUpdateUserLock"))
+      else setActionError(t("couldNotUpdateUserLock"))
     } finally {
       setUpdatingLockId(undefined)
     }
@@ -245,6 +255,11 @@ export const AdminUsers = ({
           </button>
         )}
         {notice && <output className="notice mb-4 block">{notice}</output>}
+        {actionError && (
+          <p className="error mb-4" role="alert">
+            {actionError}
+          </p>
+        )}
         {!active && <output>{t("loadingUsers")}</output>}
         {active?.error && (
           <>
