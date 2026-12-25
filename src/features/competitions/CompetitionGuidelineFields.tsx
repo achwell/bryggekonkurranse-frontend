@@ -141,7 +141,7 @@ type CompetitionGuidelineFieldsProps = {
   disabled: boolean
   isFetching: boolean
   isError: boolean
-  retry: () => void
+  retry: () => Promise<unknown>
   selectedVersionId: (guideline: StyleGuidelineDetails) => string
   setVersionId: (guidelineId: string, versionId: string) => void
   selectAll: () => void
@@ -159,21 +159,45 @@ export const CompetitionGuidelineFields = ({
   setVersionId,
   selectAll,
   clearAll,
-}: CompetitionGuidelineFieldsProps) => (
-  <fieldset disabled={disabled} className="grid gap-3 rounded-xl border border-line-subtle p-3">
-    <legend className="px-1 font-semibold">{t("styleGuidelines")}</legend>
-    {isFetching && <output>{t("loadingCollectionsAndVersions")}</output>}
-    {isError && <LoadError retry={retry}>{t("couldNotLoadTheStyleGuidelines")}</LoadError>}
-    {guidelines?.length === 0 && <p>{t("thereAreNoCollectionsYet")}</p>}
-    {!!guidelines?.length && <SelectionButtons selectAll={selectAll} clearAll={clearAll} />}
-    {guidelines?.map((guideline) => (
-      <GuidelineField
-        key={guideline.id}
-        guideline={guideline}
-        competition={competition}
-        versionId={selectedVersionId(guideline)}
-        setVersionId={(versionId) => setVersionId(guideline.id, versionId)}
-      />
-    ))}
-  </fieldset>
-)
+}: CompetitionGuidelineFieldsProps) => {
+  const [retryingGuidelines, setRetryingGuidelines] = useState(false)
+  const retryGuidelines = async () => {
+    setRetryingGuidelines(true)
+    try {
+      await retry()
+    } finally {
+      setRetryingGuidelines(false)
+    }
+  }
+
+  return (
+    <fieldset disabled={disabled} className="grid gap-3 rounded-xl border border-line-subtle p-3">
+      <legend className="px-1 font-semibold">{t("styleGuidelines")}</legend>
+      {isFetching && (
+        <output role="status" aria-live="polite" className="inline-flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="size-4 animate-spin rounded-full border-2 border-line-control border-t-malt-400"
+          />
+          {t("loadingCollectionsAndVersions")}
+        </output>
+      )}
+      {(isError || retryingGuidelines) && (
+        <LoadError retry={() => void retryGuidelines()} disabled={isFetching || retryingGuidelines}>
+          {t("couldNotLoadTheStyleGuidelines")}
+        </LoadError>
+      )}
+      {guidelines?.length === 0 && <p>{t("thereAreNoCollectionsYet")}</p>}
+      {!!guidelines?.length && <SelectionButtons selectAll={selectAll} clearAll={clearAll} />}
+      {guidelines?.map((guideline) => (
+        <GuidelineField
+          key={guideline.id}
+          guideline={guideline}
+          competition={competition}
+          versionId={selectedVersionId(guideline)}
+          setVersionId={(versionId) => setVersionId(guideline.id, versionId)}
+        />
+      ))}
+    </fieldset>
+  )
+}
