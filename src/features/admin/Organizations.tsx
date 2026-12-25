@@ -58,17 +58,20 @@ export const Organizations = () => {
     operation: () => Promise<unknown>,
     success: string,
     afterSave?: () => void,
+    isRetry = false,
   ): Promise<boolean> => {
     setBusy(true)
-    setError("")
+    if (!isRetry) {
+      setError("")
+      setRetrySave(undefined)
+    }
     setNotice("")
-    setRetrySave(undefined)
     try {
       try {
         await operation()
       } catch (failure) {
         setRetrySave(() => () => {
-          void save(operation, success, afterSave)
+          void save(operation, success, afterSave, true)
         })
         setError(
           apiErrorMessage(failure, {
@@ -108,7 +111,7 @@ export const Organizations = () => {
     <section className="grid gap-5">
       <h1>{t("organizationAdministration")}</h1>
       {notice && <output className="notice">{notice}</output>}
-      {error && <LoadError retry={retrySave ?? (() => void refresh())}>{error}</LoadError>}
+      {error && <LoadError retry={retrySave ?? (() => void refresh())} disabled={busy}>{error}</LoadError>}
       <form className="flex flex-wrap items-end gap-3" onSubmit={create}>
         <label className="grid gap-1">
           {t("organizationName")}

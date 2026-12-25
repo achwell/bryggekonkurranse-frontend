@@ -66,7 +66,11 @@ it("keeps organization form values when creation fails", async () => {
 
 it("retries a failed organization save and clears the form after success", async () => {
   listOrganizations.mockResolvedValue([])
-  createOrganization.mockRejectedValueOnce(new Error("Temporary failure")).mockResolvedValueOnce({})
+  let finishRetry: (() => void) | undefined
+  const pendingRetry = new Promise<void>((resolve) => {
+    finishRetry = resolve
+  })
+  createOrganization.mockRejectedValueOnce(new Error("Temporary failure")).mockReturnValueOnce(pendingRetry)
   const user = userEvent.setup()
   render(<Organizations />)
   const name = screen.getByLabelText(/organisasjonsnavn/i) as HTMLInputElement
@@ -76,10 +80,13 @@ it("retries a failed organization save and clears the form after success", async
   await user.click(screen.getByRole("button", { name: "Opprett organisasjon" }))
 
   expect((await screen.findByRole("alert")).textContent).toContain("Kunne ikke lagre organisasjonen.")
-  await user.click(screen.getByRole("button", { name: "Prøv igjen" }))
+  const retry = screen.getByRole("button", { name: "Prøv igjen" })
+  await user.dblClick(retry)
 
-  expect(await screen.findByText("Organisasjonen er opprettet.")).toBeTruthy()
+  expect((retry as HTMLButtonElement).disabled).toBe(true)
   expect(createOrganization).toHaveBeenCalledTimes(2)
+  finishRetry?.()
+  expect(await screen.findByText("Organisasjonen er opprettet.")).toBeTruthy()
   expect(createOrganization).toHaveBeenLastCalledWith("Bryggelaget", "123456789", null)
   expect(name.value).toBe("")
   expect(organizationNumber.value).toBe("")
