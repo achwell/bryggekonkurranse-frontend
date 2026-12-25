@@ -4,6 +4,8 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, expect, it, vi } from "vitest"
 
+import type { OrganizationRecord } from "../src/api/client"
+
 const { createOrganization, listOrganizations } = vi.hoisted(() => ({
   createOrganization: vi.fn(),
   listOrganizations: vi.fn(),
@@ -84,7 +86,7 @@ it("retries a failed organization save and clears the form after success", async
 })
 
 it("retries loading organizations after the initial request fails", async () => {
-  listOrganizations.mockRejectedValueOnce(new Error("Temporary failure")).mockResolvedValueOnce([
+  const organizations: OrganizationRecord[] = [
     {
       id: "org-1",
       name: "Bryggelaget",
@@ -92,11 +94,18 @@ it("retries loading organizations after the initial request fails", async () => 
       logoDataUrl: null,
       locked: false,
     },
-  ])
+  ]
+  let finishRetry: (organizations: OrganizationRecord[]) => void = () => {}
+  const pendingRetry = new Promise<OrganizationRecord[]>((resolve) => {
+    finishRetry = resolve
+  })
+  listOrganizations.mockRejectedValueOnce(new Error("Temporary failure")).mockReturnValueOnce(pendingRetry)
   const user = userEvent.setup()
   render(<Organizations />)
 
   await user.click(await screen.findByRole("button", { name: "Prøv igjen" }))
+  expect(await screen.findByText("Laster organisasjoner …")).toBeTruthy()
+  finishRetry(organizations)
 
   expect(await screen.findByDisplayValue("Bryggelaget")).toBeTruthy()
   expect(listOrganizations).toHaveBeenCalledTimes(2)

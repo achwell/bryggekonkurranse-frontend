@@ -26,6 +26,7 @@ export const Organizations = () => {
   const [retrySave, setRetrySave] = useState<(() => void) | undefined>()
 
   const refresh = async () => {
+    setLoading(true)
     try {
       setOrganizations(await listOrganizations())
       setError("")
