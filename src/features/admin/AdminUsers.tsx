@@ -5,6 +5,7 @@ import { ApiRequestError, deleteUser, listUsersPage, setJudgeActive, setUserLock
 import { isSessionError } from "@/features/auth/sessionErrors"
 import { t } from "@/i18n/messages"
 import { dangerButton, primaryButton, secondaryButton } from "@/shared/buttonStyles"
+import { useDebouncedValue } from "@/shared/useDebouncedValue"
 import type { AdminUser } from "@/types"
 
 import { UserEditor } from "./UserEditor"
@@ -48,17 +49,19 @@ export const AdminUsers = ({
   const active = result?.request === request ? result : undefined
   const requestedSize = Number(searchParams.get("size"))
   const pageSize = [10, 25, 50, 100].includes(requestedSize) ? requestedSize : 10
+  const requestedPage = Math.max(0, Number(searchParams.get("side") ?? "1") - 1)
+  const [sortColumn, sortDirection] = (searchParams.get("sortering") ?? "displayName.asc").split(".")
+  const roles = searchParams.get("roller") ?? ""
+  const search = searchParams.get("sok") ?? ""
+  const debouncedSearch = useDebouncedValue(search)
 
   useEffect(() => {
     const controller = new AbortController()
-    const requestedPage = Math.max(0, Number(searchParams.get("side") ?? "1") - 1)
-    const [sortColumn, sortDirection] = (searchParams.get("sortering") ?? "displayName.asc").split(".")
-    const roles = searchParams.get("roller") ?? ""
     void listUsersPage({
       query: {
         page: Number.isSafeInteger(requestedPage) ? requestedPage : 0,
         size: pageSize,
-        search: searchParams.get("sok") ?? "",
+        search: debouncedSearch,
         roles,
         sort: sortColumn === "email" ? "email" : "displayName",
         direction: sortDirection === "desc" ? "desc" : "asc",
@@ -91,7 +94,7 @@ export const AdminUsers = ({
         })
       })
     return () => controller.abort()
-  }, [request, searchParams, pageSize])
+  }, [request, requestedPage, pageSize, debouncedSearch, roles, sortColumn, sortDirection])
 
   useEffect(() => {
     if (view.kind !== "list" || !active || !returnFocus.current) {

@@ -1436,6 +1436,13 @@ test("keeps user table filters, sorting and current page when cancelling or savi
   assert.equal(requestedSizes[0], 10)
   assert.ok(view.getByRole("button", { name: "Rader per side: 10" }))
   await user.type(view.getByRole("searchbox"), "Testbruker")
+  await waitFor(() => {
+    assert.ok(
+      !Array.from(table.querySelectorAll("tbody:last-child td:first-child"), (cell) => cell.textContent).includes(
+        "Gjest",
+      ),
+    )
+  })
   const sortButton = within(table).getByRole("button", { name: "Navn" })
   await user.click(sortButton)
   await user.click(within(table).getByRole("button", { name: "Filtrer på rolle" }))

@@ -76,3 +76,32 @@ it.each([
   await waitFor(() => expect(listRequests).toBe(2))
   expect(screen.queryByText("Kunne ikke oppdatere brukerens låsestatus.")).toBeNull()
 })
+
+it("sends one user search request after rapid typing", async () => {
+  const searches: string[] = []
+  vi.stubGlobal(
+    "fetch",
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = input instanceof Request ? input : new Request(input, init)
+      const url = new URL(request.url)
+      if (url.pathname !== "/api/v1/admin/users/page") {
+        throw new Error(`Unexpected request: ${request.method} ${url.pathname}`)
+      }
+      searches.push(url.searchParams.get("search") ?? "")
+      return Response.json({ items: [], page: 0, size: 10, totalItems: 0, totalPages: 0 })
+    },
+  )
+  const user = userEvent.setup({ delay: 10 })
+  const { AdminUsers } = await import("../src/features/admin/AdminUsers")
+
+  render(
+    <MemoryRouter>
+      <AdminUsers currentUserId="admin" refreshSession={async () => {}} />
+    </MemoryRouter>,
+  )
+
+  await waitFor(() => expect(searches).toEqual([""]))
+  await user.type(await screen.findByRole("searchbox"), "porter")
+
+  await waitFor(() => expect(searches).toEqual(["", "porter"]))
+})
