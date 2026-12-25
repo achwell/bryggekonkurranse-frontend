@@ -23,6 +23,7 @@ type ProfileFormProps = {
 
 export const ProfileForm = ({ profile, judgeQualifications, onSaved }: ProfileFormProps) => {
   const [saved, setSaved] = useState(false)
+  const [refreshFailed, setRefreshFailed] = useState(false)
   const qualificationSchema = z.array(zJudgeQualification)
   const schema = profileSchema.extend({
     judge_qualifications:
@@ -48,9 +49,6 @@ export const ProfileForm = ({ profile, judgeQualifications, onSaved }: ProfileFo
         body: { ...values, judge_qualifications: values.judge_qualifications ?? [] },
         throwOnError: true,
       })
-      await onSaved()
-      reset()
-      setSaved(true)
     } catch (failure) {
       if (failure instanceof ApiRequestError && failure.status === 409) {
         setError("email", { message: t("thisEmailAddressIsAlreadyInUse") }, { shouldFocus: true })
@@ -61,6 +59,18 @@ export const ProfileForm = ({ profile, judgeQualifications, onSaved }: ProfileFo
         byStatus: { 400: t("checkTheProfileInformationBeforeSaving") },
       })
       setError("root", { message })
+      return
+    }
+
+    try {
+      await onSaved()
+      reset()
+      setSaved(true)
+      setRefreshFailed(false)
+    } catch {
+      reset(values)
+      setSaved(false)
+      setRefreshFailed(true)
     }
   }
 
@@ -70,7 +80,10 @@ export const ProfileForm = ({ profile, judgeQualifications, onSaved }: ProfileFo
         className="grid gap-4"
         noValidate
         onSubmit={handleSubmit(submit)}
-        onChange={() => setSaved(false)}
+        onChange={() => {
+          setSaved(false)
+          setRefreshFailed(false)
+        }}
         aria-busy={isSubmitting}
       >
         <ProfileInputs registerField={register} errors={errors} />
@@ -92,6 +105,11 @@ export const ProfileForm = ({ profile, judgeQualifications, onSaved }: ProfileFo
         {errors.root && (
           <p className="error" role="alert">
             {errors.root.message}
+          </p>
+        )}
+        {refreshFailed && (
+          <p className="error" role="alert">
+            {t("profileSavedButAccountRefreshFailed")}
           </p>
         )}
         {saved && <output className="notice">{t("profileSaved")}</output>}
