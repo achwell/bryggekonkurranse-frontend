@@ -66,6 +66,50 @@ test("retries loading competition organizers after a request fails", async () =>
   expect(requests).toBe(2)
 })
 
+test("disables organizer retry and shows progress while the retry request is pending", async () => {
+  let requests = 0
+  let resolveRetry: ((response: Response) => void) | undefined
+  vi.stubGlobal("fetch", async () => {
+    requests++
+    if (requests === 1) return Response.json({ message: "Temporary failure" }, { status: 503 })
+    return new Promise<Response>((resolve) => {
+      resolveRetry = resolve
+    })
+  })
+  const view = render(
+    createElement(
+      QueryClientProvider,
+      { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) },
+      createElement(CompetitionOrganizersEditor, {
+        competitionId: "competition-retry-loading",
+        onClose: () => {},
+        onSave: async () => {},
+      }),
+    ),
+  )
+  const user = userEvent.setup()
+
+  const retryButton = await view.findByRole("button", { name: "Prøv igjen" })
+  await user.click(retryButton)
+
+  expect((await view.findByRole("button", { name: "Prøv igjen" })).hasAttribute("disabled")).toBe(true)
+  const status = await view.findByRole("status")
+  expect(status.textContent).toContain("Laster arrangører")
+  expect(status.querySelector(".animate-spin")).toBeTruthy()
+  expect(requests).toBe(2)
+
+  await user.click(retryButton)
+  expect(requests).toBe(2)
+
+  resolveRetry?.(
+    Response.json({
+      candidates: [{ id: "123e4567-e89b-12d3-a456-426614174000", name: "Ola arrangør", active: true }],
+      selectedIds: [],
+    }),
+  )
+  expect(await view.findByText("Ola arrangør")).toBeTruthy()
+})
+
 test("competition judging is available only to authorised organisers", async () => {
   const competition = {
     id: "competition-1",
