@@ -128,6 +128,9 @@ export const CompetitionResults = ({
                 </a>
               )}
               {!draft && resultPageQuery.isFetching && <output>{t("loadingResults")}</output>}
+              {!draft && !resultPageQuery.data && resultPageQuery.isError && (
+                <LoadError retry={() => void resultPageQuery.refetch()}>{t("couldNotLoadResults")}</LoadError>
+              )}
               {!draft &&
                 resultPageQuery.data &&
                 (resultPageQuery.data.totalItems > 0 || debouncedResultSearch.trim()) && (

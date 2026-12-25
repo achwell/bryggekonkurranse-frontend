@@ -114,3 +114,53 @@ test("shows a loading message while the published results page is pending", asyn
   finishPageRequest?.(Response.json({ items: [], page: 0, size: 25, totalItems: 0, totalPages: 0 }))
   await waitFor(() => expect(screen.queryByText("Laster resultatlisten …")).toBeNull())
 })
+
+test("retries the published results page after a 503 response", async () => {
+  let pageRequests = 0
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    const url = new URL(request.url)
+    if (url.pathname === "/api/v1/competitions/competition-1/results/page") {
+      pageRequests++
+      if (pageRequests === 1) return Response.json({ message: "Temporary failure" }, { status: 503 })
+      return Response.json({
+        items: [
+          {
+            entryId: "entry-1",
+            rank: 1,
+            name: "Vinnerøl",
+            style: { categoryNumber: 1, code: "1A", name: "Pilsner", guidelineName: "Guide", versionLabel: "2026" },
+            averageScore: 45,
+            reviewCount: 2,
+          },
+        ],
+        page: 0,
+        size: 25,
+        totalItems: 1,
+        totalPages: 1,
+      })
+    }
+    if (url.pathname === "/api/v1/competitions/competition-1/results") {
+      return Response.json({ publishedAt: "2026-12-25T12:00:00Z", results: [], unscoredEntries: 0 })
+    }
+    throw new Error(`Unexpected request: ${request.method} ${url.pathname}`)
+  })
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  const user = userEvent.setup()
+
+  render(
+    <QueryClientProvider client={queryClient}>
+      <CompetitionResults competitionId="competition-1" canPublish={false} refreshSession={async () => {}} />
+    </QueryClientProvider>,
+  )
+
+  await screen.findByRole("alert")
+  expect(screen.getByRole("button", { name: "Prøv igjen" })).toBeTruthy()
+  expect(pageRequests).toBe(1)
+
+  await user.click(screen.getByRole("button", { name: "Prøv igjen" }))
+  await user.click(await screen.findByText("Publisert resultatliste", { selector: "summary" }))
+
+  expect(await screen.findByText("Vinnerøl")).toBeTruthy()
+  expect(pageRequests).toBe(2)
+})
