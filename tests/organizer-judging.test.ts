@@ -994,6 +994,45 @@ test("sends one published round search request after rapid typing", async () => 
   )
 })
 
+test("shows a distinct empty state when a published round search has no matches", async () => {
+  const { FlightResultsList } = await import("../src/features/results/FlightResultsList.tsx")
+  const roundId = "123e4567-e89b-12d3-a456-426614174000"
+  const style = fixture().entries[0].style
+  globalThis.fetch = async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    const url = new URL(request.url)
+    if (url.pathname.endsWith(`/results/rounds/${roundId}/page`)) {
+      const search = url.searchParams.get("search") ?? ""
+      return Response.json({
+        items: search ? [] : [{ entryId: "entry-1", rank: 1, name: "Vinnerøl", style, averageScore: 45, reviewCount: 2 }],
+        page: 0,
+        size: 10,
+        totalItems: search ? 0 : 1,
+        totalPages: search ? 0 : 1,
+      })
+    }
+    return Response.json({ headerName: "X-CSRF-TOKEN", token: "test-token" })
+  }
+  const view = render(
+    createElement(
+      QueryClientProvider,
+      { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) },
+      createElement(FlightResultsList, {
+        competitionId: "competition-1",
+        ownEntries: new Set<string>(),
+        results: [{ id: roundId, name: "Finale", results: [], resultCount: 1, categoryReviews: [], myResults: [] }],
+      }),
+    ),
+  )
+
+  await userEvent.setup().click(view.getByText("Finale", { selector: "summary" }))
+  assert.ok(await view.findByText("Vinnerøl"))
+  await userEvent.setup().type(view.getByRole("searchbox"), "ukjent")
+
+  assert.ok(await view.findByText("Ingen flightresultater samsvarer med søket."))
+  assert.equal(view.queryByText("Ingen resultater er klare for rangering ennå."), null)
+})
+
 test("sends one beer entry search request after rapid typing", async () => {
   const { BeerEntries } = await import("../src/features/competitions/BeerEntries.tsx")
   const requests: URL[] = []
