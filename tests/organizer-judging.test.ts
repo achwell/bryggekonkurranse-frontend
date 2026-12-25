@@ -921,17 +921,14 @@ test("retries loading a published round after a result page request fails", asyn
   const style = fixture().entries[0].style
   const roundId = "123e4567-e89b-12d3-a456-426614174000"
   let pageRequests = 0
+  let resolveRetry: ((response: Response) => void) | undefined
   globalThis.fetch = async (input, init) => {
     const request = input instanceof Request ? input : new Request(input, init)
     if (new URL(request.url).pathname.endsWith(`/results/rounds/${roundId}/page`)) {
       pageRequests++
       if (pageRequests === 1) return Response.json({ message: "Temporary failure" }, { status: 503 })
-      return Response.json({
-        items: [{ entryId: "entry-1", rank: 1, name: "Vinnerøl", style, averageScore: 45, reviewCount: 2 }],
-        page: 0,
-        size: 10,
-        totalItems: 1,
-        totalPages: 1,
+      return new Promise<Response>((resolve) => {
+        resolveRetry = resolve
       })
     }
     return Response.json({ headerName: "X-CSRF-TOKEN", token: "test-token" })
@@ -948,13 +945,32 @@ test("retries loading a published round after a result page request fails", asyn
     ),
   )
 
-  await userEvent.setup().click(view.getByText("Finale", { selector: "summary" }))
+  const user = userEvent.setup()
+  await user.click(view.getByText("Finale", { selector: "summary" }))
   await view.findByRole("button", { name: "Prøv igjen" })
   assert.equal(pageRequests, 1)
 
-  await userEvent.setup().click(view.getByRole("button", { name: "Prøv igjen" }))
-  assert.ok(await view.findByText("Vinnerøl"))
+  const retryButton = view.getByRole("button", { name: "Prøv igjen" }) as HTMLButtonElement
+  await user.click(retryButton)
+  assert.equal(retryButton.disabled, true)
+  const status = await view.findByRole("status")
+  assert.match(status.textContent ?? "", /Laster resultatlisten/)
+  assert.ok(status.querySelector(".animate-spin"))
   assert.equal(pageRequests, 2)
+
+  await user.click(retryButton)
+  assert.equal(pageRequests, 2)
+
+  resolveRetry?.(
+    Response.json({
+      items: [{ entryId: "entry-1", rank: 1, name: "Vinnerøl", style, averageScore: 45, reviewCount: 2 }],
+      page: 0,
+      size: 10,
+      totalItems: 1,
+      totalPages: 1,
+    }),
+  )
+  assert.ok(await view.findByText("Vinnerøl"))
 })
 
 test("sends one published round search request after rapid typing", async () => {
