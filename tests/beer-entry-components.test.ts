@@ -76,7 +76,7 @@ test("EntryStyleSelector searches grouped styles and reports selection", async (
       styles,
       isFetching: false,
       isError: false,
-      retry: () => {},
+      retry: async () => {},
       selectedStyleId: "",
       onSelect,
     }),
@@ -100,7 +100,7 @@ test("EntryStyleSelector keeps the current style available when it is missing fr
       styles: [],
       isFetching: false,
       isError: false,
-      retry: () => {},
+      retry: async () => {},
       entryStyle: {
         styleId: "retired",
         versionId: "old",

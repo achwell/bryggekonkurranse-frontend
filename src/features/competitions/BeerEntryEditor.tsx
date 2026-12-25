@@ -142,7 +142,7 @@ export const BeerEntryEditor = ({ competitionId, entry, conflictMessage, onSave,
         styles={options.data}
         isFetching={options.isFetching}
         isError={options.isError}
-        retry={() => void options.refetch()}
+        retry={() => options.refetch()}
         entryStyle={original}
         selectedStyleId={styleId}
         onSelect={setStyleId}
