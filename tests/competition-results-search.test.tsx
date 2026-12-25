@@ -117,27 +117,15 @@ test("shows a loading message while the published results page is pending", asyn
 
 test("retries the published results page after a 503 response", async () => {
   let pageRequests = 0
+  let resolveRetry: ((response: Response) => void) | undefined
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = input instanceof Request ? input : new Request(input, init)
     const url = new URL(request.url)
     if (url.pathname === "/api/v1/competitions/competition-1/results/page") {
       pageRequests++
       if (pageRequests === 1) return Response.json({ message: "Temporary failure" }, { status: 503 })
-      return Response.json({
-        items: [
-          {
-            entryId: "entry-1",
-            rank: 1,
-            name: "Vinnerøl",
-            style: { categoryNumber: 1, code: "1A", name: "Pilsner", guidelineName: "Guide", versionLabel: "2026" },
-            averageScore: 45,
-            reviewCount: 2,
-          },
-        ],
-        page: 0,
-        size: 25,
-        totalItems: 1,
-        totalPages: 1,
+      return new Promise<Response>((resolve) => {
+        resolveRetry = resolve
       })
     }
     if (url.pathname === "/api/v1/competitions/competition-1/results") {
@@ -158,7 +146,35 @@ test("retries the published results page after a 503 response", async () => {
   expect(screen.getByRole("button", { name: "Prøv igjen" })).toBeTruthy()
   expect(pageRequests).toBe(1)
 
-  await user.click(screen.getByRole("button", { name: "Prøv igjen" }))
+  const retryButton = screen.getByRole("button", { name: "Prøv igjen" }) as HTMLButtonElement
+  await user.click(retryButton)
+  expect(retryButton.disabled).toBe(true)
+  const status = await screen.findByRole("status")
+  expect(status.textContent).toContain("Laster resultatlisten")
+  expect(status.querySelector(".animate-spin")).toBeTruthy()
+  expect(pageRequests).toBe(2)
+
+  await user.click(retryButton)
+  expect(pageRequests).toBe(2)
+
+  resolveRetry?.(
+    Response.json({
+      items: [
+        {
+          entryId: "entry-1",
+          rank: 1,
+          name: "Vinnerøl",
+          style: { categoryNumber: 1, code: "1A", name: "Pilsner", guidelineName: "Guide", versionLabel: "2026" },
+          averageScore: 45,
+          reviewCount: 2,
+        },
+      ],
+      page: 0,
+      size: 25,
+      totalItems: 1,
+      totalPages: 1,
+    }),
+  )
   await user.click(await screen.findByText("Publisert resultatliste", { selector: "summary" }))
 
   expect(await screen.findByText("Vinnerøl")).toBeTruthy()

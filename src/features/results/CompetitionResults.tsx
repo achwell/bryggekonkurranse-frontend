@@ -50,6 +50,7 @@ export const CompetitionResults = ({
   const debouncedResultSearch = useDebouncedValue(resultSearch)
   const [resultSort, setResultSort] = useState<"rank" | "name">("rank")
   const [resultDirection, setResultDirection] = useState<"asc" | "desc">("asc")
+  const [retryingResultPage, setRetryingResultPage] = useState(false)
   const resultPageQuery = useCompetitionResultsPageQuery({
     competitionId,
     page: resultPage,
@@ -66,6 +67,15 @@ export const CompetitionResults = ({
   const ownEntries = new Set([...ownEntryIds, ...(result?.ownEntryIds ?? [])])
   for (const flight of flights) {
     for (const { result: entry } of flight.myResults) ownEntries.add(entry.entryId)
+  }
+
+  const retryResultPage = async () => {
+    setRetryingResultPage(true)
+    try {
+      await resultPageQuery.refetch()
+    } finally {
+      setRetryingResultPage(false)
+    }
   }
 
   const publish = async () => {
@@ -127,9 +137,22 @@ export const CompetitionResults = ({
                   {t("downloadAllJudgingSheetsPdf")}
                 </a>
               )}
-              {!draft && resultPageQuery.isFetching && <output>{t("loadingResults")}</output>}
-              {!draft && !resultPageQuery.data && resultPageQuery.isError && (
-                <LoadError retry={() => void resultPageQuery.refetch()}>{t("couldNotLoadResults")}</LoadError>
+              {!draft && resultPageQuery.isFetching && (
+                <output role="status" aria-live="polite" className="inline-flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="size-4 animate-spin rounded-full border-2 border-line-control border-t-malt-400"
+                  />
+                  {t("loadingResults")}
+                </output>
+              )}
+              {!draft && !resultPageQuery.data && (resultPageQuery.isError || retryingResultPage) && (
+                <LoadError
+                  retry={() => void retryResultPage()}
+                  disabled={resultPageQuery.isFetching || retryingResultPage}
+                >
+                  {t("couldNotLoadResults")}
+                </LoadError>
               )}
               {!draft &&
                 resultPageQuery.data &&
