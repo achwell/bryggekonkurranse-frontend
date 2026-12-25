@@ -48,6 +48,45 @@ test("sends one published-results search request after rapid typing", async () =
   await waitFor(() => expect(searches).toEqual(["", "porter"]))
 })
 
+test("shows an empty state when the published-results search has no matches", async () => {
+  const searches: string[] = []
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    const url = new URL(request.url)
+    if (url.pathname === "/api/v1/competitions/competition-1/results/page") {
+      const search = url.searchParams.get("search") ?? ""
+      searches.push(search)
+      return Response.json({
+        items: [],
+        page: 0,
+        size: 25,
+        totalItems: search ? 0 : 1,
+        totalPages: search ? 0 : 1,
+      })
+    }
+    if (url.pathname === "/api/v1/competitions/competition-1/results") {
+      return Response.json({ publishedAt: "2026-12-25T12:00:00Z", results: [], unscoredEntries: 0 })
+    }
+    throw new Error(`Unexpected request: ${request.method} ${url.pathname}`)
+  })
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  const user = userEvent.setup()
+
+  render(
+    <QueryClientProvider client={queryClient}>
+      <CompetitionResults competitionId="competition-1" canPublish={false} refreshSession={async () => {}} />
+    </QueryClientProvider>,
+  )
+
+  await waitFor(() => expect(searches).toEqual([""]))
+  await user.click(await screen.findByText("Publisert resultatliste", { selector: "summary" }))
+  await user.type(await screen.findByRole("searchbox"), "ukjent")
+
+  await waitFor(() => expect(searches).toEqual(["", "ukjent"]))
+  expect(await screen.findByText("Ingen publiserte resultater samsvarer med søket.")).toBeTruthy()
+  expect(screen.queryByRole("table", { name: "Publisert resultatliste" })).toBeNull()
+})
+
 test("shows a loading message while the published results page is pending", async () => {
   let finishPageRequest: ((response: Response) => void) | undefined
   const pendingPage = new Promise<Response>((resolve) => {

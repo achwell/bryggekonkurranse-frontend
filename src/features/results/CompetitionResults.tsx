@@ -128,7 +128,9 @@ export const CompetitionResults = ({
                 </a>
               )}
               {!draft && resultPageQuery.isFetching && <output>{t("loadingResults")}</output>}
-              {!draft && (resultPageQuery.data?.totalItems ?? 0) > 0 && (
+              {!draft &&
+                resultPageQuery.data &&
+                (resultPageQuery.data.totalItems > 0 || debouncedResultSearch.trim()) && (
                 <details className="rounded-xl border border-line-subtle bg-white p-3">
                   <summary className="cursor-pointer font-semibold">{t("publishedResults")}</summary>
                   <div className="mt-3">
@@ -166,13 +168,17 @@ export const CompetitionResults = ({
                     {resultPageQuery.isError && (
                       <LoadError retry={() => void resultPageQuery.refetch()}>{t("couldNotLoadResults")}</LoadError>
                     )}
-                    <ResultTable
-                      results={resultPageQuery.data?.items ?? []}
-                      caption={t("publishedResults")}
-                      ownEntries={ownEntries}
-                      showStage
-                    />
-                    {resultPageQuery.data && (
+                    {resultPageQuery.data.totalItems === 0 ? (
+                      <p>{t("noPublishedResultsMatchSearch")}</p>
+                    ) : (
+                      <ResultTable
+                        results={resultPageQuery.data.items}
+                        caption={t("publishedResults")}
+                        ownEntries={ownEntries}
+                        showStage
+                      />
+                    )}
+                    {resultPageQuery.data.totalItems > 0 && (
                       <ServerPagination
                         page={resultPageQuery.data.page}
                         totalPages={resultPageQuery.data.totalPages}
