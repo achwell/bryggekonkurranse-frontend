@@ -40,7 +40,7 @@ export const AdminUsers = ({
     accessLost?: boolean
   }>()
   const [notice, setNotice] = useState("")
-  const [lockError, setLockError] = useState("")
+  const [actionError, setActionError] = useState("")
   const [deleteError, setDeleteError] = useState("")
   const [deleting, setDeleting] = useState(false)
   const [updatingJudgeId, setUpdatingJudgeId] = useState<string>()
@@ -117,6 +117,7 @@ export const AdminUsers = ({
 
   const saved = (message: string) => {
     setNotice(message)
+    setActionError("")
     if (view.kind === "edit" && view.user.id === currentUserId) {
       void refreshSession().catch(() => {})
     }
@@ -126,6 +127,7 @@ export const AdminUsers = ({
 
   const accessLost = () => {
     setNotice("")
+    setActionError("")
     close()
     setResult({ request, accessLost: true, error: t("youDoNotHaveAccessToUserAdministration") })
     void refreshSession().catch(() => {})
@@ -152,6 +154,8 @@ export const AdminUsers = ({
 
   const toggleJudgeActive = async (user: AdminUser) => {
     setUpdatingJudgeId(user.id)
+    setActionError("")
+    setNotice("")
     try {
       await setJudgeActive({
         path: { id: user.id },
@@ -165,7 +169,7 @@ export const AdminUsers = ({
       } else if (error_ instanceof ApiRequestError && error_.status === 404) {
         saved(t("thisUserNoLongerExists"))
       } else {
-        setNotice(t("couldNotUpdateJudgeStatus"))
+        setActionError(t("couldNotUpdateJudgeStatus"))
       }
     } finally {
       setUpdatingJudgeId(undefined)
@@ -174,7 +178,7 @@ export const AdminUsers = ({
 
   const toggleLocked = async (user: AdminUser) => {
     setUpdatingLockId(user.id)
-    setLockError("")
+    setActionError("")
     setNotice("")
     try {
       await setUserLocked(user.id, !user.locked)
@@ -182,7 +186,7 @@ export const AdminUsers = ({
     } catch (error_) {
       if (isSessionError(error_)) accessLost()
       else if (error_ instanceof ApiRequestError && error_.status === 404) saved(t("thisUserNoLongerExists"))
-      else setLockError(t("couldNotUpdateUserLock"))
+      else setActionError(t("couldNotUpdateUserLock"))
     } finally {
       setUpdatingLockId(undefined)
     }
@@ -251,9 +255,9 @@ export const AdminUsers = ({
           </button>
         )}
         {notice && <output className="notice mb-4 block">{notice}</output>}
-        {lockError && (
+        {actionError && (
           <p className="error mb-4" role="alert">
-            {lockError}
+            {actionError}
           </p>
         )}
         {!active && <output>{t("loadingUsers")}</output>}
