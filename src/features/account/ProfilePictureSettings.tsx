@@ -9,6 +9,7 @@ import { localizedValidationError } from "@/features/auth/localCredentials"
 import { t } from "@/i18n/messages"
 import { primaryButton } from "@/shared/buttonStyles"
 import { FieldLabel } from "@/shared/forms/FieldLabel"
+import { LoadError } from "@/shared/LoadError"
 import type { Profile } from "@/types"
 
 const maxPictureBytes = 2 * 1024 * 1024
@@ -35,6 +36,7 @@ export const ProfilePictureSettings: FC<ProfilePictureSettingsProps> = ({
   const helpId = useId()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
+  const [refreshFailed, setRefreshFailed] = useState(false)
   const [notice, setNotice] = useState("")
   const {
     register,
@@ -49,6 +51,7 @@ export const ProfilePictureSettings: FC<ProfilePictureSettingsProps> = ({
   const save = async (change: () => Promise<unknown>) => {
     setSaving(true)
     setError("")
+    setRefreshFailed(false)
     setNotice("")
     try {
       try {
@@ -71,8 +74,23 @@ export const ProfilePictureSettings: FC<ProfilePictureSettingsProps> = ({
       try {
         await onSaved()
       } catch {
+        setRefreshFailed(true)
         setError(t("profilePictureUpdatedButProfileCouldNotBeRefreshed"))
       }
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const retryProfileRefresh = async () => {
+    setSaving(true)
+    try {
+      await onSaved()
+      setRefreshFailed(false)
+      setError("")
+    } catch {
+      setRefreshFailed(true)
+      setError(t("profilePictureUpdatedButProfileCouldNotBeRefreshed"))
     } finally {
       setSaving(false)
     }
@@ -132,11 +150,15 @@ export const ProfilePictureSettings: FC<ProfilePictureSettingsProps> = ({
         </button>
       </form>
       {notice && <output className="notice">{notice}</output>}
-      {error && (
+      {error && refreshFailed ? (
+        <LoadError retry={() => void retryProfileRefresh()} disabled={busy}>
+          {error}
+        </LoadError>
+      ) : error ? (
         <p className="error" role="alert">
           {error}
         </p>
-      )}
+      ) : null}
     </section>
   )
 }
