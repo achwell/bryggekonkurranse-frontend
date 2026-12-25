@@ -179,7 +179,7 @@ export const StyleTable = ({ categories, category, selected, onCategory, onSelec
             {pageRows.length === 0 && (
               <tr>
                 <td colSpan={columns.length} className="px-3 py-4">
-                  {t("noStylesFound")}
+                  {t(table.state.globalFilter?.trim() ? "noStylesMatchYourSearch" : "noStylesFound")}
                 </td>
               </tr>
             )}

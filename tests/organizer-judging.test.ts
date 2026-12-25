@@ -1073,6 +1073,47 @@ test("sends one beer entry search request after rapid typing", async () => {
   assert.equal(requests.filter((url) => (url.searchParams.get("search") ?? "") !== "").length, 1)
 })
 
+test("shows an empty state when the beer entry search has no matches", async () => {
+  const { BeerEntries } = await import("../src/features/competitions/BeerEntries.tsx")
+  globalThis.fetch = async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    const url = new URL(request.url)
+    if (url.pathname.endsWith("/entries/page")) {
+      const search = url.searchParams.get("search") ?? ""
+      return Response.json({ items: [], page: 0, size: 10, totalItems: search ? 0 : 1, totalPages: search ? 0 : 1 })
+    }
+    return Response.json({ headerName: "X-CSRF-TOKEN", token: "test-token" })
+  }
+  const view = render(
+    withQueryClient(
+      createElement(BeerEntries, {
+        competition: {
+          id: "competition-1",
+          name: "Competition",
+          openToAllBrewers: true,
+          status: "REGISTRATION",
+          styleVersions: [],
+          coOrganizerIds: [],
+          judgingStages: [],
+          preliminaryAdvances: 1,
+          categoryFinalAdvances: 1,
+          shareCategoryReviews: false,
+          showJudgeNames: false,
+          hasEntries: true,
+          hasJudgingBeenDone: false,
+          readyForJudging: false,
+        },
+        refreshSession: async () => {},
+      }),
+    ),
+  )
+
+  await userEvent.setup().type(await view.findByRole("searchbox"), "lager")
+
+  assert.ok(await view.findByText("Ingen konkurransebidrag samsvarer med søket."))
+  assert.equal(view.queryByText("Det er ingen bidrag i konkurransen ennå."), null)
+})
+
 test("sends one judge assignment search request after rapid typing", async () => {
   const { JudgeAssignments } = await import("../src/features/judging/JudgeAssignments.tsx")
   const requests: URL[] = []

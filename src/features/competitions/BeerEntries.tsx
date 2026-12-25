@@ -111,7 +111,11 @@ export const BeerEntries = ({
             <span className="text-sm">{query.data.totalItems}</span>
           </div>
           {query.data.totalItems === 0 ? (
-            <p>{search ? t("noCompetitionEntries") : t("youHaveNoEntriesInThisCompetition")}</p>
+            <p>
+              {debouncedSearch.trim()
+                ? t("noCompetitionEntriesMatchSearch")
+                : t("youHaveNoEntriesInThisCompetition")}
+            </p>
           ) : (
             <ul className="divide-y divide-line-subtle rounded-xl border border-line-subtle bg-white">
               {query.data.items.map((entry) => (
