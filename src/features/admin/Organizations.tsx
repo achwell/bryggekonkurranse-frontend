@@ -23,8 +23,10 @@ export const Organizations = () => {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState("")
   const [error, setError] = useState("")
+  const [retrySave, setRetrySave] = useState<(() => void) | undefined>()
 
   const refresh = async () => {
+    setLoading(true)
     try {
       setOrganizations(await listOrganizations())
       setError("")
@@ -52,14 +54,25 @@ export const Organizations = () => {
     }
   }, [])
 
-  const save = async (operation: () => Promise<unknown>, success: string): Promise<boolean> => {
+  const save = async (
+    operation: () => Promise<unknown>,
+    success: string,
+    afterSave?: () => void,
+    isRetry = false,
+  ): Promise<boolean> => {
     setBusy(true)
-    setError("")
+    if (!isRetry) {
+      setError("")
+      setRetrySave(undefined)
+    }
     setNotice("")
     try {
       try {
         await operation()
       } catch (failure) {
+        setRetrySave(() => () => {
+          void save(operation, success, afterSave, true)
+        })
         setError(
           apiErrorMessage(failure, {
             fallback: t("couldNotSaveOrganization"),
@@ -69,8 +82,10 @@ export const Organizations = () => {
         return false
       }
 
+      setRetrySave(undefined)
       await refresh()
       setNotice(success)
+      afterSave?.()
       return true
     } finally {
       setBusy(false)
@@ -81,21 +96,22 @@ export const Organizations = () => {
     event.preventDefault()
     const nextName = name.trim()
     if (!nextName) return
-    const saved = await save(
+    await save(
       () => createOrganization(nextName, organizationNumber, logoDataUrl),
       t("organizationCreated"),
+      () => {
+        setName("")
+        setOrganizationNumber("")
+        setLogoDataUrl(null)
+      },
     )
-    if (!saved) return
-    setName("")
-    setOrganizationNumber("")
-    setLogoDataUrl(null)
   }
 
   return (
     <section className="grid gap-5">
       <h1>{t("organizationAdministration")}</h1>
       {notice && <output className="notice">{notice}</output>}
-      {error && <LoadError retry={() => void refresh()}>{error}</LoadError>}
+      {error && <LoadError retry={retrySave ?? (() => void refresh())} disabled={busy}>{error}</LoadError>}
       <form className="flex flex-wrap items-end gap-3" onSubmit={create}>
         <label className="grid gap-1">
           {t("organizationName")}

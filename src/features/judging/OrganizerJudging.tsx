@@ -36,11 +36,21 @@ export const OrganizerJudging = ({
   const [editor, setEditor] = useState<OrganizerEditorState>()
   const [siteId, setSiteId] = useState("")
   const [notice, setNotice] = useState("")
+  const [retryingPlan, setRetryingPlan] = useState(false)
   const close = () => setEditor(undefined)
   const workspace = query.data
   const judgesById = new Map(workspace?.judges.map((judge) => [judge.id, judge]) ?? [])
   const sitesById = new Map(workspace?.sites.map((site) => [site.id, site]) ?? [])
   const selectedSite = workspace?.sites.find((site) => site.id === siteId) ?? workspace?.sites[0]
+
+  const retryPlan = async () => {
+    setRetryingPlan(true)
+    try {
+      await query.refetch()
+    } finally {
+      setRetryingPlan(false)
+    }
+  }
 
   const save = async (action: () => Promise<unknown>, message: string, changes?: { entries?: boolean }) => {
     try {
@@ -81,8 +91,20 @@ export const OrganizerJudging = ({
         )}
       </div>
       {notice && <output className="notice">{notice}</output>}
-      {query.isLoading && <output>{t("loadingJudgingPlan")}</output>}
-      {query.isError && <LoadError retry={query.refetch}>{t("couldNotLoadTheJudgingPlan")}</LoadError>}
+      {query.isFetching && (
+        <output role="status" aria-live="polite" className="inline-flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="size-4 animate-spin rounded-full border-2 border-line-control border-t-malt-400"
+          />
+          {t("loadingJudgingPlan")}
+        </output>
+      )}
+      {(query.isError || retryingPlan) && (
+        <LoadError retry={() => void retryPlan()} disabled={query.isFetching || retryingPlan}>
+          {t("couldNotLoadTheJudgingPlan")}
+        </LoadError>
+      )}
       {workspace && (
         <>
           {selectedSite ? (

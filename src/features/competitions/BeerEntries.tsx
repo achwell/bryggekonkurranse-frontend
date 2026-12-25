@@ -42,7 +42,17 @@ export const BeerEntries = ({
   const query = useBeerEntriesPageQuery({ competitionId, page, size, search: debouncedSearch, direction })
   const [editor, setEditor] = useState<Editor>()
   const [notice, setNotice] = useState("")
+  const [retryingEntries, setRetryingEntries] = useState(false)
   const closeEditor = () => setEditor(undefined)
+
+  const retryEntries = async () => {
+    setRetryingEntries(true)
+    try {
+      await query.refetch()
+    } finally {
+      setRetryingEntries(false)
+    }
+  }
 
   const save = async (action: () => Promise<unknown>, message: string) => {
     try {
@@ -75,8 +85,20 @@ export const BeerEntries = ({
         <p>{registrationClosed ? t("registrationDeadlinePassed") : t("entriesOnlyDuringRegistration")}</p>
       )}
       {notice && <output className="notice">{notice}</output>}
-      {query.isLoading && <output>{t("loadingEntries")}</output>}
-      {query.isError && <LoadError retry={query.refetch}>{t("couldNotLoadTheEntries")}</LoadError>}
+      {query.isFetching && (
+        <output role="status" aria-live="polite" className="inline-flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="size-4 animate-spin rounded-full border-2 border-line-control border-t-malt-400"
+          />
+          {t("loadingEntries")}
+        </output>
+      )}
+      {(query.isError || retryingEntries) && (
+        <LoadError retry={() => void retryEntries()} disabled={query.isFetching || retryingEntries}>
+          {t("couldNotLoadTheEntries")}
+        </LoadError>
+      )}
       {competition.styleVersions.length === 0 && <p>{t("noStyleGuidelinesHaveBeenSelectedForThisCompetition")}</p>}
       {query.data && (
         <div className="grid gap-3">

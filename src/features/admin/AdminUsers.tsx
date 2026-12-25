@@ -260,7 +260,15 @@ export const AdminUsers = ({
             {actionError}
           </p>
         )}
-        {!active && <output>{t("loadingUsers")}</output>}
+        {!active && (
+          <output role="status" aria-live="polite" className="mb-4 inline-flex items-center gap-2">
+            <span
+              aria-hidden="true"
+              className="size-4 animate-spin rounded-full border-2 border-line-control border-t-malt-400"
+            />
+            {t("loadingUsers")}
+          </output>
+        )}
         {active?.error && (
           <>
             <p className="error" role="alert">

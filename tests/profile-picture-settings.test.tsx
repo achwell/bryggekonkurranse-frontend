@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises"
 
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, expect, it, vi } from "vitest"
 
@@ -26,7 +26,7 @@ afterEach(() => {
 
 it("shows upload success when refreshing the profile after upload fails", async () => {
   uploadPicture.mockResolvedValue({})
-  const onSaved = vi.fn().mockRejectedValue(new Error("Refresh failed"))
+  const onSaved = vi.fn().mockRejectedValueOnce(new Error("Refresh failed")).mockResolvedValueOnce(undefined)
   const user = userEvent.setup()
   render(<ProfilePictureSettings source="NONE" customAvailable={false} disabled={false} onSaved={onSaved} />)
   const file = new File(["image"], "logo.png", { type: "image/png" })
@@ -41,4 +41,10 @@ it("shows upload success when refreshing the profile after upload fails", async 
   expect(screen.queryByText("Kunne ikke lagre profilbildet. Prøv igjen.")).toBeNull()
   expect(uploadPicture).toHaveBeenCalledOnce()
   expect(onSaved).toHaveBeenCalledOnce()
+
+  await user.click(screen.getByRole("button", { name: "Prøv igjen" }))
+
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull())
+  expect(uploadPicture).toHaveBeenCalledOnce()
+  expect(onSaved).toHaveBeenCalledTimes(2)
 })

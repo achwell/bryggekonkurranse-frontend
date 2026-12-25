@@ -90,6 +90,15 @@ const PagedFlightTable = ({
     { competitionId, roundId: flight.id, page, size, search: querySearch, sort, direction },
     paginated && active,
   )
+  const [retrying, setRetrying] = useState(false)
+  const retryResults = async () => {
+    setRetrying(true)
+    try {
+      await query.refetch()
+    } finally {
+      setRetrying(false)
+    }
+  }
   const results = paginated ? query.data?.items ?? [] : flight.results
   const pageReviews = new Map<string, ReactNode>()
   results.forEach(({ entryId }) => {
@@ -116,8 +125,20 @@ const PagedFlightTable = ({
           </select></label>
         </div>
       )}
-      {query.isError && <LoadError retry={() => void query.refetch()}>{t("couldNotLoadResults")}</LoadError>}
-      {query.isLoading && paginated && <output>{t("loadingResults")}</output>}
+      {(query.isError || retrying) && (
+        <LoadError retry={() => void retryResults()} disabled={query.isFetching || retrying}>
+          {t("couldNotLoadResults")}
+        </LoadError>
+      )}
+      {query.isFetching && paginated && (
+        <output role="status" aria-live="polite" className="inline-flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="size-4 animate-spin rounded-full border-2 border-line-control border-t-malt-400"
+          />
+          {t("loadingResults")}
+        </output>
+      )}
       {results.length > 0 ? (
         <ResultTable results={results} caption={caption} ownEntries={ownEntries} reviewsByEntry={pageReviews} expandedEntries={expandedEntries} onExpandedEntriesChange={onExpandedEntriesChange} />
       ) : paginated && query.data?.totalItems === 0 && querySearch.trim() ? (

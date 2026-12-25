@@ -28,9 +28,9 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-it("does not show an email conflict when organization membership update returns 409", async () => {
+it("retries a 409 membership update without resending the profile", async () => {
   updateUser.mockResolvedValue({})
-  setOrganizationMembership.mockRejectedValue(new ApiRequestError(409, "Conflict"))
+  setOrganizationMembership.mockRejectedValueOnce(new ApiRequestError(409, "Conflict")).mockResolvedValueOnce({})
   const user = userEvent.setup()
   const saved = vi.fn()
   render(
@@ -75,5 +75,11 @@ it("does not show an email conflict when organization membership update returns 
   expect(screen.getByLabelText(/E-postadresse/).getAttribute("aria-invalid")).not.toBe("true")
   expect(updateUser).toHaveBeenCalledOnce()
   expect(setOrganizationMembership).toHaveBeenCalledOnce()
-  expect(saved).not.toHaveBeenCalled()
+
+  await user.click(screen.getByRole("button", { name: "Prøv igjen" }))
+
+  expect(saved).toHaveBeenCalledWith("Brukeren er oppdatert.")
+  expect(updateUser).toHaveBeenCalledOnce()
+  expect(setOrganizationMembership).toHaveBeenCalledTimes(2)
+  expect(saved).toHaveBeenCalledOnce()
 })

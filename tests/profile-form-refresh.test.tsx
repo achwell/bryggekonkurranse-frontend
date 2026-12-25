@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises"
 
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, expect, it, vi } from "vitest"
 
@@ -26,7 +26,7 @@ afterEach(() => {
 
 it("reports that the profile was saved when refreshing the account fails", async () => {
   updateProfile.mockResolvedValue({})
-  const onSaved = vi.fn().mockRejectedValue(new Error("Session refresh failed"))
+  const onSaved = vi.fn().mockRejectedValueOnce(new Error("Session refresh failed")).mockResolvedValueOnce(undefined)
   const user = userEvent.setup()
   render(
     <ProfileForm
@@ -56,4 +56,11 @@ it("reports that the profile was saved when refreshing the account fails", async
   expect((screen.getByRole("button", { name: "Lagre profil" }) as HTMLButtonElement).disabled).toBe(true)
   expect(updateProfile).toHaveBeenCalledOnce()
   expect(onSaved).toHaveBeenCalledOnce()
+
+  await user.click(screen.getByRole("button", { name: "Prøv igjen" }))
+
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull())
+  expect(screen.getByText("Profilen er lagret.")).toBeTruthy()
+  expect(updateProfile).toHaveBeenCalledOnce()
+  expect(onSaved).toHaveBeenCalledTimes(2)
 })

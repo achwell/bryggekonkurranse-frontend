@@ -38,6 +38,16 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
   const [editing, setEditing] = useState<JudgeAssignment>()
   const [disqualifying, setDisqualifying] = useState<JudgeAssignment>()
   const [notice, setNotice] = useState("")
+  const [retryingAssignments, setRetryingAssignments] = useState(false)
+
+  const retryAssignments = async () => {
+    setRetryingAssignments(true)
+    try {
+      await query.refetch()
+    } finally {
+      setRetryingAssignments(false)
+    }
+  }
 
   const save = async (assignment: JudgeAssignment, review: JudgeReviewWrite) => {
     try {
@@ -94,8 +104,20 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
         )}
       </div>
       {notice && <output className="notice">{notice}</output>}
-      {query.isLoading && <output>{t("loadingJudgingAssignments")}</output>}
-      {query.isError && <LoadError retry={() => void query.refetch()}>{t("couldNotLoadJudgingAssignments")}</LoadError>}
+      {query.isFetching && (
+        <output role="status" aria-live="polite" className="inline-flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="size-4 animate-spin rounded-full border-2 border-line-control border-t-malt-400"
+          />
+          {t("loadingJudgingAssignments")}
+        </output>
+      )}
+      {(query.isError || retryingAssignments) && (
+        <LoadError retry={() => void retryAssignments()} disabled={query.isFetching || retryingAssignments}>
+          {t("couldNotLoadJudgingAssignments")}
+        </LoadError>
+      )}
       {query.data && (
         <div className="grid gap-3">
           <div className="flex flex-wrap items-end gap-3">

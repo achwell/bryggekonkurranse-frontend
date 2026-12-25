@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import { z } from "zod"
 
@@ -14,6 +14,7 @@ import { profileSchema, profileValues } from "@/features/profile/profileSchema"
 import { t } from "@/i18n/messages"
 import { primaryButton, secondaryButton } from "@/shared/buttonStyles"
 import { FormInput } from "@/shared/forms/FormInput"
+import { LoadError } from "@/shared/LoadError"
 import type { AdminUser } from "@/types"
 
 import { roleLabels } from "./roleLabels"
@@ -26,6 +27,7 @@ const fields = {
   judgeQualifications: z.array(zJudgeQualification),
   organizationMember: z.boolean(),
 }
+type MembershipRetry = { roles: (typeof roles)[number][]; organizationMember: boolean }
 
 type UserEditorProps = {
   user?: AdminUser
@@ -36,6 +38,9 @@ type UserEditorProps = {
 }
 
 export const UserEditor = ({ user, onSaved, onCancel, onAccessLost, organizationId }: UserEditorProps) => {
+  const [membershipRetry, setMembershipRetry] = useState<MembershipRetry | null>(null)
+  const [membershipError, setMembershipError] = useState<string | null>(null)
+  const [retryingMembership, setRetryingMembership] = useState(false)
   const schema = (user ? credentials : passwordSchema).extend(fields)
   const {
     register,
@@ -128,7 +133,17 @@ export const UserEditor = ({ user, onSaved, onCancel, onAccessLost, organization
       try {
         await setOrganizationMembership(organizationId, user.id, roles, organizationMember)
       } catch (failure) {
-        handleFailure(failure, false, t("userProfileUpdatedButOrganizationMembershipCouldNotBeSaved"))
+        if (isSessionError(failure)) {
+          onAccessLost()
+          return
+        }
+        setMembershipRetry({ roles, organizationMember })
+        setMembershipError(
+          apiErrorMessage(failure, {
+            fallback: t("userProfileUpdatedButOrganizationMembershipCouldNotBeSaved"),
+            byStatus: { 404: t("thisUserNoLongerExists") },
+          }),
+        )
         return
       }
     }
@@ -136,10 +151,34 @@ export const UserEditor = ({ user, onSaved, onCancel, onAccessLost, organization
     onSaved(user ? t("userUpdated") : t("userCreated"))
   }
 
+  const retryMembership = async () => {
+    if (!user || !membershipRetry || retryingMembership) return
+    setRetryingMembership(true)
+    try {
+      await setOrganizationMembership(organizationId, user.id, membershipRetry.roles, membershipRetry.organizationMember)
+      setMembershipRetry(null)
+      setMembershipError(null)
+      onSaved(t("userUpdated"))
+    } catch (failure) {
+      if (isSessionError(failure)) {
+        onAccessLost()
+        return
+      }
+      setMembershipError(
+        apiErrorMessage(failure, {
+          fallback: t("userProfileUpdatedButOrganizationMembershipCouldNotBeSaved"),
+          byStatus: { 404: t("thisUserNoLongerExists") },
+        }),
+      )
+    } finally {
+      setRetryingMembership(false)
+    }
+  }
+
   return (
-    <form onSubmit={handleSubmit(submit)} aria-busy={isSubmitting} noValidate>
+    <form onSubmit={handleSubmit(submit)} aria-busy={isSubmitting || retryingMembership} noValidate>
       <h1>{user ? t("editNamedUser", { name: user.displayName }) : t("createUser")}</h1>
-      <fieldset disabled={isSubmitting} className="grid min-w-0 gap-4">
+      <fieldset disabled={isSubmitting || retryingMembership} className="grid min-w-0 gap-4">
         <ProfileInputs
           registerField={(key) => register(`profile.${key}`)}
           errors={errors.profile ?? {}}
@@ -215,6 +254,11 @@ export const UserEditor = ({ user, onSaved, onCancel, onAccessLost, organization
           <p className="error" role="alert">
             {errors.root.message}
           </p>
+        )}
+        {membershipError && (
+          <LoadError retry={() => void retryMembership()} disabled={retryingMembership}>
+            {membershipError}
+          </LoadError>
         )}
         <div className="flex flex-wrap gap-3 pt-2">
           <button type="submit" className={primaryButton} disabled={!!user && !isDirty}>
