@@ -62,6 +62,27 @@ it("keeps organization form values when creation fails", async () => {
   expect(listOrganizations).toHaveBeenCalledTimes(1)
 })
 
+it("retries a failed organization save and clears the form after success", async () => {
+  listOrganizations.mockResolvedValue([])
+  createOrganization.mockRejectedValueOnce(new Error("Temporary failure")).mockResolvedValueOnce({})
+  const user = userEvent.setup()
+  render(<Organizations />)
+  const name = screen.getByLabelText(/organisasjonsnavn/i) as HTMLInputElement
+  const organizationNumber = screen.getByLabelText(/organisasjonsnummer/i) as HTMLInputElement
+  await user.type(name, "Bryggelaget")
+  await user.type(organizationNumber, "123456789")
+  await user.click(screen.getByRole("button", { name: "Opprett organisasjon" }))
+
+  expect((await screen.findByRole("alert")).textContent).toContain("Kunne ikke lagre organisasjonen.")
+  await user.click(screen.getByRole("button", { name: "Prøv igjen" }))
+
+  expect(await screen.findByText("Organisasjonen er opprettet.")).toBeTruthy()
+  expect(createOrganization).toHaveBeenCalledTimes(2)
+  expect(createOrganization).toHaveBeenLastCalledWith("Bryggelaget", "123456789", null)
+  expect(name.value).toBe("")
+  expect(organizationNumber.value).toBe("")
+})
+
 it("retries loading organizations after the initial request fails", async () => {
   listOrganizations.mockRejectedValueOnce(new Error("Temporary failure")).mockResolvedValueOnce([
     {
