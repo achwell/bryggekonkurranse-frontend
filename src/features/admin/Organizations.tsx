@@ -1,4 +1,4 @@
-import { type SubmitEvent, useEffect, useState } from "react"
+import { type SubmitEvent, useCallback, useEffect, useRef, useState } from "react"
 
 import {
   ApiRequestError,
@@ -24,35 +24,30 @@ export const Organizations = () => {
   const [notice, setNotice] = useState("")
   const [error, setError] = useState("")
   const [retrySave, setRetrySave] = useState<(() => void) | undefined>()
+  const requestVersion = useRef(0)
 
-  const refresh = async () => {
+  const refresh = useCallback(async () => {
+    const request = ++requestVersion.current
     setLoading(true)
     try {
-      setOrganizations(await listOrganizations())
-      setError("")
+      const nextOrganizations = await listOrganizations()
+      if (request === requestVersion.current) {
+        setOrganizations(nextOrganizations)
+        setError("")
+      }
     } catch {
-      setError(t("couldNotLoadOrganizations"))
+      if (request === requestVersion.current) setError(t("couldNotLoadOrganizations"))
     } finally {
-      setLoading(false)
-    }
-  }
-
-  useEffect(() => {
-    let active = true
-    listOrganizations()
-      .then((result) => {
-        if (active) setOrganizations(result)
-      })
-      .catch(() => {
-        if (active) setError(t("couldNotLoadOrganizations"))
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
-    return () => {
-      active = false
+      if (request === requestVersion.current) setLoading(false)
     }
   }, [])
+
+  useEffect(() => {
+    void refresh()
+    return () => {
+      requestVersion.current++
+    }
+  }, [refresh])
 
   const save = async (
     operation: () => Promise<unknown>,
@@ -164,6 +159,13 @@ const OrganizationRow = ({
   const [name, setName] = useState(organization.name)
   const [organizationNumber, setOrganizationNumber] = useState(organization.organizationNumber)
   const [logoDataUrl, setLogoDataUrl] = useState(organization.logoDataUrl)
+
+  useEffect(() => {
+    setName(organization.name)
+    setOrganizationNumber(organization.organizationNumber)
+    setLogoDataUrl(organization.logoDataUrl)
+  }, [organization.id, organization.name, organization.organizationNumber, organization.logoDataUrl])
+
   return (
     <li className="flex flex-wrap items-end gap-3 rounded border border-line-subtle p-3">
       <label className="grid min-w-64 flex-1 gap-1">
