@@ -1,6 +1,6 @@
 import clsx from "clsx"
 import { AsYouType } from "libphonenumber-js"
-import { useRef } from "react"
+import { useEffect, useRef } from "react"
 import type { UseFormRegisterReturn } from "react-hook-form"
 
 import { t } from "@/i18n/messages"
@@ -35,6 +35,17 @@ type ProfileInputsProps = {
 
 export const ProfileInputs = ({ registerField, errors, namesInRow = false, setCity }: ProfileInputsProps) => {
   const latestZipRequest = useRef(0)
+  const activeZipRequest = useRef<AbortController | null>(null)
+
+  useEffect(
+    () => () => {
+      latestZipRequest.current++
+      activeZipRequest.current?.abort()
+      activeZipRequest.current = null
+    },
+    [],
+  )
+
   return (
     <div className={clsx("grid gap-4", { "sm:grid-cols-6": namesInRow, "sm:grid-cols-2": !namesInRow })}>
       {fields.map(({ key, label, autoComplete, type }) => {
@@ -62,10 +73,14 @@ export const ProfileInputs = ({ registerField, errors, namesInRow = false, setCi
             onChange: async (event) => {
               const zip = event.target.value
               const requestId = ++latestZipRequest.current
+              activeZipRequest.current?.abort()
+              activeZipRequest.current = null
               await registration.onChange(event)
-              if (!/^\d{4}$/.test(zip)) return
+              if (requestId !== latestZipRequest.current || !/^\d{4}$/.test(zip)) return
+              const controller = new AbortController()
+              activeZipRequest.current = controller
               try {
-                const response = await fetch(`https://webapi.no/api/v1/zipcode/${zip}`)
+                const response = await fetch(`https://webapi.no/api/v1/zipcode/${zip}`, { signal: controller.signal })
                 if (!response.ok) return
                 const result: unknown = await response.json()
                 if (
@@ -89,6 +104,8 @@ export const ProfileInputs = ({ registerField, errors, namesInRow = false, setCi
                 }
               } catch {
                 // Keep the city editable if the public lookup is unavailable.
+              } finally {
+                if (activeZipRequest.current === controller) activeZipRequest.current = null
               }
             },
           }

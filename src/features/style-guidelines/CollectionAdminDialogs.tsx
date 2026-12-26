@@ -23,7 +23,7 @@ type Props = {
   close: () => void
   select: (guidelineId: string, versionId?: string) => void
   setNotice: (message: string) => void
-  refreshLists: () => void
+  refreshLists: () => Promise<void> | void
   run: (action: () => Promise<void>) => Promise<void>
 }
 
@@ -60,7 +60,7 @@ export const CollectionAdminDialogs = ({ editor, guidelines, close, select, setN
                 },
                 throwOnError: true,
               })
-              refreshLists()
+              await refreshLists()
               select(data.id)
               setNotice(t("collectionCreated"))
             })
@@ -84,7 +84,7 @@ export const CollectionAdminDialogs = ({ editor, guidelines, close, select, setN
                 path: { guidelineId: editor.guideline.id },
                 throwOnError: true,
               })
-              refreshLists()
+              await refreshLists()
               setNotice(t("defaultCollectionSet", { name: editor.guideline.name }))
             })
           }
@@ -107,7 +107,7 @@ export const CollectionAdminDialogs = ({ editor, guidelines, close, select, setN
                 },
                 throwOnError: true,
               })
-              refreshLists()
+              await refreshLists()
               setNotice(t("collectionUpdated"))
             })
           }
@@ -132,7 +132,7 @@ export const CollectionAdminDialogs = ({ editor, guidelines, close, select, setN
               const id = editor.guideline.id
               await deleteStyleGuideline({ path: { guidelineId: id }, throwOnError: true })
               select(guidelines?.find((item) => item.id !== id)?.id ?? "")
-              refreshLists()
+              await refreshLists()
               setNotice(t("collectionDeleted"))
             })
           }

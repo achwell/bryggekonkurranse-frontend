@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises"
 
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { useForm } from "react-hook-form"
-import { beforeEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "vitest"
 
 import { setLanguage } from "../src/i18n/language"
 import { installMessages } from "../src/i18n/messages"
@@ -13,9 +13,18 @@ installMessages("nb", catalog)
 setLanguage("nb")
 const { ProfileInputs } = await import("../src/features/profile/ProfileInputs")
 
-const Harness = () => {
+const Harness = ({ onCityChange }: { onCityChange?: (city: string) => void } = {}) => {
   const { register, setValue } = useForm<ProfileInput>({ defaultValues: { zip: "", city: "" } })
-  return <ProfileInputs registerField={(key) => register(key)} errors={{}} setCity={(city) => setValue("city", city)} />
+  return (
+    <ProfileInputs
+      registerField={(key) => register(key)}
+      errors={{}}
+      setCity={(city) => {
+        setValue("city", city)
+        onCityChange?.(city)
+      }}
+    />
+  )
 }
 
 const deferred = () => {
@@ -26,19 +35,29 @@ const deferred = () => {
   return { promise, resolve }
 }
 
-beforeEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 it("ignores a late postal lookup response for an older zip code", async () => {
   const firstResponse = deferred()
   const secondResponse = deferred()
-  const fetchMock = vi.fn().mockReturnValueOnce(firstResponse.promise).mockReturnValueOnce(secondResponse.promise)
+  const signals: AbortSignal[] = []
+  const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+    signals.push(init?.signal as AbortSignal)
+    return signals.length === 1 ? firstResponse.promise : secondResponse.promise
+  })
   vi.stubGlobal("fetch", fetchMock)
   render(<Harness />)
 
   const zip = screen.getByLabelText(/Postnummer/)
   fireEvent.change(zip, { target: { value: "1111" } })
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
   fireEvent.change(zip, { target: { value: "2222" } })
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+  expect(signals[0].aborted).toBe(true)
+  expect(signals[1].aborted).toBe(false)
 
   await act(async () => {
     secondResponse.resolve(Response.json({ data: { zipCode: "2222", city: "Bergen" } }))
@@ -51,4 +70,27 @@ it("ignores a late postal lookup response for an older zip code", async () => {
     await firstResponse.promise
   })
   expect((screen.getByLabelText(/Poststed/) as HTMLInputElement).value).toBe("Bergen")
+})
+
+it("aborts a pending postal lookup when the form closes and ignores its late response", async () => {
+  const pendingResponse = deferred()
+  let requestSignal: AbortSignal | undefined
+  const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+    requestSignal = init?.signal ?? undefined
+    return pendingResponse.promise
+  })
+  const onCityChange = vi.fn()
+  vi.stubGlobal("fetch", fetchMock)
+  const view = render(<Harness onCityChange={onCityChange} />)
+
+  fireEvent.change(screen.getByLabelText(/Postnummer/), { target: { value: "3333" } })
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+  view.unmount()
+
+  expect(requestSignal?.aborted).toBe(true)
+  await act(async () => {
+    pendingResponse.resolve(Response.json({ data: { zipCode: "3333", city: "Trondheim" } }))
+    await pendingResponse.promise
+  })
+  expect(onCityChange).not.toHaveBeenCalled()
 })

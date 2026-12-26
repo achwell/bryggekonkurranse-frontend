@@ -45,7 +45,7 @@ export const CompetitionResults = ({
   const published = useCompetitionResultsQuery(competitionId)
   const preview = useCompetitionResultsPreviewQuery(competitionId, canPublish)
   const [resultPage, setResultPage] = useState(0)
-  const [publishedResultsOpen, setPublishedResultsOpen] = useState(false)
+  const [openedResultsFor, setOpenedResultsFor] = useState<string | null>(null)
   const [resultPageSize, setResultPageSize] = useState(25)
   const [resultSearch, setResultSearch] = useState("")
   const debouncedResultSearch = useDebouncedValue(resultSearch)
@@ -53,6 +53,7 @@ export const CompetitionResults = ({
   const [resultDirection, setResultDirection] = useState<"asc" | "desc">("asc")
   const result = published.data
   const draft = preview.data
+  const publishedResultsOpen = openedResultsFor === competitionId
   const resultPageQuery = useCompetitionResultsPageQuery(
     {
       competitionId,
@@ -145,8 +146,18 @@ export const CompetitionResults = ({
                 </QueryStatus>
               )}
               {!draft && result.publishedRounds?.some((round) => round.resultCount > 0) && (
-                <details className="rounded-xl border border-line-subtle bg-white p-3">
-                  <summary className="cursor-pointer font-semibold" onClick={() => setPublishedResultsOpen(true)}>
+                <details
+                  className="rounded-xl border border-line-subtle bg-white p-3"
+                  open={publishedResultsOpen}
+                  onToggle={(event) => {
+                    const isOpen = event.currentTarget.open
+                    setOpenedResultsFor((current) => {
+                      if (isOpen) return competitionId
+                      return current === competitionId ? null : current
+                    })
+                  }}
+                >
+                  <summary className="cursor-pointer font-semibold">
                     {t("publishedResults")}
                   </summary>
                   <div className="mt-3">

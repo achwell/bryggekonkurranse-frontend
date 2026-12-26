@@ -24,7 +24,7 @@ type Props = {
   close: () => void
   select: (guidelineId: string, versionId?: string) => void
   setNotice: (message: string) => void
-  refreshLists: () => void
+  refreshLists: () => Promise<void> | void
   refreshSession: () => Promise<void>
   run: (action: () => Promise<void>) => Promise<void>
   invalidateVersion: (versionId: string) => void
@@ -57,7 +57,7 @@ export const VersionAdminDialogs = ({
                 },
                 throwOnError: true,
               })
-              refreshLists()
+              await refreshLists()
               select(id, data.id)
               setNotice(t("versionCreated"))
             })
@@ -80,8 +80,8 @@ export const VersionAdminDialogs = ({
           guidelineId={editor.guideline.id}
           refreshSession={refreshSession}
           onClose={close}
-          onImported={(versionId) => {
-            refreshLists()
+          onImported={async (versionId) => {
+            await refreshLists()
             select(editor.guideline.id, versionId)
             setNotice(t("styleImportSuccess"))
           }}
@@ -128,7 +128,7 @@ export const VersionAdminDialogs = ({
                 }
                 throw failure
               }
-              refreshLists()
+              await refreshLists()
               setNotice(t("styleSourceSaved"))
             })
           }
@@ -158,7 +158,7 @@ export const VersionAdminDialogs = ({
                 path: { guidelineId: editor.guideline.id, versionId: editor.version.id },
                 throwOnError: true,
               })
-              refreshLists()
+              await refreshLists()
               setNotice(
                 t("defaultVersionSet", {
                   version: editor.version.label,
@@ -193,7 +193,7 @@ export const VersionAdminDialogs = ({
                 if (needsVersionRefresh(failure)) invalidateVersion(version.id)
                 throw failure
               }
-              refreshLists()
+              await refreshLists()
               setNotice(t("versionUpdated"))
             })
           }
@@ -221,7 +221,7 @@ export const VersionAdminDialogs = ({
                 throwOnError: true,
               })
               select(guideline.id, guideline.versions.find((item) => item.id !== versionId)?.id ?? "")
-              refreshLists()
+              await refreshLists()
               setNotice(t("versionDeleted"))
             })
           }

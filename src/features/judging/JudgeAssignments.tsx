@@ -53,7 +53,7 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
       }
       throw failure
     }
-    void invalidateJudgingChange(queryClient, competitionId)
+    await invalidateJudgingChange(queryClient, competitionId)
     setNotice(t("reviewSaved"))
   }
 
@@ -73,7 +73,7 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
       }
       throw failure
     }
-    void invalidateJudgingChange(queryClient, competitionId, { entries: true })
+    await invalidateJudgingChange(queryClient, competitionId, { entries: true })
     setNotice(t("entryDisqualified"))
   }
 

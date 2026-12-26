@@ -83,7 +83,9 @@ export const ServerPagination = ({
             →
           </span>
         </button>
-        <span>{t("pageOf", { page: page + 1, total: Math.max(1, totalPages) })}</span>
+        <span aria-live="polite" aria-atomic="true">
+          {t("pageOf", { page: page + 1, total: Math.max(1, totalPages) })}
+        </span>
       </div>
     </nav>
   )

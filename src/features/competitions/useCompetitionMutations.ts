@@ -15,20 +15,18 @@ import type { CompetitionDetails, CompetitionWrite } from "@/types"
 
 import { invalidateCompetitionPages } from "./competitionsApi"
 import { competitionLink } from "./CompetitionTable"
-import { useCompetitionsList } from "./useCompetitionsList"
 
 export const useCompetitionMutations = (refreshSession: () => Promise<void>, onNotice: (notice: string) => void) => {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const [search] = useSearchParams()
-  const { refetch } = useCompetitionsList()
 
   const run = async (action: () => Promise<void>) => {
     try {
       await action()
     } catch (failure) {
       await refreshSessionOnError(failure, refreshSession)
-      if (failure instanceof ApiRequestError && failure.status === 404) void refetch()
+      if (failure instanceof ApiRequestError && failure.status === 404) void invalidateCompetitionPages(queryClient)
       throw failure
     }
   }
@@ -36,7 +34,6 @@ export const useCompetitionMutations = (refreshSession: () => Promise<void>, onN
   const create = (body: CompetitionWrite) =>
     run(async () => {
       const { data } = await createCompetition({ body, throwOnError: true })
-      await refetch()
       await invalidateCompetitionPages(queryClient)
       void navigate(competitionLink(data.id, search), { preventScrollReset: true })
       onNotice(t("competitionCreated"))
@@ -46,7 +43,6 @@ export const useCompetitionMutations = (refreshSession: () => Promise<void>, onN
     run(async () => {
       await updateCompetition({ path: { id: competition.id }, body, throwOnError: true })
       await invalidateCompetitionResults(queryClient, competition.id)
-      await refetch()
       await invalidateCompetitionPages(queryClient)
       onNotice(t("competitionUpdated"))
     })
@@ -54,7 +50,6 @@ export const useCompetitionMutations = (refreshSession: () => Promise<void>, onN
   const updateOrganizers = (competitionId: string, organizerIds: string[]) =>
     run(async () => {
       await updateCompetitionOrganizers({ path: { id: competitionId }, body: { organizerIds }, throwOnError: true })
-      await refetch()
       await invalidateCompetitionPages(queryClient)
       onNotice(t("organizersUpdated"))
     })
@@ -62,7 +57,6 @@ export const useCompetitionMutations = (refreshSession: () => Promise<void>, onN
   const remove = (competition: CompetitionDetails) =>
     run(async () => {
       await deleteCompetition({ path: { id: competition.id }, throwOnError: true })
-      await refetch()
       await invalidateCompetitionPages(queryClient)
       void navigate(competitionLink(null, search), { preventScrollReset: true })
       onNotice(t("competitionDeleted"))

@@ -21,7 +21,7 @@ export const StyleImportDialog = ({
   refreshSession,
 }: {
   guidelineId: string
-  onImported: (versionId: string) => void
+  onImported: (versionId: string) => Promise<void> | void
   onClose: () => void
   refreshSession: () => Promise<void>
 }) => {
@@ -49,7 +49,7 @@ export const StyleImportDialog = ({
           },
           throwOnError: true,
         })
-        onImported(data.id)
+        await onImported(data.id)
         return
       }
       const selected = form.get("file")
