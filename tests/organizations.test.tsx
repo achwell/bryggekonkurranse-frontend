@@ -84,6 +84,9 @@ it("retries a failed organization save and clears the form after success", async
   await user.dblClick(retry)
 
   expect((retry as HTMLButtonElement).disabled).toBe(true)
+  const status = await screen.findByRole("status")
+  expect(status.textContent).toContain("Lagrer organisasjonen")
+  expect(status.querySelector(".animate-spin")).toBeTruthy()
   expect(createOrganization).toHaveBeenCalledTimes(2)
   finishRetry?.()
   expect(await screen.findByText("Organisasjonen er opprettet.")).toBeTruthy()

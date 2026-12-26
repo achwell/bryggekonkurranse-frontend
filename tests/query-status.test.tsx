@@ -49,3 +49,20 @@ test("keeps retry visible and disabled with a loading status until retry resolve
   finishRetry?.()
   await waitFor(() => expect(screen.queryByRole("button", { name: "Prøv igjen" })).toBeNull())
 })
+
+test("keeps retry disabled when the surrounding operation is unavailable", () => {
+  render(
+    <QueryStatus
+      isError
+      isFetching={false}
+      disabled
+      retry={() => {}}
+      loadingMessage="Laster liste …"
+    >
+      Kunne ikke laste listen.
+    </QueryStatus>,
+  )
+
+  expect((screen.getByRole("button", { name: "Prøv igjen" }) as HTMLButtonElement).disabled).toBe(true)
+  expect(screen.queryByRole("status")).toBeNull()
+})

@@ -26,7 +26,11 @@ afterEach(() => {
 
 it("shows upload success when refreshing the profile after upload fails", async () => {
   uploadPicture.mockResolvedValue({})
-  const onSaved = vi.fn().mockRejectedValueOnce(new Error("Refresh failed")).mockResolvedValueOnce(undefined)
+  let finishRefresh: (() => void) | undefined
+  const pendingRefresh = new Promise<void>((resolve) => {
+    finishRefresh = resolve
+  })
+  const onSaved = vi.fn().mockRejectedValueOnce(new Error("Refresh failed")).mockReturnValueOnce(pendingRefresh)
   const user = userEvent.setup()
   render(<ProfilePictureSettings source="NONE" customAvailable={false} disabled={false} onSaved={onSaved} />)
   const file = new File(["image"], "logo.png", { type: "image/png" })
@@ -43,6 +47,13 @@ it("shows upload success when refreshing the profile after upload fails", async 
   expect(onSaved).toHaveBeenCalledOnce()
 
   await user.click(screen.getByRole("button", { name: "Prøv igjen" }))
+
+  const status = (await screen.findByText(/Oppdaterer kontoinformasjonen/)).closest('[role="status"]')
+  if (!status) throw new Error("Expected a status while refreshing the account")
+  expect(status.textContent).toContain("Oppdaterer kontoinformasjonen")
+  expect(status.querySelector(".animate-spin")).toBeTruthy()
+  expect((screen.getByRole("button", { name: "Prøv igjen" }) as HTMLButtonElement).disabled).toBe(true)
+  finishRefresh?.()
 
   await waitFor(() => expect(screen.queryByRole("alert")).toBeNull())
   expect(uploadPicture).toHaveBeenCalledOnce()

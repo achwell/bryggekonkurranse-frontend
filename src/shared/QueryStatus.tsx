@@ -10,9 +10,18 @@ type Props = {
   loadingMessage: ReactNode
   children: ReactNode
   className?: string
+  disabled?: boolean
 }
 
-export const QueryStatus: FC<Props> = ({ isError, isFetching, retry, loadingMessage, children, className }) => {
+export const QueryStatus: FC<Props> = ({
+  isError,
+  isFetching,
+  retry,
+  loadingMessage,
+  children,
+  className,
+  disabled = false,
+}) => {
   const [retrying, setRetrying] = useState(false)
   const busy = isFetching || retrying
 
@@ -39,7 +48,7 @@ export const QueryStatus: FC<Props> = ({ isError, isFetching, retry, loadingMess
         </output>
       )}
       {(isError || retrying) && (
-        <LoadError retry={() => void retryQuery()} disabled={busy}>
+        <LoadError retry={() => void retryQuery()} disabled={busy || disabled}>
           {children}
         </LoadError>
       )}
