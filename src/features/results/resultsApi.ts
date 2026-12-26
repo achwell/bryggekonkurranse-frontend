@@ -1,5 +1,11 @@
-import { getCompetitionResults, getCompetitionResultsPage, getPublishedRoundResultsPage, previewCompetitionResults } from "@/api/client"
 import { useQuery, type QueryClient } from "@tanstack/react-query"
+
+import {
+  getCompetitionResults,
+  getCompetitionResultsPage,
+  getPublishedRoundResultsPage,
+  previewCompetitionResults,
+} from "@/api/client"
 import type { CompetitionResultsPreview, PublishedCompetitionResults } from "@/types"
 
 type CompetitionResultsPageParams = {
@@ -24,7 +30,8 @@ type CompetitionRoundResultsPageParams = {
 export const competitionRoundResultsKeys = {
   all: ["competition-round-result-pages"] as const,
   competition: (competitionId: string) => [...competitionRoundResultsKeys.all, competitionId] as const,
-  page: (params: CompetitionRoundResultsPageParams) => [...competitionRoundResultsKeys.competition(params.competitionId), params] as const,
+  page: (params: CompetitionRoundResultsPageParams) =>
+    [...competitionRoundResultsKeys.competition(params.competitionId), params] as const,
 }
 
 export const useCompetitionRoundResultsPageQuery = (params: CompetitionRoundResultsPageParams, enabled = true) =>
@@ -35,7 +42,13 @@ export const useCompetitionRoundResultsPageQuery = (params: CompetitionRoundResu
       (
         await getPublishedRoundResultsPage({
           path: { competitionId: params.competitionId, roundId: params.roundId },
-          query: { page: params.page, size: params.size, search: params.search, sort: params.sort, direction: params.direction },
+          query: {
+            page: params.page,
+            size: params.size,
+            search: params.search,
+            sort: params.sort,
+            direction: params.direction,
+          },
           cache: "no-store",
           signal,
           throwOnError: true,
@@ -82,14 +95,10 @@ export const useCompetitionResultsQuery = (competitionId: string) =>
       ).data,
   })
 
-export const useCompetitionResultsPageQuery = ({
-  competitionId,
-  page,
-  size = 25,
-  search,
-  sort,
-  direction,
-}: CompetitionResultsPageParams, enabled = true) =>
+export const useCompetitionResultsPageQuery = (
+  { competitionId, page, size = 25, search, sort, direction }: CompetitionResultsPageParams,
+  enabled = true,
+) =>
   useQuery({
     queryKey: competitionResultPageKeys.page({ competitionId, page, size, search, sort, direction }),
     enabled,

@@ -1,5 +1,5 @@
-import { useNavigate, useSearchParams } from "react-router"
 import { useQueryClient } from "@tanstack/react-query"
+import { useNavigate, useSearchParams } from "react-router"
 
 import {
   ApiRequestError,
@@ -13,9 +13,9 @@ import { invalidateCompetitionResults } from "@/features/results/resultsApi"
 import { t } from "@/i18n/messages"
 import type { CompetitionDetails, CompetitionWrite } from "@/types"
 
+import { invalidateCompetitionPages } from "./competitionsApi"
 import { competitionLink } from "./CompetitionTable"
 import { useCompetitionsList } from "./useCompetitionsList"
-import { invalidateCompetitionPages } from "./competitionsApi"
 
 export const useCompetitionMutations = (refreshSession: () => Promise<void>, onNotice: (notice: string) => void) => {
   const queryClient = useQueryClient()

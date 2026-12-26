@@ -5,10 +5,14 @@ import { Link, useLocation, useNavigate } from "react-router"
 import { AnonymousHeader } from "@/app/header/AnonymousHeader"
 import { LoggedInHeader } from "@/app/header/LoggedInHeader"
 import { paths } from "@/app/paths"
+import {
+  resolveSelectedOrganization,
+  setSelectedOrganizationId,
+  useSelectedOrganizationId,
+} from "@/app/selectedOrganization"
 import { getLanguage, setLanguage, type Language } from "@/i18n/language"
 import { t } from "@/i18n/messages"
 import { useIsMobile } from "@/shared/useIsMobile"
-import { resolveSelectedOrganization, setSelectedOrganizationId, useSelectedOrganizationId } from "@/app/selectedOrganization"
 
 const LanguageFlag = ({ language }: { language: Language }) =>
   language === "nb" ? (

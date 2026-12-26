@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
-import { afterAll, beforeAll, test } from "vitest"
 
 import { createServer } from "vite"
+import { afterAll, beforeAll, test } from "vitest"
 
 import type { CompetitionDetails, Profile } from "../src/api/generated/types.gen"
 

@@ -1,5 +1,6 @@
-import { getEntryStyleFields, listBeerEntries, listBeerEntriesPage, listEntryStyles } from "@/api/client"
 import { useQuery, type QueryClient } from "@tanstack/react-query"
+
+import { getEntryStyleFields, listBeerEntries, listBeerEntriesPage, listEntryStyles } from "@/api/client"
 import type { BeerEntryDetails, EntryFieldOptions, EntryStyleOption } from "@/types"
 
 type EntryStyleFieldsPath = { competitionId: string; styleId: string; entryId?: string }

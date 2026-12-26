@@ -52,13 +52,7 @@ test("keeps retry visible and disabled with a loading status until retry resolve
 
 test("keeps retry disabled when the surrounding operation is unavailable", () => {
   render(
-    <QueryStatus
-      isError
-      isFetching={false}
-      disabled
-      retry={() => {}}
-      loadingMessage="Laster liste …"
-    >
+    <QueryStatus isError isFetching={false} disabled retry={() => {}} loadingMessage="Laster liste …">
       Kunne ikke laste listen.
     </QueryStatus>,
   )

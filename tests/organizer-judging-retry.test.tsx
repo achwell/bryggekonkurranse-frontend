@@ -69,7 +69,15 @@ test("keeps retry disabled and shows a spinner while the judging plan reloads", 
   expect(requests).toBe(2)
 
   resolveRetry?.(
-    Response.json({ judges: [], sites: [], historicalSites: [], panels: [], entries: [], rounds: [], disqualificationAllowed: true }),
+    Response.json({
+      judges: [],
+      sites: [],
+      historicalSites: [],
+      panels: [],
+      entries: [],
+      rounds: [],
+      disqualificationAllowed: true,
+    }),
   )
   await waitFor(() => expect(screen.queryByRole("button", { name: "Prøv igjen" })).toBeNull())
 })

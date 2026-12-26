@@ -45,7 +45,10 @@ test("retries loading competition organizers after a request fails", async () =>
   vi.stubGlobal("fetch", async () => {
     requests++
     if (requests === 1) return Response.json({ message: "Temporary failure" }, { status: 503 })
-    return Response.json({ candidates: [{ id: "123e4567-e89b-12d3-a456-426614174000", name: "Ola arrangør", active: true }], selectedIds: [] })
+    return Response.json({
+      candidates: [{ id: "123e4567-e89b-12d3-a456-426614174000", name: "Ola arrangør", active: true }],
+      selectedIds: [],
+    })
   })
   const view = render(
     createElement(

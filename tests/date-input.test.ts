@@ -1,11 +1,11 @@
 // @vitest-environment node
 
 import assert from "node:assert/strict"
-import { afterAll, beforeAll, test } from "vitest"
 
 import { Window } from "happy-dom"
 import { createElement } from "react"
 import { createServer } from "vite"
+import { afterAll, beforeAll, test } from "vitest"
 
 import { readCatalog } from "../scripts/message-catalogs.mjs"
 import type { Language } from "../src/i18n/language"

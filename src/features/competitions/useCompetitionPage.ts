@@ -1,8 +1,8 @@
 import { useSearchParams } from "react-router"
 
 import { ApiRequestError } from "@/api/client"
-import type { Profile } from "@/types"
 import { resolveSelectedOrganization, useSelectedOrganizationId } from "@/app/selectedOrganization"
+import type { Profile } from "@/types"
 
 import { useBeerEntriesQuery } from "./beerEntriesApi"
 import { createCompetitionPageModel, type CompetitionPageModel } from "./competitionPageModel"

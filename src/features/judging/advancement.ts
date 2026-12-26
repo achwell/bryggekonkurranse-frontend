@@ -17,11 +17,16 @@ export type ScoreTotal = { total: number; count: number }
 export const allEntriesHaveScores = (entryIds: string[], scoreTotals: Map<string, ScoreTotal>) =>
   entryIds.every((entryId) => (scoreTotals.get(entryId)?.count ?? 0) > 0)
 
-export const totalEligibleScores = <T extends {
-  round?: { id: string } | null
-  ineligible?: boolean
-  review?: { score: number } | null
-}>(assignments: T[], roundIds: Set<string>): ScoreTotal =>
+export const totalEligibleScores = <
+  T extends {
+    round?: { id: string } | null
+    ineligible?: boolean
+    review?: { score: number } | null
+  },
+>(
+  assignments: T[],
+  roundIds: Set<string>,
+): ScoreTotal =>
   assignments.reduce(
     (result, assignment) => {
       if (assignment.round && roundIds.has(assignment.round.id) && !assignment.ineligible && assignment.review) {
@@ -65,7 +70,10 @@ export const buildJudgingRoundModel = (rounds: JudgingRound[]): JudgingRoundMode
     rounds,
     roundsByStage,
     entryIdsByStage: new Map(
-      [...roundsByStage].map(([stage, stageRounds]) => [stage, new Set(stageRounds.flatMap((round) => round.entryIds))]),
+      [...roundsByStage].map(([stage, stageRounds]) => [
+        stage,
+        new Set(stageRounds.flatMap((round) => round.entryIds)),
+      ]),
     ),
   }
 }
@@ -104,8 +112,7 @@ export const availableSitesForRound = <S extends { id: string }, E extends { id:
   return input.sites.filter(
     (site) =>
       input.overallFinal ||
-      (!input.categoryFinal || !input.usedSiteIds.has(site.id)) &&
-        categoriesWithAvailableEntries.has(site.id),
+      ((!input.categoryFinal || !input.usedSiteIds.has(site.id)) && categoriesWithAvailableEntries.has(site.id)),
   )
 }
 
@@ -125,7 +132,10 @@ export const availableJudgingStages = ({
     if (candidate === "OVERALL_FINAL" && current.length) return false
     if (index > 0) {
       const previous = roundsByStage.get(stages[index - 1]) ?? []
-      if (!previous.length || rounds.some((round) => (stageIndexByName.get(round.stage) ?? -1) < index && !round.closed))
+      if (
+        !previous.length ||
+        rounds.some((round) => (stageIndexByName.get(round.stage) ?? -1) < index && !round.closed)
+      )
         return false
       if (activeEntryIds.some((id) => !firstEntryIds.has(id))) return false
       if (index > 1) {
@@ -169,4 +179,3 @@ export const suggestAdvancements = (candidates: AdvancementCandidate[], limit: n
 
   return { suggestedIds, hasTie }
 }
-

@@ -1,8 +1,8 @@
 import { useState } from "react"
 
+import { useSelectedOrganizationId } from "@/app/selectedOrganization"
 import { useStyleGuidelineOptionsQuery } from "@/features/style-guidelines/styleGuidelinesApi"
 import { t } from "@/i18n/messages"
-import { useSelectedOrganizationId } from "@/app/selectedOrganization"
 import { DateInput } from "@/shared/forms/DateInput"
 import { EditDialog, inputBox, InputError, nameValue, textValue } from "@/shared/forms/EditDialog"
 import { FieldLabel } from "@/shared/forms/FieldLabel"

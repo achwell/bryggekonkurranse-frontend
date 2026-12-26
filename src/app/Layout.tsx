@@ -10,8 +10,13 @@ import { secondaryButton } from "@/shared/buttonStyles"
 import { useIsMobile } from "@/shared/useIsMobile"
 import type { Profile } from "@/types"
 
-import { clearSelectedOrganizationId, resolveSelectedOrganization, setSelectedOrganizationId, useSelectedOrganizationId } from "./selectedOrganization"
 import { paths } from "./paths"
+import {
+  clearSelectedOrganizationId,
+  resolveSelectedOrganization,
+  setSelectedOrganizationId,
+  useSelectedOrganizationId,
+} from "./selectedOrganization"
 
 type SessionContext = {
   profile: Profile | null
@@ -51,10 +56,7 @@ export const Layout = () => {
 
   useEffect(() => {
     if (!profile) return
-    if (
-      !selectedOrganizationId ||
-      !activeOrganization
-    ) {
+    if (!selectedOrganizationId || !activeOrganization) {
       if (activeOrganization) setSelectedOrganizationId(activeOrganization.id)
       else clearSelectedOrganizationId()
     }

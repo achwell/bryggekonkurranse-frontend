@@ -32,7 +32,9 @@ test("sends one published-results search request after rapid typing", async () =
         publishedAt: "2026-12-25T12:00:00Z",
         results: [],
         unscoredEntries: 0,
-        publishedRounds: [{ id: "round-1", name: "Finale", results: [], myResults: [], categoryReviews: [], resultCount: 1 }],
+        publishedRounds: [
+          { id: "round-1", name: "Finale", results: [], myResults: [], categoryReviews: [], resultCount: 1 },
+        ],
       })
     }
     throw new Error(`Unexpected request: ${request.method} ${url.pathname}`)
@@ -75,7 +77,9 @@ test("shows an empty state when the published-results search has no matches", as
         publishedAt: "2026-12-25T12:00:00Z",
         results: [],
         unscoredEntries: 0,
-        publishedRounds: [{ id: "round-1", name: "Finale", results: [], myResults: [], categoryReviews: [], resultCount: 1 }],
+        publishedRounds: [
+          { id: "round-1", name: "Finale", results: [], myResults: [], categoryReviews: [], resultCount: 1 },
+        ],
       })
     }
     throw new Error(`Unexpected request: ${request.method} ${url.pathname}`)
@@ -117,7 +121,9 @@ test("shows a loading message while the published results page is pending", asyn
         publishedAt: "2026-12-25T12:00:00Z",
         results: [],
         unscoredEntries: 0,
-        publishedRounds: [{ id: "round-1", name: "Finale", results: [], myResults: [], categoryReviews: [], resultCount: 1 }],
+        publishedRounds: [
+          { id: "round-1", name: "Finale", results: [], myResults: [], categoryReviews: [], resultCount: 1 },
+        ],
       })
     }
     throw new Error(`Unexpected request: ${request.method} ${url.pathname}`)
@@ -157,7 +163,9 @@ test("retries the published results page after a 503 response", async () => {
         publishedAt: "2026-12-25T12:00:00Z",
         results: [],
         unscoredEntries: 0,
-        publishedRounds: [{ id: "round-1", name: "Finale", results: [], myResults: [], categoryReviews: [], resultCount: 1 }],
+        publishedRounds: [
+          { id: "round-1", name: "Finale", results: [], myResults: [], categoryReviews: [], resultCount: 1 },
+        ],
       })
     }
     throw new Error(`Unexpected request: ${request.method} ${url.pathname}`)

@@ -1,9 +1,10 @@
 import type { QueryClient } from "@tanstack/react-query"
 
+import { invalidateJudgeAssignments, invalidateJudgingWorkspace } from "@/features/judging/judgingApi"
+import { invalidateCompetitionResults } from "@/features/results/resultsApi"
+
 import { invalidateBeerEntries } from "./beerEntriesApi"
 import { invalidateCompetitionPages } from "./competitionsApi"
-import { invalidateCompetitionResults } from "@/features/results/resultsApi"
-import { invalidateJudgeAssignments, invalidateJudgingWorkspace } from "@/features/judging/judgingApi"
 
 export const invalidateEntryChange = (queryClient: QueryClient, competitionId: string) =>
   Promise.all([

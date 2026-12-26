@@ -1,9 +1,9 @@
 // @vitest-environment node
 
 import assert from "node:assert/strict"
-import { test } from "vitest"
 
 import { createServer } from "vite"
+import { test } from "vitest"
 
 import { flattenCatalog, readCatalog } from "../scripts/message-catalogs.mjs"
 
