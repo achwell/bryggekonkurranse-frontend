@@ -14,7 +14,7 @@ type Props = {
   styles?: EntryStyleOption[]
   isFetching: boolean
   isError: boolean
-  retry: () => void
+  retry: () => Promise<unknown>
   entryStyle?: BeerEntryDetails["style"]
   selectedStyleId: string
   onSelect: (styleId: string) => void
@@ -30,6 +30,15 @@ export const EntryStyleSelector = ({
   onSelect,
 }: Props) => {
   const [search, setSearch] = useState("")
+  const [retrying, setRetrying] = useState(false)
+  const retryStyles = async () => {
+    setRetrying(true)
+    try {
+      await retry()
+    } finally {
+      setRetrying(false)
+    }
+  }
   const term = search.trim().toLocaleLowerCase(getLocale())
   const groups = new Map<string, EntryStyleOption[]>()
   for (const style of styles ?? []) {
@@ -48,8 +57,20 @@ export const EntryStyleSelector = ({
   return (
     <fieldset className="grid gap-3 rounded-xl border border-line-subtle p-3">
       <legend className="px-1 font-semibold">{t("styleLabel")}</legend>
-      {isFetching && <output>{t("loadingStyles")}</output>}
-      {isError && <LoadError retry={retry}>{t("couldNotLoadTheStyles")}</LoadError>}
+      {isFetching && (
+        <output role="status" aria-live="polite" className="inline-flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="size-4 animate-spin rounded-full border-2 border-line-control border-t-malt-400"
+          />
+          {t("loadingStyles")}
+        </output>
+      )}
+      {(isError || retrying) && (
+        <LoadError retry={() => void retryStyles()} disabled={isFetching || retrying}>
+          {t("couldNotLoadTheStyles")}
+        </LoadError>
+      )}
       {styles?.length === 0 && <p>{t("noStylesAreAvailableForEntryInThisCompetition")}</p>}
       {!!styles?.length && (
         <label>
