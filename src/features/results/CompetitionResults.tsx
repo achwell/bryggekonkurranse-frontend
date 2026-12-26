@@ -34,7 +34,7 @@ type CompetitionResultsProps = {
   refreshSession: () => Promise<void>
 }
 
-export const CompetitionResults = ({
+const CompetitionResultsContent = ({
   competitionId,
   canPublish,
   canDownloadReport = canPublish,
@@ -289,3 +289,7 @@ export const CompetitionResults = ({
     </section>
   )
 }
+
+export const CompetitionResults = (props: CompetitionResultsProps) => (
+  <CompetitionResultsContent key={props.competitionId} {...props} />
+)

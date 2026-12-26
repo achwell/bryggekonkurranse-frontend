@@ -107,6 +107,103 @@ test("does not load the next competition's published results until its list is o
   await waitFor(() => expect(pageRequests.get("competition-2")).toBe(1))
 })
 
+test("resets published-result filters and pagination when switching competitions", async () => {
+  const pageQueries: Array<{
+    competitionId: string
+    page: number
+    size: number
+    search: string
+    sort: string
+    direction: string
+  }> = []
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    const url = new URL(request.url)
+    const competitionId = url.pathname.split("/")[4]
+    if (url.pathname.endsWith("/results/page")) {
+      pageQueries.push({
+        competitionId,
+        page: Number(url.searchParams.get("page")),
+        size: Number(url.searchParams.get("size")),
+        search: url.searchParams.get("search") ?? "",
+        sort: url.searchParams.get("sort") ?? "",
+        direction: url.searchParams.get("direction") ?? "",
+      })
+      return Response.json({
+        items: [],
+        page: Number(url.searchParams.get("page")),
+        size: Number(url.searchParams.get("size")),
+        totalItems: 52,
+        totalPages: 3,
+      })
+    }
+    if (url.pathname.endsWith("/results")) {
+      return Response.json({
+        publishedAt: "2026-12-25T12:00:00Z",
+        results: [],
+        unscoredEntries: 0,
+        publishedRounds: [
+          { id: "round-1", name: "Finale", results: [], myResults: [], categoryReviews: [], resultCount: 1 },
+        ],
+      })
+    }
+    throw new Error(`Unexpected request: ${request.method} ${url.pathname}`)
+  })
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  const user = userEvent.setup()
+  const view = render(
+    <QueryClientProvider client={queryClient}>
+      <CompetitionResults competitionId="competition-1" canPublish={false} refreshSession={async () => {}} />
+    </QueryClientProvider>,
+  )
+
+  await screen.findByText(/25\. desember 2026/)
+  await user.click(screen.getByText("Publisert resultatliste", { selector: "summary" }))
+  await waitFor(() => expect(pageQueries.at(-1)?.competitionId).toBe("competition-1"))
+  await user.type(await screen.findByRole("searchbox"), "porter")
+  await waitFor(() => expect(pageQueries.at(-1)?.search).toBe("porter"))
+
+  await user.click(screen.getByRole("button", { name: "Rader per side: 25" }))
+  await user.click(screen.getByRole("button", { name: "50" }))
+  await user.click(screen.getByRole("button", { name: "Sorter etter: Plassering" }))
+  await user.click(screen.getByRole("button", { name: "Stigende" }))
+  await user.click(screen.getByRole("button", { name: "Neste" }))
+  await waitFor(() => {
+    expect(pageQueries.at(-1)).toMatchObject({
+      competitionId: "competition-1",
+      page: 1,
+      size: 50,
+      search: "porter",
+      sort: "name",
+      direction: "desc",
+    })
+  })
+
+  view.rerender(
+    <QueryClientProvider client={queryClient}>
+      <CompetitionResults competitionId="competition-2" canPublish={false} refreshSession={async () => {}} />
+    </QueryClientProvider>,
+  )
+  await screen.findByText(/25\. desember 2026/)
+  const newSummary = screen.getByText("Publisert resultatliste", { selector: "summary" })
+  expect(newSummary.closest("details")?.open).toBe(false)
+  expect(pageQueries.at(-1)?.competitionId).toBe("competition-1")
+
+  await user.click(newSummary)
+  await waitFor(() => {
+    expect(pageQueries.at(-1)).toMatchObject({
+      competitionId: "competition-2",
+      page: 0,
+      size: 25,
+      search: "",
+      sort: "rank",
+      direction: "asc",
+    })
+  })
+  expect((await screen.findByRole("searchbox")).getAttribute("value")).toBe("")
+  expect(screen.getByRole("button", { name: "Rader per side: 25" })).toBeTruthy()
+})
+
 test("shows an empty state when the published-results search has no matches", async () => {
   const searches: string[] = []
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
