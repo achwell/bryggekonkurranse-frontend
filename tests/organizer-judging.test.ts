@@ -596,7 +596,12 @@ test("organisers can download the published competition report as PDF and CSV", 
       ? { items: results, page: 0, size: 25, totalItems: results.length, totalPages: 1 }
       : path.endsWith("/preview")
         ? { results: [], unscoredEntries: 0, pendingReviews: 0, rounds: [] }
-        : { publishedAt: "2026-11-25T12:00:00Z", results: [], unscoredEntries: 0 }
+        : {
+            publishedAt: "2026-11-25T12:00:00Z",
+            results: [],
+            unscoredEntries: 0,
+            publishedRounds: [{ id: "final-1", name: "Finale", results, myResults: [], categoryReviews: [], resultCount: results.length }],
+          }
     return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } })
   }
   const view = render(
@@ -770,13 +775,13 @@ test("shows each flight once with published rankings and closed-flight reviews",
     },
   ]
   const stage = "OVERALL_FINAL"
-  const firstFlight = { id: "qualification", name: "Lagerflight", stage: "PRELIMINARY", results: [finalists[0]] }
+  const firstFlight = { id: "qualification", name: "Lagerflight", stage: "PRELIMINARY", results: [finalists[0]], resultCount: 1 }
   const result = {
     publishedAt: "2026-11-25T12:00:00Z",
     results: finalists,
     unscoredEntries: 0,
     ownEntryIds: [finalists[0].entryId],
-    publishedRounds: [firstFlight, { id: "final", name: "Samlet finale", stage, results: finalists }],
+    publishedRounds: [firstFlight, { id: "final", name: "Samlet finale", stage, results: finalists, resultCount: finalists.length }],
     closedRounds: [
       {
         roundId: firstFlight.id,

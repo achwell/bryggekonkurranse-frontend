@@ -45,11 +45,14 @@ export const CompetitionResults = ({
   const published = useCompetitionResultsQuery(competitionId)
   const preview = useCompetitionResultsPreviewQuery(competitionId, canPublish)
   const [resultPage, setResultPage] = useState(0)
+  const [publishedResultsOpen, setPublishedResultsOpen] = useState(false)
   const [resultPageSize, setResultPageSize] = useState(25)
   const [resultSearch, setResultSearch] = useState("")
   const debouncedResultSearch = useDebouncedValue(resultSearch)
   const [resultSort, setResultSort] = useState<"rank" | "name">("rank")
   const [resultDirection, setResultDirection] = useState<"asc" | "desc">("asc")
+  const result = published.data
+  const draft = preview.data
   const resultPageQuery = useCompetitionResultsPageQuery({
     competitionId,
     page: resultPage,
@@ -57,11 +60,9 @@ export const CompetitionResults = ({
     search: debouncedResultSearch,
     sort: resultSort,
     direction: resultDirection,
-  })
+  }, Boolean(result?.publishedAt && !draft && publishedResultsOpen))
   const [confirm, setConfirm] = useState(false)
   const [notice, setNotice] = useState("")
-  const result = published.data
-  const draft = preview.data
   const flights = flightResults(result, draft)
   const ownEntries = new Set([...ownEntryIds, ...(result?.ownEntryIds ?? [])])
   for (const flight of flights) {
@@ -106,7 +107,7 @@ export const CompetitionResults = ({
               <p className="text-sm">
                 {t("published")} <time dateTime={result.publishedAt}>{formatDateTime(result.publishedAt)}</time>
               </p>
-              {canDownloadReport && (resultPageQuery.data?.totalItems ?? 0) > 0 && (
+              {canDownloadReport && result.publishedRounds?.some((round) => round.resultCount > 0) && (
                 <div className="flex flex-wrap gap-2">
                   <a
                     className={secondaryButton}
@@ -143,11 +144,13 @@ export const CompetitionResults = ({
                   {t("couldNotLoadResults")}
                 </QueryStatus>
               )}
-              {!draft &&
-                resultPageQuery.data &&
-                (resultPageQuery.data.totalItems > 0 || debouncedResultSearch.trim()) && (
-                <details className="rounded-xl border border-line-subtle bg-white p-3">
-                  <summary className="cursor-pointer font-semibold">{t("publishedResults")}</summary>
+              {!draft && result.publishedRounds?.some((round) => round.resultCount > 0) && (
+                <details
+                  className="rounded-xl border border-line-subtle bg-white p-3"
+                >
+                  <summary className="cursor-pointer font-semibold" onClick={() => setPublishedResultsOpen(true)}>
+                    {t("publishedResults")}
+                  </summary>
                   <div className="mt-3">
                     <label className="mb-3 block max-w-sm">
                       {t("searchEntries")}{" "}
@@ -180,9 +183,9 @@ export const CompetitionResults = ({
                     >
                       {t(resultDirection === "asc" ? "ascending" : "descending")}
                     </button>
-                    {resultPageQuery.data.totalItems === 0 ? (
+                    {resultPageQuery.data?.totalItems === 0 ? (
                       <p>{t("noPublishedResultsMatchSearch")}</p>
-                    ) : (
+                    ) : resultPageQuery.data && (
                       <ResultTable
                         results={resultPageQuery.data.items}
                         caption={t("publishedResults")}
@@ -190,7 +193,7 @@ export const CompetitionResults = ({
                         showStage
                       />
                     )}
-                    {resultPageQuery.data.totalItems > 0 && (
+                    {resultPageQuery.data && resultPageQuery.data.totalItems > 0 && (
                       <ServerPagination
                         page={resultPageQuery.data.page}
                         totalPages={resultPageQuery.data.totalPages}

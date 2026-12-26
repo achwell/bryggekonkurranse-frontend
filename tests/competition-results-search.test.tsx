@@ -28,7 +28,12 @@ test("sends one published-results search request after rapid typing", async () =
       return Response.json({ items: [], page: 0, size: 25, totalItems: 1, totalPages: 1 })
     }
     if (url.pathname === "/api/v1/competitions/competition-1/results") {
-      return Response.json({ publishedAt: "2026-12-25T12:00:00Z", results: [], unscoredEntries: 0 })
+      return Response.json({
+        publishedAt: "2026-12-25T12:00:00Z",
+        results: [],
+        unscoredEntries: 0,
+        publishedRounds: [{ id: "round-1", name: "Finale", results: [], myResults: [], categoryReviews: [], resultCount: 1 }],
+      })
     }
     throw new Error(`Unexpected request: ${request.method} ${url.pathname}`)
   })
@@ -41,8 +46,9 @@ test("sends one published-results search request after rapid typing", async () =
     </QueryClientProvider>,
   )
 
-  await waitFor(() => expect(searches).toEqual([""]))
+  await waitFor(() => expect(searches).toEqual([]))
   await user.click(await screen.findByText("Publisert resultatliste", { selector: "summary" }))
+  await waitFor(() => expect(searches).toEqual([""]))
   await user.type(await screen.findByRole("searchbox"), "porter")
 
   await waitFor(() => expect(searches).toEqual(["", "porter"]))
@@ -65,7 +71,12 @@ test("shows an empty state when the published-results search has no matches", as
       })
     }
     if (url.pathname === "/api/v1/competitions/competition-1/results") {
-      return Response.json({ publishedAt: "2026-12-25T12:00:00Z", results: [], unscoredEntries: 0 })
+      return Response.json({
+        publishedAt: "2026-12-25T12:00:00Z",
+        results: [],
+        unscoredEntries: 0,
+        publishedRounds: [{ id: "round-1", name: "Finale", results: [], myResults: [], categoryReviews: [], resultCount: 1 }],
+      })
     }
     throw new Error(`Unexpected request: ${request.method} ${url.pathname}`)
   })
@@ -78,8 +89,9 @@ test("shows an empty state when the published-results search has no matches", as
     </QueryClientProvider>,
   )
 
-  await waitFor(() => expect(searches).toEqual([""]))
+  await waitFor(() => expect(searches).toEqual([]))
   await user.click(await screen.findByText("Publisert resultatliste", { selector: "summary" }))
+  await waitFor(() => expect(searches).toEqual([""]))
   await user.type(await screen.findByRole("searchbox"), "ukjent")
 
   await waitFor(() => expect(searches).toEqual(["", "ukjent"]))
@@ -88,6 +100,7 @@ test("shows an empty state when the published-results search has no matches", as
 })
 
 test("shows a loading message while the published results page is pending", async () => {
+  let pageRequests = 0
   let finishPageRequest: ((response: Response) => void) | undefined
   const pendingPage = new Promise<Response>((resolve) => {
     finishPageRequest = resolve
@@ -95,9 +108,17 @@ test("shows a loading message while the published results page is pending", asyn
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = input instanceof Request ? input : new Request(input, init)
     const url = new URL(request.url)
-    if (url.pathname === "/api/v1/competitions/competition-1/results/page") return pendingPage
+    if (url.pathname === "/api/v1/competitions/competition-1/results/page") {
+      pageRequests++
+      return pendingPage
+    }
     if (url.pathname === "/api/v1/competitions/competition-1/results") {
-      return Response.json({ publishedAt: "2026-12-25T12:00:00Z", results: [], unscoredEntries: 0 })
+      return Response.json({
+        publishedAt: "2026-12-25T12:00:00Z",
+        results: [],
+        unscoredEntries: 0,
+        publishedRounds: [{ id: "round-1", name: "Finale", results: [], myResults: [], categoryReviews: [], resultCount: 1 }],
+      })
     }
     throw new Error(`Unexpected request: ${request.method} ${url.pathname}`)
   })
@@ -110,7 +131,10 @@ test("shows a loading message while the published results page is pending", asyn
   )
 
   await screen.findByText(/25\. desember 2026/)
-  expect(screen.getByText("Laster resultatlisten …")).toBeTruthy()
+  expect(pageRequests).toBe(0)
+  await userEvent.setup().click(await screen.findByText("Publisert resultatliste", { selector: "summary" }))
+  await screen.findByText("Laster resultatlisten …")
+  expect(pageRequests).toBe(1)
   finishPageRequest?.(Response.json({ items: [], page: 0, size: 25, totalItems: 0, totalPages: 0 }))
   await waitFor(() => expect(screen.queryByText("Laster resultatlisten …")).toBeNull())
 })
@@ -129,7 +153,12 @@ test("retries the published results page after a 503 response", async () => {
       })
     }
     if (url.pathname === "/api/v1/competitions/competition-1/results") {
-      return Response.json({ publishedAt: "2026-12-25T12:00:00Z", results: [], unscoredEntries: 0 })
+      return Response.json({
+        publishedAt: "2026-12-25T12:00:00Z",
+        results: [],
+        unscoredEntries: 0,
+        publishedRounds: [{ id: "round-1", name: "Finale", results: [], myResults: [], categoryReviews: [], resultCount: 1 }],
+      })
     }
     throw new Error(`Unexpected request: ${request.method} ${url.pathname}`)
   })
@@ -142,6 +171,7 @@ test("retries the published results page after a 503 response", async () => {
     </QueryClientProvider>,
   )
 
+  await user.click(await screen.findByText("Publisert resultatliste", { selector: "summary" }))
   await screen.findByRole("alert")
   expect(screen.getByRole("button", { name: "Prøv igjen" })).toBeTruthy()
   expect(pageRequests).toBe(1)

@@ -89,9 +89,10 @@ export const useCompetitionResultsPageQuery = ({
   search,
   sort,
   direction,
-}: CompetitionResultsPageParams) =>
+}: CompetitionResultsPageParams, enabled = true) =>
   useQuery({
     queryKey: competitionResultPageKeys.page({ competitionId, page, size, search, sort, direction }),
+    enabled,
     queryFn: async ({ signal }) =>
       (
         await getCompetitionResultsPage({
