@@ -49,7 +49,7 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
     } catch (failure) {
       await refreshSessionOnError(failure, refreshSession)
       if (failure instanceof ApiRequestError) {
-        if (failure.status === 404) void query.refetch()
+        if ([404, 409, 422].includes(failure.status)) await query.refetch()
       }
       throw failure
     }
@@ -69,7 +69,7 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
     } catch (failure) {
       await refreshSessionOnError(failure, refreshSession)
       if (failure instanceof ApiRequestError) {
-        if (failure.status === 404) void query.refetch()
+        if ([404, 409, 422].includes(failure.status)) await query.refetch()
       }
       throw failure
     }

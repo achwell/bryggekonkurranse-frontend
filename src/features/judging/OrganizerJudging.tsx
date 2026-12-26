@@ -48,7 +48,7 @@ export const OrganizerJudging = ({
     } catch (failure) {
       await refreshSessionOnError(failure, refreshSession)
       if (failure instanceof ApiRequestError) {
-        if ([404, 409, 422].includes(failure.status)) void query.refetch()
+        if ([404, 409, 422].includes(failure.status)) await query.refetch()
         if (failure.status === 422) {
           throw new InputError(
             apiErrorMessage(failure, {
