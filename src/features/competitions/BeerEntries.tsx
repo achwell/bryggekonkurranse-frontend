@@ -57,7 +57,7 @@ export const BeerEntries = ({
       }
       throw failure
     }
-    void invalidateEntryChange(queryClient, competitionId)
+    await invalidateEntryChange(queryClient, competitionId)
     setNotice(message)
   }
 

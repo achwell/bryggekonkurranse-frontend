@@ -60,7 +60,7 @@ export const OrganizerJudging = ({
       }
       throw failure
     }
-    void invalidateJudgingChange(queryClient, competitionId, changes)
+    await invalidateJudgingChange(queryClient, competitionId, changes)
     setNotice(message)
   }
 
