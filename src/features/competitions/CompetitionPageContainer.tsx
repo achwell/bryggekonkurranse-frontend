@@ -1,5 +1,5 @@
 import { t } from "@/i18n/messages"
-import { LoadError } from "@/shared/LoadError"
+import { QueryStatus } from "@/shared/QueryStatus"
 
 import { CompetitionPageContent } from "./CompetitionPageContent"
 import { CompetitionWorkspace, type CompetitionWorkspaceContext } from "./CompetitionWorkspace"
@@ -18,9 +18,17 @@ export const CompetitionPageContainer = ({
 
   switch (model.status) {
     case "loading":
-      return <output>{t("loadingCompetitions")}</output>
     case "error":
-      return <LoadError retry={model.refetch}>{t("couldNotLoadCompetitions")}</LoadError>
+      return (
+        <QueryStatus
+          isError={model.status === "error"}
+          isFetching={model.status === "loading"}
+          retry={model.refetch}
+          loadingMessage={t("loadingCompetitions")}
+        >
+          {t("couldNotLoadCompetitions")}
+        </QueryStatus>
+      )
     case "ready": {
       const workspaceContext: CompetitionWorkspaceContext = {
         view: model.view,

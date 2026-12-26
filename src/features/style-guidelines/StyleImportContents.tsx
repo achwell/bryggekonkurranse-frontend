@@ -1,6 +1,6 @@
 import type { StyleImportPreview } from "@/api/generated/types.gen"
 import { t } from "@/i18n/messages"
-import { LoadError } from "@/shared/LoadError"
+import { QueryStatus } from "@/shared/QueryStatus"
 
 import { useStyleVersionQuery } from "./styleGuidelinesApi"
 import {
@@ -21,18 +21,24 @@ const VersionComparison = ({
   preview: StyleImportPreview
 }) => {
   const query = useStyleVersionQuery({ guidelineId, versionId: previous.id })
-  if (query.isError) {
-    return <LoadError retry={query.refetch}>{t("couldNotLoadTheVersion")}</LoadError>
-  }
-  if (!query.data) {
-    return <output>{t("loadingVersion")}</output>
-  }
   return (
-    <StyleVersionChanges
-      before={query.data.version.categories}
-      after={preview.categories}
-      positionalCodes={preview.format === "Brewers Association PDF"}
-    />
+    <>
+      <QueryStatus
+        isError={query.isError}
+        isFetching={query.isFetching}
+        retry={query.refetch}
+        loadingMessage={t("loadingVersion")}
+      >
+        {t("couldNotLoadTheVersion")}
+      </QueryStatus>
+      {query.data && (
+        <StyleVersionChanges
+          before={query.data.version.categories}
+          after={preview.categories}
+          positionalCodes={preview.format === "Brewers Association PDF"}
+        />
+      )}
+    </>
   )
 }
 

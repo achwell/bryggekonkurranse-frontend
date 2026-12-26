@@ -4,7 +4,7 @@ import type { StyleGuidelineDetails } from "@/api/generated/types.gen"
 import { t } from "@/i18n/messages"
 import { secondaryButton } from "@/shared/buttonStyles"
 import { inputBox } from "@/shared/forms/EditDialog"
-import { LoadError } from "@/shared/LoadError"
+import { QueryStatus } from "@/shared/QueryStatus"
 
 import { useStyleVersionQuery } from "./styleGuidelinesApi"
 import { PreviewBlock, StyleVersionChanges } from "./StyleVersionChanges"
@@ -32,18 +32,7 @@ const VersionSelectors = ({
   ))
   let comparison
   if (!valid) comparison = <p>{t("styleCompareChooseDifferent")}</p>
-  else if (previous.isError || current.isError) {
-    comparison = (
-      <LoadError
-        retry={() => {
-          if (previous.isError) void previous.refetch()
-          if (current.isError) void current.refetch()
-        }}
-      >
-        {t("couldNotLoadTheVersion")}
-      </LoadError>
-    )
-  } else if (previous.data && current.data) {
+  else if (previous.data && current.data) {
     comparison = (
       <StyleVersionChanges
         before={previous.data.version.categories}
@@ -53,7 +42,23 @@ const VersionSelectors = ({
         afterLabel={t("styleCompareTo")}
       />
     )
-  } else comparison = <output>{t("loadingVersion")}</output>
+  } else {
+    comparison = (
+      <QueryStatus
+        isError={previous.isError || current.isError}
+        isFetching={previous.isFetching || current.isFetching}
+        retry={async () => {
+          await Promise.all([
+            ...(previous.isError ? [previous.refetch()] : []),
+            ...(current.isError ? [current.refetch()] : []),
+          ])
+        }}
+        loadingMessage={t("loadingVersion")}
+      >
+        {t("couldNotLoadTheVersion")}
+      </QueryStatus>
+    )
+  }
 
   return (
     <div className="grid gap-3">

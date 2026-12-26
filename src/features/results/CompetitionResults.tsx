@@ -9,7 +9,7 @@ import { t } from "@/i18n/messages"
 import { primaryButton, secondaryButton } from "@/shared/buttonStyles"
 import { formatDateTime } from "@/shared/formatDate"
 import { EditDialog } from "@/shared/forms/EditDialog"
-import { LoadError } from "@/shared/LoadError"
+import { QueryStatus } from "@/shared/QueryStatus"
 import { ServerPagination } from "@/shared/tables/ServerPagination"
 import { useDebouncedValue } from "@/shared/useDebouncedValue"
 
@@ -50,7 +50,6 @@ export const CompetitionResults = ({
   const debouncedResultSearch = useDebouncedValue(resultSearch)
   const [resultSort, setResultSort] = useState<"rank" | "name">("rank")
   const [resultDirection, setResultDirection] = useState<"asc" | "desc">("asc")
-  const [retryingResultPage, setRetryingResultPage] = useState(false)
   const resultPageQuery = useCompetitionResultsPageQuery({
     competitionId,
     page: resultPage,
@@ -67,15 +66,6 @@ export const CompetitionResults = ({
   const ownEntries = new Set([...ownEntryIds, ...(result?.ownEntryIds ?? [])])
   for (const flight of flights) {
     for (const { result: entry } of flight.myResults) ownEntries.add(entry.entryId)
-  }
-
-  const retryResultPage = async () => {
-    setRetryingResultPage(true)
-    try {
-      await resultPageQuery.refetch()
-    } finally {
-      setRetryingResultPage(false)
-    }
   }
 
   const publish = async () => {
@@ -102,8 +92,14 @@ export const CompetitionResults = ({
       <h3 className="font-serif text-xl">{t("results")}</h3>
       <FlightResultsList competitionId={competitionId} results={flights} ownEntries={ownEntries}>
         {notice && <output className="notice">{notice}</output>}
-        {published.isLoading && <output>{t("loadingResults")}</output>}
-        {published.isError && <LoadError retry={() => void published.refetch()}>{t("couldNotLoadResults")}</LoadError>}
+        <QueryStatus
+          isError={published.isError}
+          isFetching={published.isFetching}
+          retry={published.refetch}
+          loadingMessage={t("loadingResults")}
+        >
+          {t("couldNotLoadResults")}
+        </QueryStatus>
         {result &&
           (result.publishedAt ? (
             <>
@@ -137,22 +133,15 @@ export const CompetitionResults = ({
                   {t("downloadAllJudgingSheetsPdf")}
                 </a>
               )}
-              {!draft && resultPageQuery.isFetching && (
-                <output role="status" aria-live="polite" className="inline-flex items-center gap-2">
-                  <span
-                    aria-hidden="true"
-                    className="size-4 animate-spin rounded-full border-2 border-line-control border-t-malt-400"
-                  />
-                  {t("loadingResults")}
-                </output>
-              )}
-              {!draft && !resultPageQuery.data && (resultPageQuery.isError || retryingResultPage) && (
-                <LoadError
-                  retry={() => void retryResultPage()}
-                  disabled={resultPageQuery.isFetching || retryingResultPage}
+              {!draft && (
+                <QueryStatus
+                  isError={resultPageQuery.isError}
+                  isFetching={resultPageQuery.isFetching}
+                  retry={resultPageQuery.refetch}
+                  loadingMessage={t("loadingResults")}
                 >
                   {t("couldNotLoadResults")}
-                </LoadError>
+                </QueryStatus>
               )}
               {!draft &&
                 resultPageQuery.data &&
@@ -191,9 +180,6 @@ export const CompetitionResults = ({
                     >
                       {t(resultDirection === "asc" ? "ascending" : "descending")}
                     </button>
-                    {resultPageQuery.isError && (
-                      <LoadError retry={() => void resultPageQuery.refetch()}>{t("couldNotLoadResults")}</LoadError>
-                    )}
                     {resultPageQuery.data.totalItems === 0 ? (
                       <p>{t("noPublishedResultsMatchSearch")}</p>
                     ) : (
@@ -235,8 +221,14 @@ export const CompetitionResults = ({
               {t("refreshResults")}
             </button>
           )}
-          {preview.isLoading && !published.isLoading && <output>{t("loadingResults")}</output>}
-          {preview.isError && <LoadError retry={() => void preview.refetch()}>{t("couldNotLoadResults")}</LoadError>}
+          <QueryStatus
+            isError={preview.isError}
+            isFetching={preview.isFetching && !published.isLoading}
+            retry={preview.refetch}
+            loadingMessage={t("loadingResults")}
+          >
+            {t("couldNotLoadResults")}
+          </QueryStatus>
           {draft && (
             <>
               {flights.length === 0 && <p>{t("noRoundsHaveBeenCreatedYet")}</p>}
