@@ -1,5 +1,5 @@
-import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
+import { useState } from "react"
 
 import { ApiRequestError, createBeerEntry, deleteBeerEntry, updateBeerEntry } from "@/api/client"
 import { refreshSessionOnError } from "@/features/auth/sessionErrors"
@@ -8,7 +8,7 @@ import { dangerButton, primaryButton, secondaryButton } from "@/shared/buttonSty
 import { DisqualificationNotice } from "@/shared/DisqualificationNotice"
 import { formatStyleCode } from "@/shared/formatStyleCode"
 import { EditDialog, InputError } from "@/shared/forms/EditDialog"
-import { LoadError } from "@/shared/LoadError"
+import { QueryStatus } from "@/shared/QueryStatus"
 import { parseSortDirection } from "@/shared/sortDirection"
 import { ServerPagination } from "@/shared/tables/ServerPagination"
 import { useDebouncedValue } from "@/shared/useDebouncedValue"
@@ -42,17 +42,7 @@ export const BeerEntries = ({
   const query = useBeerEntriesPageQuery({ competitionId, page, size, search: debouncedSearch, direction })
   const [editor, setEditor] = useState<Editor>()
   const [notice, setNotice] = useState("")
-  const [retryingEntries, setRetryingEntries] = useState(false)
   const closeEditor = () => setEditor(undefined)
-
-  const retryEntries = async () => {
-    setRetryingEntries(true)
-    try {
-      await query.refetch()
-    } finally {
-      setRetryingEntries(false)
-    }
-  }
 
   const save = async (action: () => Promise<unknown>, message: string) => {
     try {
@@ -85,20 +75,14 @@ export const BeerEntries = ({
         <p>{registrationClosed ? t("registrationDeadlinePassed") : t("entriesOnlyDuringRegistration")}</p>
       )}
       {notice && <output className="notice">{notice}</output>}
-      {query.isFetching && (
-        <output role="status" aria-live="polite" className="inline-flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className="size-4 animate-spin rounded-full border-2 border-line-control border-t-malt-400"
-          />
-          {t("loadingEntries")}
-        </output>
-      )}
-      {(query.isError || retryingEntries) && (
-        <LoadError retry={() => void retryEntries()} disabled={query.isFetching || retryingEntries}>
-          {t("couldNotLoadTheEntries")}
-        </LoadError>
-      )}
+      <QueryStatus
+        isError={query.isError}
+        isFetching={query.isFetching}
+        retry={query.refetch}
+        loadingMessage={t("loadingEntries")}
+      >
+        {t("couldNotLoadTheEntries")}
+      </QueryStatus>
       {competition.styleVersions.length === 0 && <p>{t("noStyleGuidelinesHaveBeenSelectedForThisCompetition")}</p>}
       {query.data && (
         <div className="grid gap-3">
@@ -134,9 +118,7 @@ export const BeerEntries = ({
           </div>
           {query.data.totalItems === 0 ? (
             <p>
-              {debouncedSearch.trim()
-                ? t("noCompetitionEntriesMatchSearch")
-                : t("youHaveNoEntriesInThisCompetition")}
+              {debouncedSearch.trim() ? t("noCompetitionEntriesMatchSearch") : t("youHaveNoEntriesInThisCompetition")}
             </p>
           ) : (
             <ul className="divide-y divide-line-subtle rounded-xl border border-line-subtle bg-white">
@@ -177,7 +159,16 @@ export const BeerEntries = ({
               ))}
             </ul>
           )}
-          <ServerPagination page={page} totalPages={query.data.totalPages} size={size} onSizeChange={(nextSize) => { setSize(nextSize); setPage(0) }} onPageChange={setPage} />
+          <ServerPagination
+            page={page}
+            totalPages={query.data.totalPages}
+            size={size}
+            onSizeChange={(nextSize) => {
+              setSize(nextSize)
+              setPage(0)
+            }}
+            onPageChange={setPage}
+          />
         </div>
       )}
       {editor?.kind === "create" && (

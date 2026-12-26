@@ -5,7 +5,7 @@ import { t } from "@/i18n/messages"
 import { formatStyleCode } from "@/shared/formatStyleCode"
 import { inputBox } from "@/shared/forms/EditDialog"
 import { FieldLabel } from "@/shared/forms/FieldLabel"
-import { LoadError } from "@/shared/LoadError"
+import { QueryStatus } from "@/shared/QueryStatus"
 import type { BeerEntryDetails, BeerEntryStyle, EntryStyleOption } from "@/types"
 
 const styleName = (style: BeerEntryStyle) => `${formatStyleCode(style.categoryNumber, style.code)} · ${style.name}`
@@ -30,15 +30,6 @@ export const EntryStyleSelector = ({
   onSelect,
 }: Props) => {
   const [search, setSearch] = useState("")
-  const [retrying, setRetrying] = useState(false)
-  const retryStyles = async () => {
-    setRetrying(true)
-    try {
-      await retry()
-    } finally {
-      setRetrying(false)
-    }
-  }
   const term = search.trim().toLocaleLowerCase(getLocale())
   const groups = new Map<string, EntryStyleOption[]>()
   for (const style of styles ?? []) {
@@ -57,20 +48,9 @@ export const EntryStyleSelector = ({
   return (
     <fieldset className="grid gap-3 rounded-xl border border-line-subtle p-3">
       <legend className="px-1 font-semibold">{t("styleLabel")}</legend>
-      {isFetching && (
-        <output role="status" aria-live="polite" className="inline-flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className="size-4 animate-spin rounded-full border-2 border-line-control border-t-malt-400"
-          />
-          {t("loadingStyles")}
-        </output>
-      )}
-      {(isError || retrying) && (
-        <LoadError retry={() => void retryStyles()} disabled={isFetching || retrying}>
-          {t("couldNotLoadTheStyles")}
-        </LoadError>
-      )}
+      <QueryStatus isError={isError} isFetching={isFetching} retry={retry} loadingMessage={t("loadingStyles")}>
+        {t("couldNotLoadTheStyles")}
+      </QueryStatus>
       {styles?.length === 0 && <p>{t("noStylesAreAvailableForEntryInThisCompetition")}</p>}
       {!!styles?.length && (
         <label>

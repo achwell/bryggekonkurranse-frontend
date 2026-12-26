@@ -49,6 +49,7 @@ test("keeps retry disabled and shows progress while the guideline list reloads",
   const status = await screen.findByRole("status")
   expect(status.textContent).toContain("Laster samlinger")
   expect(status.querySelector(".animate-spin")).toBeTruthy()
+  expect(status.parentElement?.getAttribute("aria-busy")).toBe("true")
   expect(requests).toBe(2)
 
   resolveRetry?.(Response.json([]))
@@ -91,6 +92,7 @@ test("keeps guideline detail retry disabled and shows progress while the collect
   const status = await screen.findByRole("status")
   expect(status.textContent).toContain("Laster samlingen")
   expect(status.querySelector(".animate-spin")).toBeTruthy()
+  expect(status.parentElement?.getAttribute("aria-busy")).toBe("true")
   expect(detailRequests).toBe(2)
 
   resolveRetry?.(
@@ -144,6 +146,7 @@ test("keeps version retry disabled and shows progress while the style version re
   const status = await screen.findByRole("status")
   expect(status.textContent).toContain("Laster versjonen")
   expect(status.querySelector(".animate-spin")).toBeTruthy()
+  expect(status.parentElement?.getAttribute("aria-busy")).toBe("true")
   expect(versionRequests).toBe(2)
 
   resolveRetry?.(Response.json({ id: "version-1", label: "2026", categories: [] }))

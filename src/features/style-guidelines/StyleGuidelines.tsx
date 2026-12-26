@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router"
 
 import { t } from "@/i18n/messages"
 import { primaryButton } from "@/shared/buttonStyles"
-import { LoadError } from "@/shared/LoadError"
+import { QueryStatus } from "@/shared/QueryStatus"
 
 import { CompareStyleVersions } from "./CompareStyleVersions"
 import { GuidelineSelectors } from "./GuidelineSelectors"
@@ -20,9 +20,6 @@ export const StyleGuidelines = ({
 }) => {
   const [editor, setEditor] = useState<StyleGuidelineAdminAction>()
   const [notice, setNotice] = useState("")
-  const [retryingList, setRetryingList] = useState(false)
-  const [retryingGuideline, setRetryingGuideline] = useState(false)
-  const [retryingVersion, setRetryingVersion] = useState(false)
   const [search, setSearch] = useSearchParams()
   const list = useStyleGuidelinesQuery()
   const guidelineId = search.get("samling") ?? list.data?.[0]?.id ?? ""
@@ -35,31 +32,6 @@ export const StyleGuidelines = ({
   const selectedVersion = guideline?.versions.find((version) => version.id === versionId)
   const versionQuery = useStyleVersionQuery(guideline && versionId ? { guidelineId, versionId } : undefined)
   const snapshot = versionQuery.data
-
-  const retryList = async () => {
-    setRetryingList(true)
-    try {
-      await list.refetch()
-    } finally {
-      setRetryingList(false)
-    }
-  }
-  const retryGuideline = async () => {
-    setRetryingGuideline(true)
-    try {
-      await guidelineQuery.refetch()
-    } finally {
-      setRetryingGuideline(false)
-    }
-  }
-  const retryVersion = async () => {
-    setRetryingVersion(true)
-    try {
-      await versionQuery.refetch()
-    } finally {
-      setRetryingVersion(false)
-    }
-  }
 
   const select = (nextGuideline: string, nextVersion?: string, style?: string) => {
     const params = new URLSearchParams({ samling: nextGuideline })
@@ -89,24 +61,15 @@ export const StyleGuidelines = ({
         </button>
       )}
       {notice && <output className="notice mb-3 block">{notice}</output>}
-      {list.isFetching && (
-        <output role="status" aria-live="polite" className="inline-flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className="size-4 animate-spin rounded-full border-2 border-line-control border-t-malt-400"
-          />
-          {t("loadingCollections")}
-        </output>
-      )}
-      {(list.isError || retryingList) && (
-        <LoadError
-          className="my-3 flex flex-wrap items-center gap-3"
-          retry={() => void retryList()}
-          disabled={list.isFetching || retryingList}
-        >
-          {t("couldNotLoadTheCollections")}
-        </LoadError>
-      )}
+      <QueryStatus
+        isError={list.isError}
+        isFetching={list.isFetching}
+        retry={list.refetch}
+        loadingMessage={t("loadingCollections")}
+        className="my-3 flex flex-wrap items-center gap-3"
+      >
+        {t("couldNotLoadTheCollections")}
+      </QueryStatus>
       {list.data?.length === 0 && <p>{t("thereAreNoCollectionsYet")}</p>}
       {list.data && list.data.length > 0 && (
         <GuidelineSelectors
@@ -126,42 +89,24 @@ export const StyleGuidelines = ({
           <CompareStyleVersions key={guideline.id} guideline={guideline} selectedVersionId={selectedVersion?.id} />
         </div>
       )}
-      {guidelineId && !guideline && guidelineQuery.isFetching && (
-        <output role="status" aria-live="polite" className="mt-4 inline-flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className="size-4 animate-spin rounded-full border-2 border-line-control border-t-malt-400"
-          />
-          {t("loadingCollection")}
-        </output>
-      )}
-      {(guidelineQuery.isError || retryingGuideline) && (
-        <LoadError
-          className="my-3 flex flex-wrap items-center gap-3"
-          retry={() => void retryGuideline()}
-          disabled={guidelineQuery.isFetching || retryingGuideline}
-        >
-          {t("couldNotLoadTheCollection")}
-        </LoadError>
-      )}
-      {versionId && !snapshot && versionQuery.isFetching && (
-        <output role="status" aria-live="polite" className="mt-4 inline-flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className="size-4 animate-spin rounded-full border-2 border-line-control border-t-malt-400"
-          />
-          {t("loadingVersion")}
-        </output>
-      )}
-      {(versionQuery.isError || retryingVersion) && (
-        <LoadError
-          className="my-3 flex flex-wrap items-center gap-3"
-          retry={() => void retryVersion()}
-          disabled={versionQuery.isFetching || retryingVersion}
-        >
-          {t("couldNotLoadTheVersion")}
-        </LoadError>
-      )}
+      <QueryStatus
+        isError={guidelineQuery.isError}
+        isFetching={!!guidelineId && !guideline && guidelineQuery.isFetching}
+        retry={guidelineQuery.refetch}
+        loadingMessage={t("loadingCollection")}
+        className="my-3 flex flex-wrap items-center gap-3"
+      >
+        {t("couldNotLoadTheCollection")}
+      </QueryStatus>
+      <QueryStatus
+        isError={versionQuery.isError}
+        isFetching={!!versionId && !snapshot && versionQuery.isFetching}
+        retry={versionQuery.refetch}
+        loadingMessage={t("loadingVersion")}
+        className="my-3 flex flex-wrap items-center gap-3"
+      >
+        {t("couldNotLoadTheVersion")}
+      </QueryStatus>
       {snapshot && (
         <VersionStyles
           key={snapshot.version.id}

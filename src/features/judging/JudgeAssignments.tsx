@@ -1,5 +1,5 @@
-import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
+import { useState } from "react"
 
 import { ApiRequestError, disqualifyAssignedEntry, saveJudgeReview } from "@/api/client"
 import type { JudgeReviewWrite } from "@/api/generated/types.gen"
@@ -11,7 +11,7 @@ import { DisqualificationNotice } from "@/shared/DisqualificationNotice"
 import { EditDialog, inputBox, InputError, textValue } from "@/shared/forms/EditDialog"
 import { FieldLabel } from "@/shared/forms/FieldLabel"
 import { stageLabels } from "@/shared/judgingStage"
-import { LoadError } from "@/shared/LoadError"
+import { QueryStatus } from "@/shared/QueryStatus"
 import { parseSortDirection } from "@/shared/sortDirection"
 import { ServerPagination } from "@/shared/tables/ServerPagination"
 import { useDebouncedValue } from "@/shared/useDebouncedValue"
@@ -38,16 +38,6 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
   const [editing, setEditing] = useState<JudgeAssignment>()
   const [disqualifying, setDisqualifying] = useState<JudgeAssignment>()
   const [notice, setNotice] = useState("")
-  const [retryingAssignments, setRetryingAssignments] = useState(false)
-
-  const retryAssignments = async () => {
-    setRetryingAssignments(true)
-    try {
-      await query.refetch()
-    } finally {
-      setRetryingAssignments(false)
-    }
-  }
 
   const save = async (assignment: JudgeAssignment, review: JudgeReviewWrite) => {
     try {
@@ -104,20 +94,14 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
         )}
       </div>
       {notice && <output className="notice">{notice}</output>}
-      {query.isFetching && (
-        <output role="status" aria-live="polite" className="inline-flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className="size-4 animate-spin rounded-full border-2 border-line-control border-t-malt-400"
-          />
-          {t("loadingJudgingAssignments")}
-        </output>
-      )}
-      {(query.isError || retryingAssignments) && (
-        <LoadError retry={() => void retryAssignments()} disabled={query.isFetching || retryingAssignments}>
-          {t("couldNotLoadJudgingAssignments")}
-        </LoadError>
-      )}
+      <QueryStatus
+        isError={query.isError}
+        isFetching={query.isFetching}
+        retry={query.refetch}
+        loadingMessage={t("loadingJudgingAssignments")}
+      >
+        {t("couldNotLoadJudgingAssignments")}
+      </QueryStatus>
       {query.data && (
         <div className="grid gap-3">
           <div className="flex flex-wrap items-end gap-3">
@@ -190,7 +174,16 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
               ))}
             </ul>
           )}
-          <ServerPagination page={page} totalPages={query.data.totalPages} size={size} onSizeChange={(nextSize) => { setSize(nextSize); setPage(0) }} onPageChange={setPage} />
+          <ServerPagination
+            page={page}
+            totalPages={query.data.totalPages}
+            size={size}
+            onSizeChange={(nextSize) => {
+              setSize(nextSize)
+              setPage(0)
+            }}
+            onPageChange={setPage}
+          />
         </div>
       )}
       {editing && (

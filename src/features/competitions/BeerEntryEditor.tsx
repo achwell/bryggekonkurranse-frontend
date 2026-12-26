@@ -5,7 +5,7 @@ import { t } from "@/i18n/messages"
 import { formatStyleCode } from "@/shared/formatStyleCode"
 import { EditDialog, inputBox, InputError, nameValue, textValue } from "@/shared/forms/EditDialog"
 import { FieldLabel } from "@/shared/forms/FieldLabel"
-import { LoadError } from "@/shared/LoadError"
+import { QueryStatus } from "@/shared/QueryStatus"
 import type { BeerEntryDetails, BeerEntryWrite, EntryFieldOptions, EntryFieldValue } from "@/types"
 
 import { useEntryStyleFieldsQuery, useEntryStylesQuery } from "./beerEntriesApi"
@@ -95,7 +95,6 @@ export const BeerEntryEditor = ({ competitionId, entry, conflictMessage, onSave,
   const options = useEntryStylesQuery(competitionId)
   const [styleId, setStyleId] = useState(entry?.style.styleId ?? "")
   const customFields = useEntryStyleFieldsQuery(styleId ? { competitionId, styleId, entryId: entry?.id } : undefined)
-  const [retryingCustomFields, setRetryingCustomFields] = useState(false)
   const fieldOptions = customFields.data
   const original = entry?.style
   const sameStyle = original?.styleId === styleId
@@ -106,15 +105,6 @@ export const BeerEntryEditor = ({ competitionId, entry, conflictMessage, onSave,
   const isBeer = beverageType === "BEER"
   const requireMeasurements = !!beverageType && (!sameStyle || entry?.abv != null)
   const ready = options.data && options.data.length > 0 && !options.isError
-
-  const retryCustomFields = async () => {
-    setRetryingCustomFields(true)
-    try {
-      await customFields.refetch()
-    } finally {
-      setRetryingCustomFields(false)
-    }
-  }
 
   return (
     <EditDialog
@@ -157,23 +147,14 @@ export const BeerEntryEditor = ({ competitionId, entry, conflictMessage, onSave,
         selectedStyleId={styleId}
         onSelect={setStyleId}
       />
-      {customFields.isFetching && !fieldOptions && (
-        <output role="status" aria-live="polite" className="inline-flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className="size-4 animate-spin rounded-full border-2 border-line-control border-t-malt-400"
-          />
-          {t("loadingStyleSpecificFields")}
-        </output>
-      )}
-      {(customFields.isError || retryingCustomFields) && (
-        <LoadError
-          retry={() => void retryCustomFields()}
-          disabled={customFields.isFetching || retryingCustomFields}
-        >
-          {t("couldNotLoadTheStyleSpecificFields")}
-        </LoadError>
-      )}
+      <QueryStatus
+        isError={customFields.isError}
+        isFetching={customFields.isFetching && !fieldOptions}
+        retry={customFields.refetch}
+        loadingMessage={t("loadingStyleSpecificFields")}
+      >
+        {t("couldNotLoadTheStyleSpecificFields")}
+      </QueryStatus>
       {!!fieldOptions?.fields.length && (
         <StyleEntryFields key={styleId} options={fieldOptions} saved={sameStyle ? entry?.customFields : undefined} />
       )}
