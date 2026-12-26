@@ -78,7 +78,7 @@ type DialogDefaults = {
   close: () => void
   select: (guidelineId: string, versionId?: string) => void
   setNotice: (message: string) => void
-  refreshLists: () => void
+  refreshLists: () => Promise<void> | void
   refreshSession: () => Promise<void>
   run: (action: () => Promise<void>) => Promise<void>
   invalidateVersion: (versionId: string) => void
@@ -112,7 +112,9 @@ const mockStyleGuidelineApi = (responseForPath: (path: string) => unknown) => {
 test("collection dialog creates a collection and refreshes the list and selection", async () => {
   const selected: string[] = []
   const notices: string[] = []
-  const refreshLists = () => selected.push("refresh")
+  const refreshLists = () => {
+    selected.push("refresh")
+  }
   calls = []
   mockStyleGuidelineApi(() => ({ id: "collection-new" }))
   const view = render(
@@ -145,6 +147,33 @@ test("collection dialog creates a collection and refreshes the list and selectio
   assert.deepEqual(createCall.body, { name: "Test collection", beverageType: "MEAD" })
   assert.deepEqual(selected, ["refresh", "collection-new"])
   assert.deepEqual(notices, ["Samlingen er opprettet."])
+})
+
+test("collection dialog waits for its list refresh before showing success", async () => {
+  const notices: string[] = []
+  let resolveRefresh!: () => void
+  const refresh = new Promise<void>((resolve) => {
+    resolveRefresh = resolve
+  })
+  calls = []
+  mockStyleGuidelineApi(() => ({ id: "collection-new" }))
+  const view = render(
+    createElement(
+      CollectionAdminDialogs,
+      defaults(
+        { kind: "createGuideline" as const },
+        { setNotice: (notice: string) => notices.push(notice), refreshLists: () => refresh },
+      ),
+    ),
+  )
+  const user = userEvent.setup()
+  await user.type(view.getByRole("textbox", { name: /samlingsnavn/i }), "Test collection")
+  await user.click(view.getByRole("button", { name: "Lagre" }))
+
+  await waitFor(() => assert.equal(calls.some(({ method }) => method === "POST"), true))
+  assert.deepEqual(notices, [])
+  resolveRefresh()
+  await waitFor(() => assert.deepEqual(notices, ["Samlingen er opprettet."]))
 })
 
 test("collection dialogs reject an invalid beverage type before calling the API", async () => {
@@ -213,7 +242,9 @@ test("version dialog copies categories when creating a version", async () => {
             selected.push([guidelineId, versionId])
           },
           setNotice: (notice: string) => notices.push(notice),
-          refreshLists: () => refreshCount++,
+          refreshLists: () => {
+            refreshCount++
+          },
         },
       ),
     ),
@@ -236,4 +267,40 @@ test("version dialog copies categories when creating a version", async () => {
   assert.equal(refreshCount, 1)
   assert.deepEqual(selected, [["collection-1", "version-new"]])
   assert.deepEqual(notices, ["Versjonen er opprettet."])
+})
+
+test("version dialog waits for its list refresh before showing success", async () => {
+  const notices: string[] = []
+  let resolveRefresh!: () => void
+  const refresh = new Promise<void>((resolve) => {
+    resolveRefresh = resolve
+  })
+  calls = []
+  mockStyleGuidelineApi(() => ({ id: "version-new" }))
+  const view = render(
+    createElement(
+      VersionAdminDialogs,
+      defaults(
+        {
+          kind: "createVersion" as const,
+          guideline: {
+            id: "collection-1",
+            name: "Test collection",
+            beverageType: "BEER" as const,
+            versions: [],
+            isDefault: false as const,
+          },
+        },
+        { setNotice: (notice: string) => notices.push(notice), refreshLists: () => refresh },
+      ),
+    ),
+  )
+  const user = userEvent.setup()
+  await user.type(view.getByRole("textbox", { name: /versjonsnavn/i }), "2026")
+  await user.click(view.getByRole("button", { name: "Lagre" }))
+
+  await waitFor(() => assert.equal(calls.some(({ method }) => method === "POST"), true))
+  assert.deepEqual(notices, [])
+  resolveRefresh()
+  await waitFor(() => assert.deepEqual(notices, ["Versjonen er opprettet."]))
 })
