@@ -12,7 +12,7 @@ import {
 import { apiErrorMessage } from "@/api/errorMessages"
 import { t } from "@/i18n/messages"
 import { dangerButton, primaryButton, secondaryButton } from "@/shared/buttonStyles"
-import { LoadError } from "@/shared/LoadError"
+import { QueryStatus } from "@/shared/QueryStatus"
 
 export const Organizations = () => {
   const [organizations, setOrganizations] = useState<OrganizationRecord[]>([])
@@ -111,7 +111,14 @@ export const Organizations = () => {
     <section className="grid gap-5">
       <h1>{t("organizationAdministration")}</h1>
       {notice && <output className="notice">{notice}</output>}
-      {error && <LoadError retry={retrySave ?? (() => void refresh())} disabled={busy}>{error}</LoadError>}
+      <QueryStatus
+        isError={!!error}
+        isFetching={loading || busy}
+        retry={retrySave ?? (() => void refresh())}
+        loadingMessage={busy && retrySave ? t("savingOrganization") : t("loadingOrganizations")}
+      >
+        {error}
+      </QueryStatus>
       <form className="flex flex-wrap items-end gap-3" onSubmit={create}>
         <label className="grid gap-1">
           {t("organizationName")}
@@ -134,9 +141,7 @@ export const Organizations = () => {
           {t("createOrganization")}
         </button>
       </form>
-      {loading ? (
-        <output>{t("loadingOrganizations")}</output>
-      ) : (
+      {!loading && (
         <ul className="grid gap-3">
           {organizations.map((organization) => (
             <OrganizationRow key={organization.id} organization={organization} busy={busy} save={save} />

@@ -10,7 +10,7 @@ import { localizedValidationError } from "@/features/auth/localCredentials"
 import { JudgeQualificationFields } from "@/features/judging/JudgeQualificationFields"
 import { t } from "@/i18n/messages"
 import { primaryButton } from "@/shared/buttonStyles"
-import { LoadError } from "@/shared/LoadError"
+import { QueryStatus } from "@/shared/QueryStatus"
 import type { JudgeQualification, ProfileFields } from "@/types"
 
 import { ProfileInputs } from "./ProfileInputs"
@@ -122,11 +122,14 @@ export const ProfileForm = ({ profile, judgeQualifications, onSaved }: ProfileFo
             {errors.root.message}
           </p>
         )}
-        {refreshFailed && (
-          <LoadError retry={() => void retryRefresh()} disabled={refreshing}>
-            {t("profileSavedButAccountRefreshFailed")}
-          </LoadError>
-        )}
+        <QueryStatus
+          isError={refreshFailed}
+          isFetching={refreshing}
+          retry={retryRefresh}
+          loadingMessage={t("refreshingAccount")}
+        >
+          {t("profileSavedButAccountRefreshFailed")}
+        </QueryStatus>
         {saved && <output className="notice">{t("profileSaved")}</output>}
         <button className={`${primaryButton} w-full`} disabled={!isDirty || isSubmitting || refreshing}>
           {t("saveProfile")}

@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises"
 
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, expect, it, vi } from "vitest"
 
@@ -30,7 +30,13 @@ afterEach(() => {
 
 it("retries a 409 membership update without resending the profile", async () => {
   updateUser.mockResolvedValue({})
-  setOrganizationMembership.mockRejectedValueOnce(new ApiRequestError(409, "Conflict")).mockResolvedValueOnce({})
+  let finishMembership: (() => void) | undefined
+  const pendingMembership = new Promise<void>((resolve) => {
+    finishMembership = resolve
+  })
+  setOrganizationMembership
+    .mockRejectedValueOnce(new ApiRequestError(409, "Conflict"))
+    .mockReturnValueOnce(pendingMembership)
   const user = userEvent.setup()
   const saved = vi.fn()
   render(
@@ -78,6 +84,13 @@ it("retries a 409 membership update without resending the profile", async () => 
 
   await user.click(screen.getByRole("button", { name: "Prøv igjen" }))
 
+  const status = await screen.findByRole("status")
+  expect(status.textContent).toContain("Oppdaterer organisasjonstilhørigheten")
+  expect(status.querySelector(".animate-spin")).toBeTruthy()
+  expect((screen.getByRole("button", { name: "Prøv igjen" }) as HTMLButtonElement).disabled).toBe(true)
+  finishMembership?.()
+
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull())
   expect(saved).toHaveBeenCalledWith("Brukeren er oppdatert.")
   expect(updateUser).toHaveBeenCalledOnce()
   expect(setOrganizationMembership).toHaveBeenCalledTimes(2)

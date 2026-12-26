@@ -26,7 +26,11 @@ afterEach(() => {
 
 it("reports that the profile was saved when refreshing the account fails", async () => {
   updateProfile.mockResolvedValue({})
-  const onSaved = vi.fn().mockRejectedValueOnce(new Error("Session refresh failed")).mockResolvedValueOnce(undefined)
+  let finishRefresh: (() => void) | undefined
+  const pendingRefresh = new Promise<void>((resolve) => {
+    finishRefresh = resolve
+  })
+  const onSaved = vi.fn().mockRejectedValueOnce(new Error("Session refresh failed")).mockReturnValueOnce(pendingRefresh)
   const user = userEvent.setup()
   render(
     <ProfileForm
@@ -58,6 +62,12 @@ it("reports that the profile was saved when refreshing the account fails", async
   expect(onSaved).toHaveBeenCalledOnce()
 
   await user.click(screen.getByRole("button", { name: "Prøv igjen" }))
+
+  const status = await screen.findByRole("status")
+  expect(status.textContent).toContain("Oppdaterer kontoinformasjonen")
+  expect(status.querySelector(".animate-spin")).toBeTruthy()
+  expect((screen.getByRole("button", { name: "Prøv igjen" }) as HTMLButtonElement).disabled).toBe(true)
+  finishRefresh?.()
 
   await waitFor(() => expect(screen.queryByRole("alert")).toBeNull())
   expect(screen.getByText("Profilen er lagret.")).toBeTruthy()

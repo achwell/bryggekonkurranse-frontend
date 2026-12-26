@@ -9,7 +9,7 @@ import { localizedValidationError } from "@/features/auth/localCredentials"
 import { t } from "@/i18n/messages"
 import { primaryButton } from "@/shared/buttonStyles"
 import { FieldLabel } from "@/shared/forms/FieldLabel"
-import { LoadError } from "@/shared/LoadError"
+import { QueryStatus } from "@/shared/QueryStatus"
 import type { Profile } from "@/types"
 
 const maxPictureBytes = 2 * 1024 * 1024
@@ -150,11 +150,16 @@ export const ProfilePictureSettings: FC<ProfilePictureSettingsProps> = ({
         </button>
       </form>
       {notice && <output className="notice">{notice}</output>}
-      {error && refreshFailed ? (
-        <LoadError retry={() => void retryProfileRefresh()} disabled={busy}>
-          {error}
-        </LoadError>
-      ) : error ? (
+      <QueryStatus
+        isError={refreshFailed}
+        isFetching={saving && refreshFailed}
+        retry={retryProfileRefresh}
+        loadingMessage={t("refreshingAccount")}
+        disabled={disabled}
+      >
+        {error}
+      </QueryStatus>
+      {error && !refreshFailed ? (
         <p className="error" role="alert">
           {error}
         </p>

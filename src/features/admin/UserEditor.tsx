@@ -14,7 +14,7 @@ import { profileSchema, profileValues } from "@/features/profile/profileSchema"
 import { t } from "@/i18n/messages"
 import { primaryButton, secondaryButton } from "@/shared/buttonStyles"
 import { FormInput } from "@/shared/forms/FormInput"
-import { LoadError } from "@/shared/LoadError"
+import { QueryStatus } from "@/shared/QueryStatus"
 import type { AdminUser } from "@/types"
 
 import { roleLabels } from "./roleLabels"
@@ -155,7 +155,12 @@ export const UserEditor = ({ user, onSaved, onCancel, onAccessLost, organization
     if (!user || !membershipRetry || retryingMembership) return
     setRetryingMembership(true)
     try {
-      await setOrganizationMembership(organizationId, user.id, membershipRetry.roles, membershipRetry.organizationMember)
+      await setOrganizationMembership(
+        organizationId,
+        user.id,
+        membershipRetry.roles,
+        membershipRetry.organizationMember,
+      )
       setMembershipRetry(null)
       setMembershipError(null)
       onSaved(t("userUpdated"))
@@ -255,11 +260,14 @@ export const UserEditor = ({ user, onSaved, onCancel, onAccessLost, organization
             {errors.root.message}
           </p>
         )}
-        {membershipError && (
-          <LoadError retry={() => void retryMembership()} disabled={retryingMembership}>
-            {membershipError}
-          </LoadError>
-        )}
+        <QueryStatus
+          isError={!!membershipError}
+          isFetching={retryingMembership}
+          retry={retryMembership}
+          loadingMessage={t("updatingOrganizationMembership")}
+        >
+          {membershipError}
+        </QueryStatus>
         <div className="flex flex-wrap gap-3 pt-2">
           <button type="submit" className={primaryButton} disabled={!!user && !isDirty}>
             {user ? t("saveChanges") : t("createUser")}
