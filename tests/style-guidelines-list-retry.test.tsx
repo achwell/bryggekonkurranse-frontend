@@ -55,3 +55,47 @@ test("keeps retry disabled and shows progress while the guideline list reloads",
   await waitFor(() => expect(screen.queryByRole("button", { name: "Prøv igjen" })).toBeNull())
   expect(screen.getByText("Det finnes ingen samlinger ennå.")).toBeTruthy()
 })
+
+test("keeps guideline detail retry disabled and shows progress while the collection reloads", async () => {
+  let detailRequests = 0
+  let resolveRetry: ((response: Response) => void) | undefined
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    const path = new URL(request.url).pathname
+    if (path === "/api/v1/style-guidelines") {
+      return Response.json([{ id: "guideline-1", name: "Samling", beverageType: "BEER", isDefault: false }])
+    }
+    if (path === "/api/v1/style-guidelines/guideline-1") {
+      detailRequests++
+      if (detailRequests === 1) return Response.json({ message: "Temporary failure" }, { status: 503 })
+      return new Promise<Response>((resolve) => {
+        resolveRetry = resolve
+      })
+    }
+    throw new Error(`Unexpected request: ${request.method} ${path}`)
+  })
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  const user = userEvent.setup()
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={queryClient}>
+        <StyleGuidelines isAdmin={false} refreshSession={async () => {}} />
+      </QueryClientProvider>
+    </MemoryRouter>,
+  )
+
+  const retryButton = (await screen.findByRole("button", { name: "Prøv igjen" })) as HTMLButtonElement
+  await user.click(retryButton)
+
+  expect(retryButton.disabled).toBe(true)
+  const status = await screen.findByRole("status")
+  expect(status.textContent).toContain("Laster samlingen")
+  expect(status.querySelector(".animate-spin")).toBeTruthy()
+  expect(detailRequests).toBe(2)
+
+  resolveRetry?.(
+    Response.json({ id: "guideline-1", name: "Samling", beverageType: "BEER", isDefault: false, versions: [] }),
+  )
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Prøv igjen" })).toBeNull())
+  expect(screen.getByRole("option", { name: "Samling" })).toBeTruthy()
+})

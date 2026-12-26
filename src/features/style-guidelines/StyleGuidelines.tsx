@@ -21,6 +21,7 @@ export const StyleGuidelines = ({
   const [editor, setEditor] = useState<StyleGuidelineAdminAction>()
   const [notice, setNotice] = useState("")
   const [retryingList, setRetryingList] = useState(false)
+  const [retryingGuideline, setRetryingGuideline] = useState(false)
   const [search, setSearch] = useSearchParams()
   const list = useStyleGuidelinesQuery()
   const guidelineId = search.get("samling") ?? list.data?.[0]?.id ?? ""
@@ -40,6 +41,14 @@ export const StyleGuidelines = ({
       await list.refetch()
     } finally {
       setRetryingList(false)
+    }
+  }
+  const retryGuideline = async () => {
+    setRetryingGuideline(true)
+    try {
+      await guidelineQuery.refetch()
+    } finally {
+      setRetryingGuideline(false)
     }
   }
 
@@ -109,10 +118,20 @@ export const StyleGuidelines = ({
         </div>
       )}
       {guidelineId && !guideline && guidelineQuery.isFetching && (
-        <output className="mt-4 block">{t("loadingCollection")}</output>
+        <output role="status" aria-live="polite" className="mt-4 inline-flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="size-4 animate-spin rounded-full border-2 border-line-control border-t-malt-400"
+          />
+          {t("loadingCollection")}
+        </output>
       )}
-      {guidelineQuery.isError && (
-        <LoadError className="my-3 flex flex-wrap items-center gap-3" retry={guidelineQuery.refetch}>
+      {(guidelineQuery.isError || retryingGuideline) && (
+        <LoadError
+          className="my-3 flex flex-wrap items-center gap-3"
+          retry={() => void retryGuideline()}
+          disabled={guidelineQuery.isFetching || retryingGuideline}
+        >
           {t("couldNotLoadTheCollection")}
         </LoadError>
       )}
