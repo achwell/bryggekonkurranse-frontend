@@ -56,6 +56,57 @@ test("sends one published-results search request after rapid typing", async () =
   await waitFor(() => expect(searches).toEqual(["", "porter"]))
 })
 
+test("does not load the next competition's published results until its list is opened", async () => {
+  const pageRequests = new Map<string, number>()
+  const summaryRequests: string[] = []
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    const url = new URL(request.url)
+    const competitionId = url.pathname.split("/")[4]
+    if (url.pathname.endsWith("/results/page")) {
+      pageRequests.set(competitionId, (pageRequests.get(competitionId) ?? 0) + 1)
+      return Response.json({ items: [], page: 0, size: 25, totalItems: 1, totalPages: 1 })
+    }
+    if (url.pathname.endsWith("/results")) {
+      summaryRequests.push(competitionId)
+      return Response.json({
+        publishedAt: "2026-12-25T12:00:00Z",
+        results: [],
+        unscoredEntries: 0,
+        publishedRounds: [
+          { id: "round-1", name: "Finale", results: [], myResults: [], categoryReviews: [], resultCount: 1 },
+        ],
+      })
+    }
+    throw new Error(`Unexpected request: ${request.method} ${url.pathname}`)
+  })
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  const user = userEvent.setup()
+  const view = render(
+    <QueryClientProvider client={queryClient}>
+      <CompetitionResults competitionId="competition-1" canPublish={false} refreshSession={async () => {}} />
+    </QueryClientProvider>,
+  )
+
+  await waitFor(() => expect(summaryRequests).toEqual(["competition-1"]))
+  await user.click(await screen.findByText("Publisert resultatliste", { selector: "summary" }))
+  await waitFor(() => expect(pageRequests.get("competition-1")).toBe(1))
+
+  view.rerender(
+    <QueryClientProvider client={queryClient}>
+      <CompetitionResults competitionId="competition-2" canPublish={false} refreshSession={async () => {}} />
+    </QueryClientProvider>,
+  )
+
+  await waitFor(() => expect(summaryRequests).toEqual(["competition-1", "competition-2"]))
+  const newSummary = await screen.findByText("Publisert resultatliste", { selector: "summary" })
+  expect(newSummary.closest("details")?.open).toBe(false)
+  expect(pageRequests.get("competition-2")).toBeUndefined()
+
+  await user.click(newSummary)
+  await waitFor(() => expect(pageRequests.get("competition-2")).toBe(1))
+})
+
 test("shows an empty state when the published-results search has no matches", async () => {
   const searches: string[] = []
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
