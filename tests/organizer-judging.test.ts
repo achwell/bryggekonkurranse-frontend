@@ -600,7 +600,16 @@ test("organisers can download the published competition report as PDF and CSV", 
             publishedAt: "2026-11-25T12:00:00Z",
             results: [],
             unscoredEntries: 0,
-            publishedRounds: [{ id: "final-1", name: "Finale", results, myResults: [], categoryReviews: [], resultCount: results.length }],
+            publishedRounds: [
+              {
+                id: "final-1",
+                name: "Finale",
+                results,
+                myResults: [],
+                categoryReviews: [],
+                resultCount: results.length,
+              },
+            ],
           }
     return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } })
   }
@@ -775,13 +784,22 @@ test("shows each flight once with published rankings and closed-flight reviews",
     },
   ]
   const stage = "OVERALL_FINAL"
-  const firstFlight = { id: "qualification", name: "Lagerflight", stage: "PRELIMINARY", results: [finalists[0]], resultCount: 1 }
+  const firstFlight = {
+    id: "qualification",
+    name: "Lagerflight",
+    stage: "PRELIMINARY",
+    results: [finalists[0]],
+    resultCount: 1,
+  }
   const result = {
     publishedAt: "2026-11-25T12:00:00Z",
     results: finalists,
     unscoredEntries: 0,
     ownEntryIds: [finalists[0].entryId],
-    publishedRounds: [firstFlight, { id: "final", name: "Samlet finale", stage, results: finalists, resultCount: finalists.length }],
+    publishedRounds: [
+      firstFlight,
+      { id: "final", name: "Samlet finale", stage, results: finalists, resultCount: finalists.length },
+    ],
     closedRounds: [
       {
         roundId: firstFlight.id,
@@ -1004,7 +1022,9 @@ test("sends one published round search request after rapid typing", async () => 
   )
 
   await userEvent.setup().click(view.getByText("Finale", { selector: "summary" }))
-  await waitFor(() => assert.equal(requests.filter((url) => url.pathname.endsWith(`/results/rounds/${roundId}/page`)).length, 1))
+  await waitFor(() =>
+    assert.equal(requests.filter((url) => url.pathname.endsWith(`/results/rounds/${roundId}/page`)).length, 1),
+  )
   await userEvent.setup().type(view.getByRole("searchbox"), "pils")
   await waitFor(() => assert.ok(requests.some((url) => url.searchParams.get("search") === "pils")))
   await new Promise((resolve) => setTimeout(resolve, 350))
@@ -1025,7 +1045,9 @@ test("shows a distinct empty state when a published round search has no matches"
     if (url.pathname.endsWith(`/results/rounds/${roundId}/page`)) {
       const search = url.searchParams.get("search") ?? ""
       return Response.json({
-        items: search ? [] : [{ entryId: "entry-1", rank: 1, name: "Vinnerøl", style, averageScore: 45, reviewCount: 2 }],
+        items: search
+          ? []
+          : [{ entryId: "entry-1", rank: 1, name: "Vinnerøl", style, averageScore: 45, reviewCount: 2 }],
         page: 0,
         size: 10,
         totalItems: search ? 0 : 1,

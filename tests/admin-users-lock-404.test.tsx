@@ -2,8 +2,8 @@ import { readFile } from "node:fs/promises"
 
 import { cleanup, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { afterEach, expect, it, vi } from "vitest"
 import { MemoryRouter } from "react-router"
+import { afterEach, expect, it, vi } from "vitest"
 
 import { setLanguage } from "../src/i18n/language"
 import { installMessages } from "../src/i18n/messages"
@@ -82,46 +82,43 @@ it.each([
   { locked: true, button: "Lås opp ola@example.test" },
 ])("shows a clear error when $button fails on the server", async ({ locked, button }) => {
   const user = userEvent.setup()
-  vi.stubGlobal(
-    "fetch",
-    async (input: RequestInfo | URL, init?: RequestInit) => {
-      const request = input instanceof Request ? input : new Request(input, init)
-      const url = new URL(request.url)
-      if (url.pathname === "/api/v1/auth/csrf") {
-        return Response.json({ headerName: "X-CSRF-TOKEN", token: "test-token" })
-      }
-      if (request.method === "GET" && url.pathname === "/api/v1/admin/users/page") {
-        return Response.json({
-          items: [
-            {
-              id: "user-1",
-              displayName: "Ola Nordmann",
-              roles: ["BREWER"],
-              organizations: [],
-              profile: {
-                first_name: "Ola",
-                last_name: "Nordmann",
-                email: "ola@example.test",
-                address: "Testveien 1",
-                zip: "0123",
-                city: "Oslo",
-                phone: "+47 999 99 999",
-              },
-              locked,
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    const url = new URL(request.url)
+    if (url.pathname === "/api/v1/auth/csrf") {
+      return Response.json({ headerName: "X-CSRF-TOKEN", token: "test-token" })
+    }
+    if (request.method === "GET" && url.pathname === "/api/v1/admin/users/page") {
+      return Response.json({
+        items: [
+          {
+            id: "user-1",
+            displayName: "Ola Nordmann",
+            roles: ["BREWER"],
+            organizations: [],
+            profile: {
+              first_name: "Ola",
+              last_name: "Nordmann",
+              email: "ola@example.test",
+              address: "Testveien 1",
+              zip: "0123",
+              city: "Oslo",
+              phone: "+47 999 99 999",
             },
-          ],
-          page: 0,
-          size: 10,
-          totalItems: 1,
-          totalPages: 1,
-        })
-      }
-      if (request.method === "PUT" && url.pathname === "/api/v1/admin/users/user-1/lock") {
-        return Response.json({ message: "Unexpected server failure" }, { status: 500 })
-      }
-      throw new Error(`Unexpected request: ${request.method} ${url.pathname}`)
-    },
-  )
+            locked,
+          },
+        ],
+        page: 0,
+        size: 10,
+        totalItems: 1,
+        totalPages: 1,
+      })
+    }
+    if (request.method === "PUT" && url.pathname === "/api/v1/admin/users/user-1/lock") {
+      return Response.json({ message: "Unexpected server failure" }, { status: 500 })
+    }
+    throw new Error(`Unexpected request: ${request.method} ${url.pathname}`)
+  })
   const { AdminUsers } = await import("../src/features/admin/AdminUsers")
 
   render(
@@ -142,47 +139,44 @@ it.each([
   { judgeActive: false, button: "Aktiver dommer" },
 ])("shows a clear error when $button fails on the server", async ({ judgeActive, button }) => {
   const user = userEvent.setup()
-  vi.stubGlobal(
-    "fetch",
-    async (input: RequestInfo | URL, init?: RequestInit) => {
-      const request = input instanceof Request ? input : new Request(input, init)
-      const url = new URL(request.url)
-      if (url.pathname === "/api/v1/auth/csrf") {
-        return Response.json({ headerName: "X-CSRF-TOKEN", token: "test-token" })
-      }
-      if (request.method === "GET" && url.pathname === "/api/v1/admin/users/page") {
-        return Response.json({
-          items: [
-            {
-              id: "user-1",
-              displayName: "Ola Nordmann",
-              roles: [],
-              organizations: [{ id: "org-1", roles: ["JUDGE"] }],
-              judgeQualifications: ["NORBRYGG"],
-              judgeActive,
-              profile: {
-                first_name: "Ola",
-                last_name: "Nordmann",
-                email: "ola@example.test",
-                address: "Testveien 1",
-                zip: "0123",
-                city: "Oslo",
-                phone: "+47 999 99 999",
-              },
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    const url = new URL(request.url)
+    if (url.pathname === "/api/v1/auth/csrf") {
+      return Response.json({ headerName: "X-CSRF-TOKEN", token: "test-token" })
+    }
+    if (request.method === "GET" && url.pathname === "/api/v1/admin/users/page") {
+      return Response.json({
+        items: [
+          {
+            id: "user-1",
+            displayName: "Ola Nordmann",
+            roles: [],
+            organizations: [{ id: "org-1", roles: ["JUDGE"] }],
+            judgeQualifications: ["NORBRYGG"],
+            judgeActive,
+            profile: {
+              first_name: "Ola",
+              last_name: "Nordmann",
+              email: "ola@example.test",
+              address: "Testveien 1",
+              zip: "0123",
+              city: "Oslo",
+              phone: "+47 999 99 999",
             },
-          ],
-          page: 0,
-          size: 10,
-          totalItems: 1,
-          totalPages: 1,
-        })
-      }
-      if (request.method === "PUT" && url.pathname === "/api/v1/admin/users/user-1/judge-active") {
-        return Response.json({ message: "Unexpected server failure" }, { status: 500 })
-      }
-      throw new Error(`Unexpected request: ${request.method} ${url.pathname}`)
-    },
-  )
+          },
+        ],
+        page: 0,
+        size: 10,
+        totalItems: 1,
+        totalPages: 1,
+      })
+    }
+    if (request.method === "PUT" && url.pathname === "/api/v1/admin/users/user-1/judge-active") {
+      return Response.json({ message: "Unexpected server failure" }, { status: 500 })
+    }
+    throw new Error(`Unexpected request: ${request.method} ${url.pathname}`)
+  })
   const { AdminUsers } = await import("../src/features/admin/AdminUsers")
 
   render(
@@ -200,18 +194,15 @@ it.each([
 
 it("sends one user search request after rapid typing", async () => {
   const searches: string[] = []
-  vi.stubGlobal(
-    "fetch",
-    async (input: RequestInfo | URL, init?: RequestInit) => {
-      const request = input instanceof Request ? input : new Request(input, init)
-      const url = new URL(request.url)
-      if (url.pathname !== "/api/v1/admin/users/page") {
-        throw new Error(`Unexpected request: ${request.method} ${url.pathname}`)
-      }
-      searches.push(url.searchParams.get("search") ?? "")
-      return Response.json({ items: [], page: 0, size: 10, totalItems: 0, totalPages: 0 })
-    },
-  )
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    const url = new URL(request.url)
+    if (url.pathname !== "/api/v1/admin/users/page") {
+      throw new Error(`Unexpected request: ${request.method} ${url.pathname}`)
+    }
+    searches.push(url.searchParams.get("search") ?? "")
+    return Response.json({ items: [], page: 0, size: 10, totalItems: 0, totalPages: 0 })
+  })
   const user = userEvent.setup({ delay: 10 })
   const { AdminUsers } = await import("../src/features/admin/AdminUsers")
 

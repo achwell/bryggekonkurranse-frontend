@@ -4,9 +4,9 @@ import { cleanup, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeAll, expect, test } from "vitest"
 
-import type { StyleCategoryData } from "../src/types"
 import { setLanguage } from "../src/i18n/language"
 import { installMessages } from "../src/i18n/messages"
+import type { StyleCategoryData } from "../src/types"
 
 beforeAll(async () => {
   const catalog = JSON.parse(await readFile("../backend/src/main/resources/i18n/nb.json", "utf8")) as unknown

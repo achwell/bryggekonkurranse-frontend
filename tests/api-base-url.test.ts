@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
-import { afterAll, beforeAll, test } from "vitest"
 
 import { createServer } from "vite"
+import { afterAll, beforeAll, test } from "vitest"
 
 let server: Awaited<ReturnType<typeof createServer>>
 let getApiBaseUrl: typeof import("../src/api/apiBaseUrl.ts").getApiBaseUrl

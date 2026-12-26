@@ -1,9 +1,9 @@
 // @vitest-environment node
 
 import assert from "node:assert/strict"
-import { test } from "vitest"
 
 import ts from "typescript"
+import { test } from "vitest"
 
 import type { JudgingStage } from "../src/types"
 

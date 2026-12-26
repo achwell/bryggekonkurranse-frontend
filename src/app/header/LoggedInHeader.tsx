@@ -2,8 +2,12 @@ import { FC } from "react"
 import { NavLink, useLocation, useNavigate } from "react-router"
 
 import { paths } from "@/app/paths"
+import {
+  resolveSelectedOrganization,
+  setSelectedOrganizationId,
+  useSelectedOrganizationId,
+} from "@/app/selectedOrganization"
 import { t } from "@/i18n/messages"
-import { resolveSelectedOrganization, setSelectedOrganizationId, useSelectedOrganizationId } from "@/app/selectedOrganization"
 
 interface Props {
   organizations: { id: string; name: string; logoDataUrl?: string | null }[]

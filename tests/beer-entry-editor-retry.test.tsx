@@ -62,11 +62,7 @@ test("keeps retry disabled and shows progress while style fields reload", async 
   const user = userEvent.setup()
   render(
     <QueryClientProvider client={queryClient}>
-      <BeerEntryEditor
-        competitionId="competition-1"
-        onSave={async () => {}}
-        onClose={() => {}}
-      />
+      <BeerEntryEditor competitionId="competition-1" onSave={async () => {}} onClose={() => {}} />
     </QueryClientProvider>,
   )
 

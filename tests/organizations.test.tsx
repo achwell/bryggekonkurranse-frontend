@@ -110,8 +110,16 @@ it("ignores an older organization list response that arrives after the post-save
   let finishInitial: (organizations: OrganizationRecord[]) => void = () => {}
   let finishRefresh: (organizations: OrganizationRecord[]) => void = () => {}
   listOrganizations
-    .mockReturnValueOnce(new Promise((resolve) => { finishInitial = resolve }))
-    .mockReturnValueOnce(new Promise((resolve) => { finishRefresh = resolve }))
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishInitial = resolve
+      }),
+    )
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishRefresh = resolve
+      }),
+    )
   createOrganization.mockResolvedValue({})
   const user = userEvent.setup()
   render(<Organizations />)

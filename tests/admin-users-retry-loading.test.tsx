@@ -2,8 +2,8 @@ import { readFile } from "node:fs/promises"
 
 import { cleanup, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { afterEach, expect, it, vi } from "vitest"
 import { MemoryRouter } from "react-router"
+import { afterEach, expect, it, vi } from "vitest"
 
 import { setLanguage } from "../src/i18n/language"
 import { installMessages } from "../src/i18n/messages"

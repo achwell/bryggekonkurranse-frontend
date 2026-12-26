@@ -1,4 +1,5 @@
 import { QueryClient } from "@tanstack/react-query"
+
 import { ApiRequestError } from "@/api/client"
 
 export const shouldRetryQuery = (failureCount: number, error: unknown) => {

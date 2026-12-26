@@ -152,9 +152,7 @@ export const CompetitionDetailView = (props: Props) => {
           ))}
         </div>
       )}
-      {selected.status === "REGISTRATION" && !selected.readyForJudging && (
-        <p>{t("judgingRequiresCompleteFlights")}</p>
-      )}
+      {selected.status === "REGISTRATION" && !selected.readyForJudging && <p>{t("judgingRequiresCompleteFlights")}</p>}
       {statusChangeError && <p role="alert">{t("competitionStatusChangeFailed")}</p>}
       {selected.registrationDeadline && (
         <p>

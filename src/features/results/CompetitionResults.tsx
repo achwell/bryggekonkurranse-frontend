@@ -1,5 +1,5 @@
-import clsx from "clsx"
 import { useQueryClient } from "@tanstack/react-query"
+import clsx from "clsx"
 import { useState } from "react"
 
 import { ApiRequestError, publishCompetitionResults } from "@/api/client"
@@ -53,14 +53,17 @@ export const CompetitionResults = ({
   const [resultDirection, setResultDirection] = useState<"asc" | "desc">("asc")
   const result = published.data
   const draft = preview.data
-  const resultPageQuery = useCompetitionResultsPageQuery({
-    competitionId,
-    page: resultPage,
-    size: resultPageSize,
-    search: debouncedResultSearch,
-    sort: resultSort,
-    direction: resultDirection,
-  }, Boolean(result?.publishedAt && !draft && publishedResultsOpen))
+  const resultPageQuery = useCompetitionResultsPageQuery(
+    {
+      competitionId,
+      page: resultPage,
+      size: resultPageSize,
+      search: debouncedResultSearch,
+      sort: resultSort,
+      direction: resultDirection,
+    },
+    Boolean(result?.publishedAt && !draft && publishedResultsOpen),
+  )
   const [confirm, setConfirm] = useState(false)
   const [notice, setNotice] = useState("")
   const flights = flightResults(result, draft)
@@ -81,10 +84,7 @@ export const CompetitionResults = ({
       }
       throw error_
     }
-    await Promise.all([
-      published.refetch(),
-      invalidateCompetitionResults(queryClient, competitionId),
-    ])
+    await Promise.all([published.refetch(), invalidateCompetitionResults(queryClient, competitionId)])
     setNotice(t("resultsPublished"))
   }
 
@@ -145,9 +145,7 @@ export const CompetitionResults = ({
                 </QueryStatus>
               )}
               {!draft && result.publishedRounds?.some((round) => round.resultCount > 0) && (
-                <details
-                  className="rounded-xl border border-line-subtle bg-white p-3"
-                >
+                <details className="rounded-xl border border-line-subtle bg-white p-3">
                   <summary className="cursor-pointer font-semibold" onClick={() => setPublishedResultsOpen(true)}>
                     {t("publishedResults")}
                   </summary>
@@ -185,20 +183,25 @@ export const CompetitionResults = ({
                     </button>
                     {resultPageQuery.data?.totalItems === 0 ? (
                       <p>{t("noPublishedResultsMatchSearch")}</p>
-                    ) : resultPageQuery.data && (
-                      <ResultTable
-                        results={resultPageQuery.data.items}
-                        caption={t("publishedResults")}
-                        ownEntries={ownEntries}
-                        showStage
-                      />
+                    ) : (
+                      resultPageQuery.data && (
+                        <ResultTable
+                          results={resultPageQuery.data.items}
+                          caption={t("publishedResults")}
+                          ownEntries={ownEntries}
+                          showStage
+                        />
+                      )
                     )}
                     {resultPageQuery.data && resultPageQuery.data.totalItems > 0 && (
                       <ServerPagination
                         page={resultPageQuery.data.page}
                         totalPages={resultPageQuery.data.totalPages}
                         size={resultPageSize}
-                        onSizeChange={(size) => { setResultPageSize(size); setResultPage(0) }}
+                        onSizeChange={(size) => {
+                          setResultPageSize(size)
+                          setResultPage(0)
+                        }}
                         onPageChange={setResultPage}
                       />
                     )}
