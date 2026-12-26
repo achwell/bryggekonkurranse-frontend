@@ -50,7 +50,7 @@ export const BeerEntries = ({
     } catch (failure) {
       await refreshSessionOnError(failure, refreshSession)
       if (failure instanceof ApiRequestError) {
-        if (failure.status === 404) void query.refetch()
+        if ([404, 409, 422].includes(failure.status)) await query.refetch()
         if (failure.status === 422) {
           throw new InputError(t("thisStyleIsNoLongerAvailableReopenTheForm"))
         }
