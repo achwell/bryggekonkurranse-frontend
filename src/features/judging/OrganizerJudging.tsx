@@ -10,7 +10,7 @@ import { t } from "@/i18n/messages"
 import { secondaryButton } from "@/shared/buttonStyles"
 import { DisqualificationNotice } from "@/shared/DisqualificationNotice"
 import { inputBox, InputError } from "@/shared/forms/EditDialog"
-import { LoadError } from "@/shared/LoadError"
+import { QueryStatus } from "@/shared/QueryStatus"
 import type { CompetitionDetails, CompetitionStyleVersion } from "@/types"
 
 import { useJudgingWorkspaceQuery } from "./judgingApi"
@@ -36,21 +36,11 @@ export const OrganizerJudging = ({
   const [editor, setEditor] = useState<OrganizerEditorState>()
   const [siteId, setSiteId] = useState("")
   const [notice, setNotice] = useState("")
-  const [retryingPlan, setRetryingPlan] = useState(false)
   const close = () => setEditor(undefined)
   const workspace = query.data
   const judgesById = new Map(workspace?.judges.map((judge) => [judge.id, judge]) ?? [])
   const sitesById = new Map(workspace?.sites.map((site) => [site.id, site]) ?? [])
   const selectedSite = workspace?.sites.find((site) => site.id === siteId) ?? workspace?.sites[0]
-
-  const retryPlan = async () => {
-    setRetryingPlan(true)
-    try {
-      await query.refetch()
-    } finally {
-      setRetryingPlan(false)
-    }
-  }
 
   const save = async (action: () => Promise<unknown>, message: string, changes?: { entries?: boolean }) => {
     try {
@@ -91,20 +81,14 @@ export const OrganizerJudging = ({
         )}
       </div>
       {notice && <output className="notice">{notice}</output>}
-      {query.isFetching && (
-        <output role="status" aria-live="polite" className="inline-flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className="size-4 animate-spin rounded-full border-2 border-line-control border-t-malt-400"
-          />
-          {t("loadingJudgingPlan")}
-        </output>
-      )}
-      {(query.isError || retryingPlan) && (
-        <LoadError retry={() => void retryPlan()} disabled={query.isFetching || retryingPlan}>
-          {t("couldNotLoadTheJudgingPlan")}
-        </LoadError>
-      )}
+      <QueryStatus
+        isError={query.isError}
+        isFetching={query.isFetching}
+        retry={query.refetch}
+        loadingMessage={t("loadingJudgingPlan")}
+      >
+        {t("couldNotLoadTheJudgingPlan")}
+      </QueryStatus>
       {workspace && (
         <>
           {selectedSite ? (

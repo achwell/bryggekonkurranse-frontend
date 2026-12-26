@@ -7,7 +7,7 @@ import { t } from "@/i18n/messages"
 import { secondaryButton } from "@/shared/buttonStyles"
 import { formatDate } from "@/shared/formatDate"
 import { stageLabels } from "@/shared/judgingStage"
-import { LoadError } from "@/shared/LoadError"
+import { QueryStatus } from "@/shared/QueryStatus"
 import { parseSortDirection } from "@/shared/sortDirection"
 import { ServerPagination } from "@/shared/tables/ServerPagination"
 import { useDebouncedValue } from "@/shared/useDebouncedValue"
@@ -90,16 +90,7 @@ const PagedFlightTable = ({
     { competitionId, roundId: flight.id, page, size, search: querySearch, sort, direction },
     paginated && active,
   )
-  const [retrying, setRetrying] = useState(false)
-  const retryResults = async () => {
-    setRetrying(true)
-    try {
-      await query.refetch()
-    } finally {
-      setRetrying(false)
-    }
-  }
-  const results = paginated ? query.data?.items ?? [] : flight.results
+  const results = paginated ? (query.data?.items ?? []) : flight.results
   const pageReviews = new Map<string, ReactNode>()
   results.forEach(({ entryId }) => {
     const review = reviewsByEntry.get(entryId)
@@ -110,44 +101,82 @@ const PagedFlightTable = ({
     <div className="grid gap-3">
       {paginated && (
         <div className="flex flex-wrap items-end gap-3">
-          <label>{t("searchEntries")} <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(0) }} /></label>
-          <label>{t("sortBy")} <select value={sort} onChange={(event) => { setSort(event.target.value); setPage(0) }}>
-            <option value="rank">{t("rank")}</option><option value="name">{t("name")}</option><option value="score">{t("averageScore")}</option>
-          </select></label>
-          <label>{t(direction === "asc" ? "ascending" : "descending")} <select value={direction} onChange={(event) => {
-            const nextDirection = parseSortDirection(event.target.value)
-            if (nextDirection) {
-              setDirection(nextDirection)
-              setPage(0)
-            }
-          }}>
-            <option value="asc">↑</option><option value="desc">↓</option>
-          </select></label>
+          <label>
+            {t("searchEntries")}{" "}
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value)
+                setPage(0)
+              }}
+            />
+          </label>
+          <label>
+            {t("sortBy")}{" "}
+            <select
+              value={sort}
+              onChange={(event) => {
+                setSort(event.target.value)
+                setPage(0)
+              }}
+            >
+              <option value="rank">{t("rank")}</option>
+              <option value="name">{t("name")}</option>
+              <option value="score">{t("averageScore")}</option>
+            </select>
+          </label>
+          <label>
+            {t(direction === "asc" ? "ascending" : "descending")}{" "}
+            <select
+              value={direction}
+              onChange={(event) => {
+                const nextDirection = parseSortDirection(event.target.value)
+                if (nextDirection) {
+                  setDirection(nextDirection)
+                  setPage(0)
+                }
+              }}
+            >
+              <option value="asc">↑</option>
+              <option value="desc">↓</option>
+            </select>
+          </label>
         </div>
       )}
-      {(query.isError || retrying) && (
-        <LoadError retry={() => void retryResults()} disabled={query.isFetching || retrying}>
-          {t("couldNotLoadResults")}
-        </LoadError>
-      )}
-      {query.isFetching && paginated && (
-        <output role="status" aria-live="polite" className="inline-flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className="size-4 animate-spin rounded-full border-2 border-line-control border-t-malt-400"
-          />
-          {t("loadingResults")}
-        </output>
-      )}
+      <QueryStatus
+        isError={query.isError}
+        isFetching={paginated && query.isFetching}
+        retry={query.refetch}
+        loadingMessage={t("loadingResults")}
+      >
+        {t("couldNotLoadResults")}
+      </QueryStatus>
       {results.length > 0 ? (
-        <ResultTable results={results} caption={caption} ownEntries={ownEntries} reviewsByEntry={pageReviews} expandedEntries={expandedEntries} onExpandedEntriesChange={onExpandedEntriesChange} />
+        <ResultTable
+          results={results}
+          caption={caption}
+          ownEntries={ownEntries}
+          reviewsByEntry={pageReviews}
+          expandedEntries={expandedEntries}
+          onExpandedEntriesChange={onExpandedEntriesChange}
+        />
       ) : paginated && query.data?.totalItems === 0 && querySearch.trim() ? (
         <p>{t("noFlightResultsMatchSearch")}</p>
       ) : (
         (!paginated || query.data) && <p>{t("noResultsAreReadyToBeRankedYet")}</p>
       )}
       {paginated && query.data && (
-        <ServerPagination page={query.data.page} totalPages={query.data.totalPages} size={size} onSizeChange={(nextSize) => { setSize(nextSize); setPage(0) }} onPageChange={setPage} />
+        <ServerPagination
+          page={query.data.page}
+          totalPages={query.data.totalPages}
+          size={size}
+          onSizeChange={(nextSize) => {
+            setSize(nextSize)
+            setPage(0)
+          }}
+          onPageChange={setPage}
+        />
       )}
     </div>
   )
@@ -276,7 +305,9 @@ export const FlightResultsList = ({ competitionId, results, ownEntries, children
                 ownEntries={ownEntries}
                 reviewsByEntry={reviewsByEntry}
                 expandedEntries={expandedReviews[flight.id]}
-                onExpandedEntriesChange={(entries) => setExpandedReviews((current) => ({ ...current, [flight.id]: entries }))}
+                onExpandedEntriesChange={(entries) =>
+                  setExpandedReviews((current) => ({ ...current, [flight.id]: entries }))
+                }
               />
             </div>
           </details>

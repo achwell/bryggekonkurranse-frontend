@@ -1,10 +1,8 @@
-import { useState } from "react"
-
 import { useStyleVersionQuery } from "@/features/style-guidelines/styleGuidelinesApi"
 import { t } from "@/i18n/messages"
 import { inputBox } from "@/shared/forms/EditDialog"
 import { CheckboxSelectionButtons, SelectionButtons } from "@/shared/forms/SelectionButtons"
-import { LoadError } from "@/shared/LoadError"
+import { QueryStatus } from "@/shared/QueryStatus"
 import type { CompetitionDetails, StyleGuidelineDetails } from "@/types"
 
 export const preferredVersionId = (guideline: StyleGuidelineDetails) =>
@@ -20,34 +18,19 @@ const CategoryFields = ({
   selectedCategories?: number[] | null
 }) => {
   const query = useStyleVersionQuery({ guidelineId, versionId })
-  const [retrying, setRetrying] = useState(false)
   const categories = query.data?.version.categories
   const name = `category-${versionId}`
-  const retryCategories = async () => {
-    setRetrying(true)
-    try {
-      await query.refetch()
-    } finally {
-      setRetrying(false)
-    }
-  }
 
   return (
     <>
-      {query.isFetching && (
-        <output role="status" aria-live="polite" className="inline-flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className="size-4 animate-spin rounded-full border-2 border-line-control border-t-malt-400"
-          />
-          {t("loadingCompetitionCategories")}
-        </output>
-      )}
-      {(query.isError || retrying) && (
-        <LoadError retry={() => void retryCategories()} disabled={query.isFetching || retrying}>
-          {t("couldNotLoadCompetitionCategories")}
-        </LoadError>
-      )}
+      <QueryStatus
+        isError={query.isError}
+        isFetching={query.isFetching}
+        retry={query.refetch}
+        loadingMessage={t("loadingCompetitionCategories")}
+      >
+        {t("couldNotLoadCompetitionCategories")}
+      </QueryStatus>
       {!query.isError && categories && !query.isFetching && (
         <fieldset className="grid gap-2 rounded-lg border border-line-subtle p-3">
           <legend className="px-1 font-semibold">{t("competitionMainCategories")}</legend>
@@ -160,33 +143,17 @@ export const CompetitionGuidelineFields = ({
   selectAll,
   clearAll,
 }: CompetitionGuidelineFieldsProps) => {
-  const [retryingGuidelines, setRetryingGuidelines] = useState(false)
-  const retryGuidelines = async () => {
-    setRetryingGuidelines(true)
-    try {
-      await retry()
-    } finally {
-      setRetryingGuidelines(false)
-    }
-  }
-
   return (
     <fieldset disabled={disabled} className="grid gap-3 rounded-xl border border-line-subtle p-3">
       <legend className="px-1 font-semibold">{t("styleGuidelines")}</legend>
-      {isFetching && (
-        <output role="status" aria-live="polite" className="inline-flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className="size-4 animate-spin rounded-full border-2 border-line-control border-t-malt-400"
-          />
-          {t("loadingCollectionsAndVersions")}
-        </output>
-      )}
-      {(isError || retryingGuidelines) && (
-        <LoadError retry={() => void retryGuidelines()} disabled={isFetching || retryingGuidelines}>
-          {t("couldNotLoadTheStyleGuidelines")}
-        </LoadError>
-      )}
+      <QueryStatus
+        isError={isError}
+        isFetching={isFetching}
+        retry={retry}
+        loadingMessage={t("loadingCollectionsAndVersions")}
+      >
+        {t("couldNotLoadTheStyleGuidelines")}
+      </QueryStatus>
       {guidelines?.length === 0 && <p>{t("thereAreNoCollectionsYet")}</p>}
       {!!guidelines?.length && <SelectionButtons selectAll={selectAll} clearAll={clearAll} />}
       {guidelines?.map((guideline) => (
