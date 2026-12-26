@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises"
 
-import { cleanup, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, expect, it, vi } from "vitest"
 
@@ -62,6 +62,71 @@ it("keeps organization form values when creation fails", async () => {
   expect(name.value).toBe("Bryggelaget")
   expect(organizationNumber.value).toBe("123456789")
   expect(listOrganizations).toHaveBeenCalledTimes(1)
+})
+
+it("syncs organization fields with updated server values after reloading the list", async () => {
+  const initialOrganization: OrganizationRecord = {
+    id: "org-1",
+    name: "Gammelt navn",
+    organizationNumber: "123456789",
+    logoDataUrl: null,
+    locked: false,
+  }
+  const refreshedOrganization: OrganizationRecord = {
+    ...initialOrganization,
+    name: "Oppdatert navn fra server",
+    organizationNumber: "987654321",
+  }
+  listOrganizations.mockResolvedValueOnce([initialOrganization]).mockResolvedValueOnce([refreshedOrganization])
+  createOrganization.mockResolvedValue({})
+  const user = userEvent.setup()
+  render(<Organizations />)
+
+  const row = await screen.findByRole("listitem")
+  const rowFields = within(row)
+  const rowName = rowFields.getByLabelText(/organisasjonsnavn/i) as HTMLInputElement
+  const rowNumber = rowFields.getByLabelText(/organisasjonsnummer/i) as HTMLInputElement
+  await user.clear(rowName)
+  await user.type(rowName, "Lokal endring")
+
+  const organizationNameFields = screen.getAllByLabelText(/organisasjonsnavn/i)
+  const organizationNumberFields = screen.getAllByLabelText(/organisasjonsnummer/i)
+  await user.type(organizationNameFields[0], "Ny organisasjon")
+  await user.type(organizationNumberFields[0], "222222222")
+  await user.click(screen.getByRole("button", { name: "Opprett organisasjon" }))
+
+  await waitFor(() => expect(listOrganizations).toHaveBeenCalledTimes(2))
+  expect(await rowFields.findByDisplayValue("Oppdatert navn fra server")).toBeTruthy()
+  expect(rowNumber.value).toBe("987654321")
+})
+
+it("ignores an older organization list response that arrives after the post-save refresh", async () => {
+  const staleOrganizations: OrganizationRecord[] = [
+    { id: "org-old", name: "Gammelt svar", organizationNumber: "111111111", logoDataUrl: null, locked: false },
+  ]
+  const refreshedOrganizations: OrganizationRecord[] = [
+    { id: "org-new", name: "Oppdatert liste", organizationNumber: "222222222", logoDataUrl: null, locked: false },
+  ]
+  let finishInitial: (organizations: OrganizationRecord[]) => void = () => {}
+  let finishRefresh: (organizations: OrganizationRecord[]) => void = () => {}
+  listOrganizations
+    .mockReturnValueOnce(new Promise((resolve) => { finishInitial = resolve }))
+    .mockReturnValueOnce(new Promise((resolve) => { finishRefresh = resolve }))
+  createOrganization.mockResolvedValue({})
+  const user = userEvent.setup()
+  render(<Organizations />)
+
+  await waitFor(() => expect(listOrganizations).toHaveBeenCalledTimes(1))
+  await user.type(screen.getByLabelText(/organisasjonsnavn/i), "Ny organisasjon")
+  await user.type(screen.getByLabelText(/organisasjonsnummer/i), "333333333")
+  await user.click(screen.getByRole("button", { name: "Opprett organisasjon" }))
+  await waitFor(() => expect(listOrganizations).toHaveBeenCalledTimes(2))
+
+  finishRefresh(refreshedOrganizations)
+  expect(await screen.findByDisplayValue("Oppdatert liste")).toBeTruthy()
+  finishInitial(staleOrganizations)
+  await waitFor(() => expect(screen.queryByDisplayValue("Gammelt svar")).toBeNull())
+  expect(screen.getByDisplayValue("Oppdatert liste")).toBeTruthy()
 })
 
 it("retries a failed organization save and clears the form after success", async () => {
