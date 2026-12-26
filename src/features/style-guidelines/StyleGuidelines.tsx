@@ -22,6 +22,7 @@ export const StyleGuidelines = ({
   const [notice, setNotice] = useState("")
   const [retryingList, setRetryingList] = useState(false)
   const [retryingGuideline, setRetryingGuideline] = useState(false)
+  const [retryingVersion, setRetryingVersion] = useState(false)
   const [search, setSearch] = useSearchParams()
   const list = useStyleGuidelinesQuery()
   const guidelineId = search.get("samling") ?? list.data?.[0]?.id ?? ""
@@ -49,6 +50,14 @@ export const StyleGuidelines = ({
       await guidelineQuery.refetch()
     } finally {
       setRetryingGuideline(false)
+    }
+  }
+  const retryVersion = async () => {
+    setRetryingVersion(true)
+    try {
+      await versionQuery.refetch()
+    } finally {
+      setRetryingVersion(false)
     }
   }
 
@@ -136,10 +145,20 @@ export const StyleGuidelines = ({
         </LoadError>
       )}
       {versionId && !snapshot && versionQuery.isFetching && (
-        <output className="mt-4 block">{t("loadingVersion")}</output>
+        <output role="status" aria-live="polite" className="mt-4 inline-flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="size-4 animate-spin rounded-full border-2 border-line-control border-t-malt-400"
+          />
+          {t("loadingVersion")}
+        </output>
       )}
-      {versionQuery.isError && (
-        <LoadError className="my-3 flex flex-wrap items-center gap-3" retry={versionQuery.refetch}>
+      {(versionQuery.isError || retryingVersion) && (
+        <LoadError
+          className="my-3 flex flex-wrap items-center gap-3"
+          retry={() => void retryVersion()}
+          disabled={versionQuery.isFetching || retryingVersion}
+        >
           {t("couldNotLoadTheVersion")}
         </LoadError>
       )}

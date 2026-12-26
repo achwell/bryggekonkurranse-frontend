@@ -99,3 +99,54 @@ test("keeps guideline detail retry disabled and shows progress while the collect
   await waitFor(() => expect(screen.queryByRole("button", { name: "Prøv igjen" })).toBeNull())
   expect(screen.getByRole("option", { name: "Samling" })).toBeTruthy()
 })
+
+test("keeps version retry disabled and shows progress while the style version reloads", async () => {
+  let versionRequests = 0
+  let resolveRetry: ((response: Response) => void) | undefined
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    const path = new URL(request.url).pathname
+    if (path === "/api/v1/style-guidelines") {
+      return Response.json([{ id: "guideline-1", name: "Samling", beverageType: "BEER", isDefault: false }])
+    }
+    if (path === "/api/v1/style-guidelines/guideline-1") {
+      return Response.json({
+        id: "guideline-1",
+        name: "Samling",
+        beverageType: "BEER",
+        isDefault: false,
+        versions: [{ id: "version-1", label: "2026", isDefault: true, hasOriginalSource: false }],
+      })
+    }
+    if (path === "/api/v1/style-guidelines/guideline-1/versions/version-1") {
+      versionRequests++
+      if (versionRequests === 1) return Response.json({ message: "Temporary failure" }, { status: 503 })
+      return new Promise<Response>((resolve) => {
+        resolveRetry = resolve
+      })
+    }
+    throw new Error(`Unexpected request: ${request.method} ${path}`)
+  })
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  const user = userEvent.setup()
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={queryClient}>
+        <StyleGuidelines isAdmin={false} refreshSession={async () => {}} />
+      </QueryClientProvider>
+    </MemoryRouter>,
+  )
+
+  const retryButton = (await screen.findByRole("button", { name: "Prøv igjen" })) as HTMLButtonElement
+  await user.click(retryButton)
+
+  expect(retryButton.disabled).toBe(true)
+  const status = await screen.findByRole("status")
+  expect(status.textContent).toContain("Laster versjonen")
+  expect(status.querySelector(".animate-spin")).toBeTruthy()
+  expect(versionRequests).toBe(2)
+
+  resolveRetry?.(Response.json({ id: "version-1", label: "2026", categories: [] }))
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Prøv igjen" })).toBeNull())
+  expect(screen.getByRole("heading", { name: "Stiler" })).toBeTruthy()
+})
