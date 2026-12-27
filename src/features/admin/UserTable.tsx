@@ -64,6 +64,7 @@ const columns: ColumnDef<typeof features, AdminUser>[] = [
 
 type UserTableProps = {
   users: AdminUser[]
+  loading?: boolean
   currentUserId: string
   onEdit: (user: AdminUser) => void
   onDelete: (user: AdminUser) => void
@@ -77,6 +78,7 @@ type UserTableProps = {
 
 export const UserTable = ({
   users,
+  loading = false,
   currentUserId,
   onEdit,
   onDelete,
@@ -133,7 +135,7 @@ export const UserTable = ({
         />
       </label>
       <div className="overflow-x-auto rounded-xl border border-line-subtle">
-        <table className="w-full text-left text-sm">
+        <table className="w-full text-left text-sm" aria-busy={loading}>
           <caption className="sr-only">{t("registeredUsers")}</caption>
           <thead className="bg-surface-subtle">
             {table.getHeaderGroups().map((group) => (
@@ -175,7 +177,7 @@ export const UserTable = ({
             />
           )}
           <tbody className="divide-y divide-surface-highlight">
-            {rows.map((row) => (
+            {!loading && rows.map((row) => (
               <tr key={row.id}>
                 {row.getAllCells().map((cell) => (
                   <td key={cell.id} className="px-3 py-3">
@@ -238,7 +240,7 @@ export const UserTable = ({
                 </td>
               </tr>
             ))}
-            {rows.length === 0 && (
+            {!loading && rows.length === 0 && (
               <tr>
                 <td colSpan={columns.length + 1} className="px-3 py-4">
                   {t("noUsersFound")}
