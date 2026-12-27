@@ -20,6 +20,8 @@ export type CompetitionPageModel =
       view: CompetitionPageView
       ownEntryIds?: string[]
       ownEntriesLoading: boolean
+      ownEntriesError: boolean
+      retryOwnEntries: () => unknown
     }
 
 export const createCompetitionPageModel = ({
@@ -32,6 +34,8 @@ export const createCompetitionPageModel = ({
   totalPages = 1,
   ownEntryIds,
   ownEntriesLoading,
+  ownEntriesError,
+  retryOwnEntries,
   refetch,
   profile,
   refreshSession,
@@ -45,6 +49,8 @@ export const createCompetitionPageModel = ({
   totalPages?: number
   ownEntryIds?: string[]
   ownEntriesLoading: boolean
+  ownEntriesError: boolean
+  retryOwnEntries: () => unknown
   refetch: () => unknown
   profile: Profile
   refreshSession: () => Promise<void>
@@ -63,5 +69,7 @@ export const createCompetitionPageModel = ({
     view: resolveCompetitionPageView(competitions, requestedId),
     ownEntryIds,
     ownEntriesLoading,
+    ownEntriesError,
+    retryOwnEntries,
   }
 }

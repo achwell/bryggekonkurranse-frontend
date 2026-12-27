@@ -4,7 +4,7 @@ import assert from "node:assert/strict"
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { Window } from "happy-dom"
-import { createElement } from "react"
+import { createElement, useState } from "react"
 import type { ReactNode } from "react"
 import { Link, MemoryRouter, useLocation } from "react-router"
 import { afterAll, afterEach, beforeAll, test, vi } from "vitest"
@@ -170,6 +170,8 @@ const readyModel = (overrides: Partial<ReadyModel> = {}): ReadyModel => ({
   totalPages: 0,
   view: { kind: "list" },
   ownEntriesLoading: false,
+  ownEntriesError: false,
+  retryOwnEntries: () => undefined,
   ...overrides,
 })
 
@@ -342,6 +344,35 @@ test("mobile all-competitions section uses the server total rather than the curr
   )
 
   assert.ok(view.container.querySelector("#all-competitions"))
+})
+
+test("own-entry load error can be retried successfully in competition detail", async () => {
+  Object.defineProperty(dom, "matchMedia", { value: mediaQuery, configurable: true, writable: true })
+  let retryCalls = 0
+  const RetryPage = () => {
+    const [failed, setFailed] = useState(true)
+    return createElement(
+      CompetitionPageContent,
+      {
+        model: readyModel({
+          view: { kind: "detail", competition: competitionFixture({ id: "one", name: "Konkurranse én" }) },
+          ownEntriesError: failed,
+          retryOwnEntries: async () => {
+            retryCalls += 1
+            setFailed(false)
+          },
+        }),
+        listRef: { current: null },
+      },
+    )
+  }
+  const view = render(createElement(MemoryRouter, null, createElement(RetryPage)))
+
+  assert.ok(view.getByRole("alert"))
+  await userEvent.setup().click(view.getByRole("button", { name: "Prøv igjen" }))
+
+  await waitFor(() => assert.equal(view.queryByRole("alert"), null))
+  assert.equal(retryCalls, 1)
 })
 
 test("empty filtered competition pages show the no-results message", () => {

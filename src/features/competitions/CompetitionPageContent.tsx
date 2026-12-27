@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router"
 
 import { t } from "@/i18n/messages"
 import { formatDate } from "@/shared/formatDate"
+import { QueryStatus } from "@/shared/QueryStatus"
 import { useIsMobile } from "@/shared/useIsMobile"
 
 import { competitionStatusLabel } from "./competitionStatus"
@@ -211,7 +212,14 @@ export const CompetitionPageContent = ({
     case "detail":
       return (
         <>
-          {model.ownEntriesLoading && <output>{t("loadingOwnEntries")}</output>}
+          <QueryStatus
+            isError={model.ownEntriesError}
+            isFetching={model.ownEntriesLoading}
+            retry={model.retryOwnEntries}
+            loadingMessage={t("loadingOwnEntries")}
+          >
+            {t("couldNotLoadTheEntries")}
+          </QueryStatus>
           {!isMobile && <div hidden>{list}</div>}
         </>
       )
