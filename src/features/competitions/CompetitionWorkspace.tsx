@@ -36,7 +36,7 @@ export const CompetitionWorkspace = ({ context, onNotice }: Props) => {
   const selected = view.kind === "detail" ? view.competition : undefined
   const [today, setToday] = useState("")
   const [editor, setEditor] = useState<CompetitionWorkspaceEditorSelection>()
-  const { competitions = [] } = useCompetitionsList(editor?.kind === "create")
+  const { competitions = [], isFetching, isError, refetch } = useCompetitionsList(editor?.kind === "create")
   const { canCreate, canManage, canManageOrganizers } = useCompetitionAccess(profile)
   const mutations = useCompetitionMutations(refreshSession, onNotice)
   const close = () => setEditor(undefined)
@@ -95,6 +95,9 @@ export const CompetitionWorkspace = ({ context, onNotice }: Props) => {
                 (!!competition.eventDate && competition.eventDate < today)) &&
               canManage(competition),
           )}
+          copySourcesLoading={isFetching}
+          copySourcesError={isError}
+          retryCopySources={refetch}
           onClose={close}
           onSave={mutations.create}
         />
