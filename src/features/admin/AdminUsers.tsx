@@ -32,6 +32,7 @@ export const AdminUsers = ({
   const [searchParams] = useSearchParams()
   const [result, setResult] = useState<{
     request: number
+    queryKey: string
     users?: AdminUser[]
     totalItems?: number
     totalPages?: number
@@ -47,7 +48,6 @@ export const AdminUsers = ({
   const [updatingLockId, setUpdatingLockId] = useState<string>()
   const list = useRef<HTMLDivElement>(null)
   const returnFocus = useRef<HTMLElement | null>(null)
-  const active = result?.request === request ? result : undefined
   const requestedSize = Number(searchParams.get("size"))
   const pageSize = [10, 25, 50, 100].includes(requestedSize) ? requestedSize : 10
   const requestedPage = Math.max(0, Number(searchParams.get("side") ?? "1") - 1)
@@ -55,6 +55,15 @@ export const AdminUsers = ({
   const roles = searchParams.get("roller") ?? ""
   const search = searchParams.get("sok") ?? ""
   const debouncedSearch = useDebouncedValue(search)
+  const queryKey = JSON.stringify([
+    requestedPage,
+    pageSize,
+    debouncedSearch,
+    roles,
+    sortColumn === "email" ? "email" : "displayName",
+    sortDirection === "desc" ? "desc" : "asc",
+  ])
+  const active = result?.request === request && result.queryKey === queryKey ? result : undefined
 
   useEffect(() => {
     const controller = new AbortController()
@@ -76,6 +85,7 @@ export const AdminUsers = ({
           const data = response.data
           setResult({
             request,
+            queryKey,
             users: data.items,
             totalItems: data.totalItems,
             totalPages: data.totalPages,
@@ -90,12 +100,13 @@ export const AdminUsers = ({
         const accessLost = isSessionError(error_)
         setResult({
           request,
+          queryKey,
           accessLost,
           error: accessLost ? t("youDoNotHaveAccessToUserAdministration") : t("couldNotLoadUsers"),
         })
       })
     return () => controller.abort()
-  }, [request, requestedPage, pageSize, debouncedSearch, roles, sortColumn, sortDirection])
+  }, [request, queryKey, requestedPage, pageSize, debouncedSearch, roles, sortColumn, sortDirection])
 
   useEffect(() => {
     if (view.kind !== "list" || !active || !returnFocus.current) {
@@ -129,7 +140,7 @@ export const AdminUsers = ({
     setNotice("")
     setActionError("")
     close()
-    setResult({ request, accessLost: true, error: t("youDoNotHaveAccessToUserAdministration") })
+    setResult({ request, queryKey, accessLost: true, error: t("youDoNotHaveAccessToUserAdministration") })
     void refreshSession().catch(() => {})
   }
 
@@ -275,7 +286,7 @@ export const AdminUsers = ({
               {active.error}
             </p>
             {!active.accessLost && (
-              <button type="button" className="switch" onClick={() => setRequest(request + 1)}>
+              <button type="button" className="switch" onClick={() => setRequest((current) => current + 1)}>
                 {t("tryAgain")}
               </button>
             )}

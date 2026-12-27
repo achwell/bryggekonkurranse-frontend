@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises"
 
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter } from "react-router"
 import { afterEach, expect, it, vi } from "vitest"
@@ -61,4 +61,75 @@ it("shows a loading indicator while retrying the user list", async () => {
     }),
   )
   expect(await screen.findByRole("button", { name: "Opprett bruker" })).toBeTruthy()
+})
+
+it("shows loading while search results for the current filters are being fetched", async () => {
+  const user = userEvent.setup()
+  let resolveSearch: ((response: Response) => void) | undefined
+  const searches: string[] = []
+  const userRecord = (displayName: string, email: string) => ({
+    id: displayName,
+    displayName,
+    roles: ["BREWER"],
+    organizations: [],
+    profile: {
+      first_name: displayName,
+      last_name: "Test",
+      email,
+      address: "Testveien 1",
+      zip: "0123",
+      city: "Oslo",
+      phone: "+47 999 99 999",
+    },
+  })
+  const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    const url = new URL(request.url)
+    if (request.method === "GET" && url.pathname === "/api/v1/admin/users/page") {
+      const search = url.searchParams.get("search") ?? ""
+      searches.push(search)
+      if (search === "porter") {
+        return new Promise<Response>((resolve) => {
+          resolveSearch = resolve
+        })
+      }
+      return Promise.resolve(
+        Response.json({
+          items: [userRecord("Ola Nordmann", "ola@example.test")],
+          page: 0,
+          size: 10,
+          totalItems: 1,
+          totalPages: 1,
+        }),
+      )
+    }
+    throw new Error(`Unexpected request: ${request.method} ${url.pathname}`)
+  })
+  vi.stubGlobal("fetch", fetchMock)
+  const { AdminUsers } = await import("../src/features/admin/AdminUsers")
+
+  render(
+    <MemoryRouter>
+      <AdminUsers currentUserId="admin" refreshSession={async () => {}} />
+    </MemoryRouter>,
+  )
+
+  expect(await screen.findByText("Ola Nordmann")).toBeTruthy()
+  await user.type(screen.getByRole("searchbox"), "porter")
+
+  await waitFor(() => expect(searches).toEqual(["", "porter"]))
+  expect((await screen.findByRole("status")).textContent).toContain("Laster brukere")
+  expect(screen.queryByRole("cell", { name: "Ola Nordmann" })).toBeNull()
+
+  resolveSearch?.(
+    Response.json({
+      items: [userRecord("Porter Test", "porter@example.test")],
+      page: 0,
+      size: 10,
+      totalItems: 1,
+      totalPages: 1,
+    }),
+  )
+  expect(await screen.findByText("Porter Test")).toBeTruthy()
+  expect(screen.queryByRole("status")?.querySelector(".animate-spin")).toBeNull()
 })
