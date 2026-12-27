@@ -99,6 +99,12 @@ test("registration requires matching email and password and preserves a four-dig
   }
 
   await replace("Postnummer", "0001")
+  await user.click(view.getByRole("checkbox", { name: nb.common.registerAsJudge }))
+  await submit()
+  const qualificationError = await view.findByRole("alert")
+  assert.equal(qualificationError.textContent, nb.profile.selectAtLeastOneQualification)
+  assert.equal(requests.length, 0)
+  await user.click(view.getByDisplayValue("BJCP"))
   await submit()
   await waitFor(() => assert.equal(onRegistered.mock.calls.length, 1))
   assert.equal(requests.length, 1)
@@ -107,4 +113,5 @@ test("registration requires matching email and password and preserves a four-dig
   assert.equal(request.password, password)
   assert.equal(request.profile.email, email)
   assert.equal(request.profile.zip, "0001")
+  assert.deepEqual(request.profile.judge_qualifications, ["BJCP"])
 })
