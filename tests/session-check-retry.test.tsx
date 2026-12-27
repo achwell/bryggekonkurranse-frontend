@@ -38,14 +38,19 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test("Prøv igjen starter en ny øktsjekk etter feil", async () => {
+test("shows progress and disables retry while the session check is retried", async () => {
   let rejectProfile: ((reason?: unknown) => void) | undefined
   profileRequest.mockReturnValueOnce(
     new Promise((_, reject) => {
       rejectProfile = reject
     }),
   )
-  profileRequest.mockRejectedValue(new Error("Network error"))
+  let resolveRetry!: (result: { data: null }) => void
+  profileRequest.mockReturnValueOnce(
+    new Promise((resolve) => {
+      resolveRetry = resolve
+    }),
+  )
   render(
     createElement(
       QueryClientProvider,
@@ -72,4 +77,12 @@ test("Prøv igjen starter en ny øktsjekk etter feil", async () => {
   const retry = await screen.findByRole("button", { name: "Prøv igjen" })
   await userEvent.setup().click(retry)
   await waitFor(() => expect(profileRequest).toHaveBeenCalledTimes(2))
+  expect((await screen.findByRole("button", { name: "Prøv igjen" })).hasAttribute("disabled")).toBe(true)
+  const status = await screen.findByRole("status")
+  expect(status.textContent).toContain("Sjekker innlogging")
+  expect(status.querySelector(".animate-spin")).toBeTruthy()
+
+  resolveRetry({ data: null })
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Prøv igjen" })).toBeNull())
+  expect(screen.queryByRole("status")).toBeNull()
 })
