@@ -118,8 +118,9 @@ it("shows loading while search results for the current filters are being fetched
   await user.type(screen.getByRole("searchbox"), "porter")
 
   await waitFor(() => expect(searches).toEqual(["", "porter"]))
-  expect((await screen.findByRole("status")).textContent).toContain("Laster brukere")
+  expect(screen.getByText("Laster brukere …")).toBeTruthy()
   expect(screen.queryByRole("cell", { name: "Ola Nordmann" })).toBeNull()
+  expect(screen.getByRole("table").getAttribute("aria-busy")).toBe("true")
 
   resolveSearch?.(
     Response.json({
@@ -131,5 +132,6 @@ it("shows loading while search results for the current filters are being fetched
     }),
   )
   expect(await screen.findByText("Porter Test")).toBeTruthy()
+  expect(screen.getByRole("table").getAttribute("aria-busy")).toBe("false")
   expect(screen.queryByRole("status")?.querySelector(".animate-spin")).toBeNull()
 })

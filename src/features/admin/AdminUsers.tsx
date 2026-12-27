@@ -293,9 +293,10 @@ export const AdminUsers = ({
           </>
         )}
         {tableUsers && (
-          <div hidden={!active?.users}>
+          <div>
             <UserTable
               users={tableUsers}
+              loading={!active}
               currentUserId={currentUserId}
               onEdit={(user) => open({ kind: "edit", user })}
               onDelete={(user) => open({ kind: "delete", user })}
@@ -305,10 +306,10 @@ export const AdminUsers = ({
               updatingJudgeId={updatingJudgeId}
               updatingLockId={updatingLockId}
               serverPage={{
-                page: tableUsers ? (active?.page ?? 0) : 0,
+                page: result?.page ?? 0,
                 size: pageSize,
-                totalPages: active?.totalPages ?? 0,
-                totalItems: active?.totalItems ?? 0,
+                totalPages: result?.totalPages ?? 0,
+                totalItems: result?.totalItems ?? 0,
               }}
             />
           </div>
