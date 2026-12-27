@@ -20,6 +20,7 @@ export const Organizations = () => {
   const [organizationNumber, setOrganizationNumber] = useState("")
   const [logoDataUrl, setLogoDataUrl] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
+  const [hasLoaded, setHasLoaded] = useState(false)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState("")
   const [error, setError] = useState("")
@@ -33,6 +34,7 @@ export const Organizations = () => {
       const nextOrganizations = await listOrganizations()
       if (request === requestVersion.current) {
         setOrganizations(nextOrganizations)
+        setHasLoaded(true)
         setError("")
       }
     } catch {
@@ -136,8 +138,8 @@ export const Organizations = () => {
           {t("createOrganization")}
         </button>
       </form>
-      {!loading && (
-        <ul className="grid gap-3">
+      {hasLoaded && (
+        <ul className="grid gap-3" aria-busy={loading || busy}>
           {organizations.map((organization) => (
             <OrganizationRow key={organization.id} organization={organization} busy={busy} save={save} />
           ))}
