@@ -1,9 +1,10 @@
 import clsx from "clsx"
 import { AsYouType } from "libphonenumber-js"
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import type { UseFormRegisterReturn } from "react-hook-form"
 
 import { t } from "@/i18n/messages"
+import { QueryStatus } from "@/shared/QueryStatus"
 import { FormInput } from "@/shared/forms/FormInput"
 import type { ProfileInput } from "@/types"
 
@@ -36,6 +37,56 @@ type ProfileInputsProps = {
 export const ProfileInputs = ({ registerField, errors, namesInRow = false, setCity }: ProfileInputsProps) => {
   const latestZipRequest = useRef(0)
   const activeZipRequest = useRef<AbortController | null>(null)
+  const latestZip = useRef("")
+  const cityEditedManually = useRef(false)
+  const [zipLookupFetching, setZipLookupFetching] = useState(false)
+  const [zipLookupError, setZipLookupError] = useState(false)
+
+  const lookupCity = async (zip: string, requestId: number) => {
+    const controller = new AbortController()
+    activeZipRequest.current = controller
+    setZipLookupFetching(true)
+    setZipLookupError(false)
+    try {
+      const response = await fetch(`https://webapi.no/api/v1/zipcode/${zip}`, { signal: controller.signal })
+      if (!response.ok) throw new Error("Postal code lookup failed")
+      const result: unknown = await response.json()
+      if (
+        typeof result !== "object" ||
+        result === null ||
+        !("data" in result) ||
+        typeof result.data !== "object" ||
+        result.data === null ||
+        !("zipCode" in result.data) ||
+        result.data.zipCode !== zip ||
+        !("city" in result.data) ||
+        typeof result.data.city !== "string"
+      ) throw new Error("Postal code lookup returned invalid data")
+
+      if (requestId === latestZipRequest.current && latestZip.current === zip && !cityEditedManually.current) {
+        setCity?.(
+          result.data.city
+            .toLocaleLowerCase("nb-NO")
+            .replace(/^\p{L}/u, (letter) => letter.toLocaleUpperCase("nb-NO")),
+        )
+      }
+    } catch {
+      if (!controller.signal.aborted && requestId === latestZipRequest.current) setZipLookupError(true)
+    } finally {
+      if (activeZipRequest.current === controller) activeZipRequest.current = null
+      if (requestId === latestZipRequest.current) setZipLookupFetching(false)
+    }
+  }
+
+  const retryZipLookup = () => {
+    const zip = latestZip.current
+    if (!/^\d{4}$/.test(zip)) return
+    const requestId = ++latestZipRequest.current
+    activeZipRequest.current?.abort()
+    activeZipRequest.current = null
+    cityEditedManually.current = false
+    return lookupCity(zip, requestId)
+  }
 
   useEffect(
     () => () => {
@@ -73,40 +124,24 @@ export const ProfileInputs = ({ registerField, errors, namesInRow = false, setCi
             onChange: async (event) => {
               const zip = event.target.value
               const requestId = ++latestZipRequest.current
+              latestZip.current = zip
+              cityEditedManually.current = false
               activeZipRequest.current?.abort()
               activeZipRequest.current = null
+              setZipLookupFetching(false)
+              setZipLookupError(false)
               await registration.onChange(event)
               if (requestId !== latestZipRequest.current || !/^\d{4}$/.test(zip)) return
-              const controller = new AbortController()
-              activeZipRequest.current = controller
-              try {
-                const response = await fetch(`https://webapi.no/api/v1/zipcode/${zip}`, { signal: controller.signal })
-                if (!response.ok) return
-                const result: unknown = await response.json()
-                if (
-                  requestId === latestZipRequest.current &&
-                  event.target.value === zip &&
-                  typeof result === "object" &&
-                  result !== null &&
-                  "data" in result &&
-                  typeof result.data === "object" &&
-                  result.data !== null &&
-                  "zipCode" in result.data &&
-                  result.data.zipCode === zip &&
-                  "city" in result.data &&
-                  typeof result.data.city === "string"
-                ) {
-                  setCity(
-                    result.data.city
-                      .toLocaleLowerCase("nb-NO")
-                      .replace(/^\p{L}/u, (letter) => letter.toLocaleUpperCase("nb-NO")),
-                  )
-                }
-              } catch {
-                // Keep the city editable if the public lookup is unavailable.
-              } finally {
-                if (activeZipRequest.current === controller) activeZipRequest.current = null
-              }
+              void lookupCity(zip, requestId)
+            },
+          }
+        } else if (key === "city" && setCity) {
+          inputRegistration = {
+            ...registration,
+            onChange: async (event) => {
+              cityEditedManually.current = true
+              setZipLookupError(false)
+              await registration.onChange(event)
             },
           }
         }
@@ -133,6 +168,16 @@ export const ProfileInputs = ({ registerField, errors, namesInRow = false, setCi
               required={key !== "middle_name" && key !== "brewery_name"}
               aria-describedby={key === "brewery_name" ? "brewery-name-help" : undefined}
             />
+            {key === "city" && setCity && (
+              <QueryStatus
+                isError={zipLookupError}
+                isFetching={zipLookupFetching}
+                retry={retryZipLookup}
+                loadingMessage={t("lookingUpPostalCode")}
+              >
+                {t("couldNotLoadCityFromPostalCode")}
+              </QueryStatus>
+            )}
             {key === "brewery_name" && (
               <p id="brewery-name-help" className="hint profile-hint">
                 {t("breweryNameFallback")}
