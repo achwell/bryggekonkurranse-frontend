@@ -112,7 +112,7 @@ export const VersionAdminDialogs = ({
               } catch (failure) {
                 if (failure instanceof ApiRequestError) {
                   if (failure.status === 409) {
-                    refreshLists()
+                    await refreshLists()
                   }
                   if ([400, 413, 415, 422].includes(failure.status)) {
                     throw new InputError(

@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises"
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { cleanup, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, expect, test, vi } from "vitest"
 
@@ -365,4 +365,63 @@ test("retries the published results page after a 503 response", async () => {
 
   expect(await screen.findByText("Vinnerøl")).toBeTruthy()
   expect(pageRequests).toBe(2)
+})
+
+test("waits for a refreshed preview before showing the publish conflict after HTTP 409", async () => {
+  let previewRequests = 0
+  let resolvePreviewRefresh: ((response: Response) => void) | undefined
+  const delayedPreview = new Promise<Response>((resolve) => {
+    resolvePreviewRefresh = resolve
+  })
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    const url = new URL(request.url)
+    if (url.pathname === "/api/v1/competitions/competition-1/results") {
+      return Response.json({
+        publishedAt: null,
+        results: [],
+        unscoredEntries: 0,
+        publishedRounds: [],
+        closedRounds: [],
+      })
+    }
+    if (url.pathname === "/api/v1/competitions/competition-1/results/preview") {
+      previewRequests++
+      if (previewRequests === 1) {
+        return Response.json({
+          results: [{ entryId: "entry-1", name: "Testbidrag" }],
+          unscoredEntries: 0,
+          pendingReviews: 0,
+          rounds: [],
+        })
+      }
+      return delayedPreview
+    }
+    if (url.pathname === "/api/v1/competitions/competition-1/results/publish") {
+      return Response.json({ message: "Results cannot be published yet" }, { status: 409 })
+    }
+    if (url.pathname === "/api/v1/auth/csrf") {
+      return Response.json({ token: "csrf-token", headerName: "X-CSRF-TOKEN" })
+    }
+    throw new Error(`Unexpected request: ${request.method} ${url.pathname}`)
+  })
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  const user = userEvent.setup()
+  render(
+    <QueryClientProvider client={queryClient}>
+      <CompetitionResults competitionId="competition-1" canPublish refreshSession={async () => {}} />
+    </QueryClientProvider>,
+  )
+
+  await user.click(await screen.findByRole("button", { name: "Publiser resultater" }))
+  const dialog = screen.getByRole("dialog", { name: "Publiser resultater" })
+  await user.click(screen.getByRole("button", { name: "Publiser" }))
+
+  await waitFor(() => expect(previewRequests).toBe(2))
+  expect(dialog.querySelector("form")?.getAttribute("aria-busy")).toBe("true")
+  expect(screen.queryByRole("alert")).toBeNull()
+
+  resolvePreviewRefresh?.(Response.json({ results: [], unscoredEntries: 0, pendingReviews: 1, rounds: [] }))
+  expect(await within(dialog).findByRole("alert")).toBeTruthy()
+  expect(dialog.querySelector("form")?.getAttribute("aria-busy")).toBe("false")
 })
