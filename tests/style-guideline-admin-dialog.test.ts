@@ -44,6 +44,7 @@ let render: typeof import("@testing-library/react").render
 let cleanup: typeof import("@testing-library/react").cleanup
 let waitFor: typeof import("@testing-library/react").waitFor
 let userEvent: typeof import("@testing-library/user-event").default
+let setLanguage: typeof import("../src/i18n/language.ts").setLanguage
 let calls: Array<{ path: string; method: string; body: unknown }>
 const originalFetch = globalThis.fetch
 const originalFile = globalThis.File
@@ -60,6 +61,7 @@ beforeAll(async () => {
     const { installMessages } = await server.ssrLoadModule("/src/i18n/messages.ts")
     installMessages(language, await readCatalog(language))
   }
+  ;({ setLanguage } = await server.ssrLoadModule("/src/i18n/language.ts"))
   ;({ CollectionAdminDialogs } = await server.ssrLoadModule(
     "/src/features/style-guidelines/CollectionAdminDialogs.tsx",
   ))
@@ -151,6 +153,19 @@ test("collection dialog creates a collection and refreshes the list and selectio
   assert.deepEqual(createCall.body, { name: "Test collection", beverageType: "MEAD" })
   assert.deepEqual(selected, ["refresh", "collection-new"])
   assert.deepEqual(notices, ["Samlingen er opprettet."])
+})
+
+test("collection dialog shows the cider label in Norwegian and English", () => {
+  for (const [language, label] of [
+    ["nb", "Sider"],
+    ["en", "Cider"],
+  ] as const) {
+    cleanup()
+    setLanguage(language)
+    const view = render(createElement(CollectionAdminDialogs, defaults({ kind: "createGuideline" as const })))
+    assert.ok(view.getByRole("option", { name: label }))
+  }
+  setLanguage("nb")
 })
 
 test("collection dialog waits for its list refresh before showing success", async () => {

@@ -33,7 +33,7 @@ const BeverageTypeField = ({ value = "BEER" }: { value?: BeverageType }) => (
     <select className={inputBox} name="beverageType" defaultValue={value} required>
       <option value="BEER">{t("beer")}</option>
       <option value="MEAD">{t("mead")}</option>
-      <option value="CIDER">{t("pages")}</option>
+      <option value="CIDER">{t("cider")}</option>
     </select>
   </label>
 )
