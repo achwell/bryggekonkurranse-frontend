@@ -94,3 +94,33 @@ it("aborts a pending postal lookup when the form closes and ignores its late res
   })
   expect(onCityChange).not.toHaveBeenCalled()
 })
+
+it("retries a failed postal lookup and keeps the city field manually editable", async () => {
+  const retryResponse = deferred()
+  let attempts = 0
+  const fetchMock = vi.fn(() => {
+    attempts += 1
+    return attempts === 1 ? Promise.reject(new Error("Lookup unavailable")) : retryResponse.promise
+  })
+  vi.stubGlobal("fetch", fetchMock)
+  render(<Harness />)
+
+  fireEvent.change(screen.getByLabelText(/Postnummer/), { target: { value: "0123" } })
+  await screen.findByRole("alert")
+  expect((screen.getByLabelText(/Poststed/) as HTMLInputElement).readOnly).toBe(false)
+
+  fireEvent.click(screen.getByRole("button", { name: "Prøv igjen" }))
+  const loadingStatus = await screen.findByRole("status")
+  expect(loadingStatus.textContent).toContain("Slår opp poststed")
+  expect(fetchMock).toHaveBeenCalledTimes(2)
+
+  await act(async () => {
+    retryResponse.resolve(Response.json({ data: { zipCode: "0123", city: "oslo" } }))
+    await retryResponse.promise
+  })
+  await waitFor(() => expect((screen.getByLabelText(/Poststed/) as HTMLInputElement).value).toBe("Oslo"))
+  expect(screen.queryByRole("alert")).toBeNull()
+
+  fireEvent.change(screen.getByLabelText(/Poststed/), { target: { value: "Stavanger" } })
+  expect((screen.getByLabelText(/Poststed/) as HTMLInputElement).value).toBe("Stavanger")
+})
