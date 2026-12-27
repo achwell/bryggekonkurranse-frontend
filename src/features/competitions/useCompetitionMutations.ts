@@ -26,7 +26,7 @@ export const useCompetitionMutations = (refreshSession: () => Promise<void>, onN
       await action()
     } catch (failure) {
       await refreshSessionOnError(failure, refreshSession)
-      if (failure instanceof ApiRequestError && failure.status === 404) void invalidateCompetitionPages(queryClient)
+      if (failure instanceof ApiRequestError && failure.status === 404) await invalidateCompetitionPages(queryClient)
       throw failure
     }
   }
