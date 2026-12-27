@@ -80,7 +80,7 @@ const CompetitionResultsContent = ({
       await refreshSessionOnError(error_, refreshSession)
       if (error_ instanceof ApiRequestError) {
         if (error_.status === 409) {
-          void preview.refetch()
+          await preview.refetch()
         }
       }
       throw error_

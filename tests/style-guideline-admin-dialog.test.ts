@@ -46,6 +46,8 @@ let waitFor: typeof import("@testing-library/react").waitFor
 let userEvent: typeof import("@testing-library/user-event").default
 let calls: Array<{ path: string; method: string; body: unknown }>
 const originalFetch = globalThis.fetch
+const originalFile = globalThis.File
+const originalFormData = globalThis.FormData
 
 beforeAll(async () => {
   ;({ render, cleanup, waitFor } = await import("@testing-library/react"))
@@ -67,6 +69,8 @@ beforeAll(async () => {
 afterEach(() => {
   cleanup()
   globalThis.fetch = originalFetch
+  Object.defineProperty(globalThis, "File", { value: originalFile, configurable: true })
+  Object.defineProperty(globalThis, "FormData", { value: originalFormData, configurable: true })
 })
 
 afterAll(async () => {
@@ -170,7 +174,12 @@ test("collection dialog waits for its list refresh before showing success", asyn
   await user.type(view.getByRole("textbox", { name: /samlingsnavn/i }), "Test collection")
   await user.click(view.getByRole("button", { name: "Lagre" }))
 
-  await waitFor(() => assert.equal(calls.some(({ method }) => method === "POST"), true))
+  await waitFor(() =>
+    assert.equal(
+      calls.some(({ method }) => method === "POST"),
+      true,
+    ),
+  )
   assert.deepEqual(notices, [])
   resolveRefresh()
   await waitFor(() => assert.deepEqual(notices, ["Samlingen er opprettet."]))
@@ -299,8 +308,78 @@ test("version dialog waits for its list refresh before showing success", async (
   await user.type(view.getByRole("textbox", { name: /versjonsnavn/i }), "2026")
   await user.click(view.getByRole("button", { name: "Lagre" }))
 
-  await waitFor(() => assert.equal(calls.some(({ method }) => method === "POST"), true))
+  await waitFor(() =>
+    assert.equal(
+      calls.some(({ method }) => method === "POST"),
+      true,
+    ),
+  )
   assert.deepEqual(notices, [])
   resolveRefresh()
   await waitFor(() => assert.deepEqual(notices, ["Versjonen er opprettet."]))
+})
+
+test("version source upload waits for its list refresh before showing a 409 conflict", async () => {
+  let resolveRefresh!: () => void
+  let refreshStarted = false
+  const refresh = new Promise<void>((resolve) => {
+    resolveRefresh = resolve
+  })
+  const sourceFile = new originalFile(["<style />"], "style.xml", { type: "application/xml" })
+  class SourceFormData extends dom.FormData {
+    override get(name: string): ReturnType<typeof dom.FormData.prototype.get> {
+      return name === "file"
+        ? (sourceFile as unknown as ReturnType<typeof dom.FormData.prototype.get>)
+        : super.get(name)
+    }
+  }
+  Object.defineProperty(globalThis, "FormData", { value: SourceFormData, configurable: true })
+  globalThis.fetch = async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    const path = new URL(request.url).pathname
+    if (path === "/api/v1/auth/csrf") {
+      return Response.json({ token: "csrf-token", headerName: "X-CSRF-TOKEN" })
+    }
+    if (path.endsWith("/versions/version-1/source")) {
+      return Response.json({ detail: "Source already exists" }, { status: 409 })
+    }
+    throw new Error(`Unexpected request: ${request.method} ${path}`)
+  }
+  const view = render(
+    createElement(
+      VersionAdminDialogs,
+      defaults(
+        {
+          kind: "uploadSource" as const,
+          guideline: {
+            id: "collection-1",
+            name: "Test collection",
+            beverageType: "BEER" as const,
+            versions: [],
+            isDefault: false as const,
+          },
+          snapshot: { etag: "version-etag", version: { id: "version-1", label: "2026", categories: [] } },
+        },
+        {
+          refreshLists: () => {
+            refreshStarted = true
+            return refresh
+          },
+        },
+      ),
+    ),
+  )
+  const user = userEvent.setup()
+  await user.upload(view.getByLabelText(/typedefinisjonsfil/i), sourceFile)
+  const dialog = view.getByRole("dialog", { name: "Last opp originalfil" })
+  const uploaded = new FormData(dialog.querySelector("form") as HTMLFormElement).get("file")
+  assert.equal(uploaded instanceof File, true)
+  assert.equal((uploaded as File).size > 0, true)
+  await user.click(view.getByRole("button", { name: "Lagre kildegrunnlag" }))
+
+  await waitFor(() => assert.equal(refreshStarted, true))
+  assert.equal(dialog.querySelector("form")?.getAttribute("aria-busy"), "true")
+  assert.equal(view.queryByRole("alert"), null)
+  resolveRefresh()
+  await waitFor(() => assert.equal(view.getByRole("alert").textContent, "Denne versjonen har allerede en originalfil."))
 })
