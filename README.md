@@ -14,6 +14,8 @@ npm run dev
 
 Åpne [localhost:5173](http://localhost:5173) og velg **Opprett en konto** for å registrere en lokal bruker. Vite videresender API-kall og [Swagger UI](http://localhost:5173/swagger-ui.html) til backend på port 8080.
 
+Se [menneskelig kjøreplan for konkurranser](docs-menneskelig-kjoreplan-konkurranse.md) for registrering av organisasjon og brukere, tilgangsoppsett og gjennomføring av konkurranser.
+
 API-adressen velges fra domenet i nettleseren: lokal utvikling bruker Vite-proxyen til backend på port 8080, test bruker `https://test.bryggerkonkurranse.no:9090`, og produksjon bruker `https://bryggerkonkurranse.no:8080`. Bygg frontend én gang med `npm run build` og bruk samme `dist/`-artefakt i begge miljøene. Test og produksjon bruker cross-origin cookies; backendens CORS-oppsett tillater bare frontend-originen for det aktive miljøet.
 
 ## Apache-produksjonsserver
@@ -70,3 +72,16 @@ Bruk `npm run format` for å formatere og `npm run format:check` for å sjekke f
 Server samme `dist/` over HTTPS på test- eller produksjonsdomenet og videresend `/api/*` til backend på samme domene. Videresend også `/swagger-ui.html`, `/swagger-ui/*`, `/v3/api-docs`, `/v3/api-docs/*` og `/v3/api-docs.yaml` for Swagger. Server `index.html` for frontend-rutene slik at direktebesøk og oppdatering fungerer.
 
 Når frontend krever nye tekstnøkler eller variabler, må backend med de oppdaterte katalogene deployeres først. Frontend viser en feilmelding dersom katalogen mangler nødvendige nøkler eller variabler.
+
+## Playwright-integrasjonstest for konkurranseløpet
+
+Den komplette Playwright-integrasjonstesten starter fra førstegangsregistrering og oppretter organisasjon, kontoer, bidrag og tre konkurranser. Den sender inn vurderinger med separate dommerkontoer og kontrollerer publisering og avslutning. Backend-testen starter en isolert MariaDB og Spring-app; testen bruker det dynamiske API-endepunktet.
+
+Fra felles overkatalog med `backend/` og `frontend/`, installer frontendavhengighetene og kjør bare Playwright-livsløpstesten:
+
+```sh
+npm ci --prefix frontend
+mvn -Duser.home=/private/tmp/brygge-e2e-home -f backend/pom.xml -Dtest='BryggetestEndToEndIT#Playwright*' test
+```
+
+Krever JDK 25, Maven og MariaDB-verktøyene `mariadb-install-db`, `mariadbd` og `mariadb`. Testen bruker Playwrights API-klient og trenger ikke Chromium. Se også [backendens E2E-testdokumentasjon](../backend/README.md#ende-til-ende-test-for-playwright-konkurranseløpet).
