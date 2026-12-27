@@ -227,6 +227,39 @@ test("copies competition settings and moves event and registration dates to the 
   assert.equal(saved[0].copyFromCompetitionId, sourceCompetition.id)
 })
 
+test("competition creation retries loading the list of copy sources", async () => {
+  globalThis.fetch = async (input) => {
+    const url = input instanceof Request ? input.url : input.toString()
+    const path = new URL(url).pathname
+    if (path === "/api/v1/style-guidelines") {
+      return new Response("[]", { headers: { "content-type": "application/json" } })
+    }
+    throw new Error(`Unexpected request: ${path}`)
+  }
+  let retryCalls = 0
+  const RetryEditor = () => {
+    const [failed, setFailed] = useState(true)
+    return createElement(CompetitionEditor, {
+      copySources: [],
+      copySourcesError: failed,
+      retryCopySources: async () => {
+        retryCalls += 1
+        setFailed(false)
+      },
+      onClose: () => {},
+      onSave: async () => {},
+    })
+  }
+  const view = render(withQueryClient(createElement(RetryEditor)))
+  const user = userEvent.setup()
+
+  assert.ok(view.getByRole("alert"))
+  await user.click(view.getByRole("button", { name: "Prøv igjen" }))
+
+  await waitFor(() => assert.equal(view.queryByRole("alert"), null))
+  assert.equal(retryCalls, 1)
+})
+
 test("active and archived tabs filter competitions by archived status", async () => {
   const competitions = [
     competitionFixture({ id: "planning", name: "Planlegging", status: "PLANNING" }),

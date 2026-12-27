@@ -3,6 +3,7 @@ import { useState } from "react"
 import { useSelectedOrganizationId } from "@/app/selectedOrganization"
 import { useStyleGuidelineOptionsQuery } from "@/features/style-guidelines/styleGuidelinesApi"
 import { t } from "@/i18n/messages"
+import { QueryStatus } from "@/shared/QueryStatus"
 import { DateInput } from "@/shared/forms/DateInput"
 import { EditDialog, inputBox, InputError, nameValue, textValue } from "@/shared/forms/EditDialog"
 import { FieldLabel } from "@/shared/forms/FieldLabel"
@@ -22,11 +23,22 @@ const dateInNextYear = (value?: string | null) => {
 type CompetitionEditorProps = {
   competition?: CompetitionDetails
   copySources?: CompetitionDetails[]
+  copySourcesLoading?: boolean
+  copySourcesError?: boolean
+  retryCopySources?: () => unknown
   onSave: (body: CompetitionWrite) => Promise<void>
   onClose: () => void
 }
 
-export const CompetitionEditor = ({ competition, copySources = [], onSave, onClose }: CompetitionEditorProps) => {
+export const CompetitionEditor = ({
+  competition,
+  copySources = [],
+  copySourcesLoading = false,
+  copySourcesError = false,
+  retryCopySources = () => undefined,
+  onSave,
+  onClose,
+}: CompetitionEditorProps) => {
   const selectedOrganizationId = useSelectedOrganizationId()
   const options = useStyleGuidelineOptionsQuery()
   const [versionOverrides, setVersionOverrides] = useState<Record<string, string>>({})
@@ -108,6 +120,16 @@ export const CompetitionEditor = ({ competition, copySources = [], onSave, onClo
         })
       }}
     >
+      {!competition && (
+        <QueryStatus
+          isError={copySourcesError}
+          isFetching={copySourcesLoading}
+          retry={retryCopySources}
+          loadingMessage={t("loadingCompetitions")}
+        >
+          {t("couldNotLoadCompetitions")}
+        </QueryStatus>
+      )}
       {!competition && (
         <label>
           {t("copyPreviousCompetition")}{" "}
