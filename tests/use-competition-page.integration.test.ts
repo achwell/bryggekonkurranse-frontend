@@ -24,7 +24,7 @@ type CompetitionQuery = {
   isError: boolean
   refetch: () => void
 }
-type OwnEntriesQuery = { data?: Array<{ id: string }>; isLoading: boolean }
+type OwnEntriesQuery = { data?: Array<{ id: string }>; isLoading: boolean; isFetching?: boolean; isError?: boolean; refetch?: () => void }
 declare global {
   var __competitionQuery: CompetitionQuery | undefined
   var __ownEntriesQuery: OwnEntriesQuery | undefined
@@ -63,7 +63,13 @@ vi.mock("../src/features/competitions/competitionsApi", () => ({
 vi.mock("../src/features/competitions/beerEntriesApi", () => ({
   useBeerEntriesQuery: (...args: unknown[]) => {
     globalThis.__ownEntriesCalls.push(args)
-    return globalThis.__ownEntriesQuery
+    const query = globalThis.__ownEntriesQuery!
+    return {
+      ...query,
+      isFetching: query.isFetching ?? query.isLoading,
+      isError: query.isError ?? false,
+      refetch: query.refetch ?? (() => undefined),
+    }
   },
 }))
 
