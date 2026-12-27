@@ -100,6 +100,42 @@ it("syncs organization fields with updated server values after reloading the lis
   expect(rowNumber.value).toBe("987654321")
 })
 
+it("keeps the organization list visible and marks it busy during a delayed refresh", async () => {
+  const initialOrganization: OrganizationRecord = {
+    id: "org-1",
+    name: "Bryggelaget",
+    organizationNumber: "123456789",
+    logoDataUrl: null,
+    locked: false,
+  }
+  const updatedOrganization = { ...initialOrganization, name: "Oppdatert bryggelag" }
+  let finishRefresh: (organizations: OrganizationRecord[]) => void = () => {}
+  listOrganizations
+    .mockResolvedValueOnce([initialOrganization])
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishRefresh = resolve
+      }),
+    )
+  createOrganization.mockResolvedValue({})
+  const user = userEvent.setup()
+  render(<Organizations />)
+
+  await screen.findByDisplayValue("Bryggelaget")
+  await user.type(screen.getAllByLabelText(/^organisasjonsnavn$/i)[0], "Ny organisasjon")
+  await user.type(screen.getAllByLabelText(/organisasjonsnummer/i)[0], "987654321")
+  await user.click(screen.getByRole("button", { name: "Opprett organisasjon" }))
+
+  await waitFor(() => expect(listOrganizations).toHaveBeenCalledTimes(2))
+  expect(screen.getByDisplayValue("Bryggelaget")).toBeTruthy()
+  expect(screen.getByRole("list").getAttribute("aria-busy")).toBe("true")
+  expect(screen.getByRole("status").textContent).toContain("Laster organisasjoner")
+
+  finishRefresh([updatedOrganization])
+  expect(await screen.findByDisplayValue("Oppdatert bryggelag")).toBeTruthy()
+  expect(screen.getByRole("list").getAttribute("aria-busy")).toBe("false")
+})
+
 it("ignores an older organization list response that arrives after the post-save refresh", async () => {
   const staleOrganizations: OrganizationRecord[] = [
     { id: "org-old", name: "Gammelt svar", organizationNumber: "111111111", logoDataUrl: null, locked: false },
