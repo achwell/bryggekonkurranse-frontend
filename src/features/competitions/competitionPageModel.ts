@@ -63,7 +63,25 @@ export const createCompetitionPageModel = ({
 }): CompetitionPageModel => {
   const context = { refetch, profile, refreshSession }
   if (isLoading) return { ...context, status: "loading" }
-  if (isError || !competitions) return { ...context, status: "error" }
+  if (isError || !competitions) {
+    if (!requestedId && isError && !competitions) {
+      return {
+        ...context,
+        status: "ready",
+        competitions: [],
+        totalItems: 0,
+        page: 0,
+        totalPages: 0,
+        isFetching: false,
+        isError: true,
+        view: { kind: "list" },
+        ownEntriesLoading: false,
+        ownEntriesError: false,
+        retryOwnEntries: () => undefined,
+      }
+    }
+    return { ...context, status: "error" }
+  }
 
   return {
     ...context,

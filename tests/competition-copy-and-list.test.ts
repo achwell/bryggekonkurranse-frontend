@@ -401,6 +401,47 @@ test("keeps controls on a 503 after debounced search and retries successfully", 
   assert.deepEqual(searches, ["lager", "lager"])
 })
 
+test("keeps competition controls after the initial list request fails and retries successfully", async () => {
+  let finishInitialRequest: ((response: Response) => void) | undefined
+  let attempts = 0
+  const searches: string[] = []
+  globalThis.fetch = async (request) => {
+    const url = new URL(request instanceof Request ? request.url : request.toString())
+    searches.push(url.searchParams.get("search") ?? "")
+    attempts += 1
+    if (attempts === 1) {
+      return new Promise<Response>((resolve) => {
+        finishInitialRequest = resolve
+      })
+    }
+    return Response.json({
+      items: [competitionFixture({ id: "competition-1", name: "Lastet konkurranse" })],
+      page: 0,
+      size: 10,
+      totalItems: 1,
+      totalPages: 1,
+    })
+  }
+  const FirstLoadPage = () => {
+    const model = useCompetitionPage(profileFixture, async () => {})
+    return model.status === "ready"
+      ? createElement(CompetitionPageContent, { model, listRef: { current: null } })
+      : createElement("p", { role: model.status === "error" ? "alert" : "status" }, model.status)
+  }
+  const view = render(withQueryClient(createElement(MemoryRouter, null, createElement(FirstLoadPage))))
+  await waitFor(() => assert.deepEqual(searches, [""]))
+  finishInitialRequest?.(new Response('{"message":"temporary failure"}', { status: 503 }))
+
+  await waitFor(() => assert.ok(view.getByRole("alert")))
+  assert.ok(view.getByRole("tab", { name: "Aktive" }))
+  assert.ok(view.getByRole("searchbox", { name: /Søk i konkurranser/ }))
+  assert.equal(view.queryByText("Det finnes ingen konkurranser ennå."), null)
+
+  await userEvent.setup().click(view.getByRole("button", { name: "Prøv igjen" }))
+  await waitFor(() => assert.ok(view.getByText("Lastet konkurranse")))
+  assert.deepEqual(searches, ["", ""])
+})
+
 test("restores focus to the competition after the returned list finishes loading", async () => {
   const ReturningPage = () => {
     const [search] = useSearchParams()
