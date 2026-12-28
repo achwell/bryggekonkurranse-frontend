@@ -32,6 +32,17 @@ export const CompetitionPageContent = ({
   const activeCompetitions = model.competitions.filter((competition) => competition.status !== "ARCHIVED")
   const brewerCompetitions = activeCompetitions.filter((competition) => competition.status === "REGISTRATION")
   const judgeCompetitions = activeCompetitions.filter((competition) => competition.status === "JUDGING")
+  const mobileQueryStatus = (
+    <QueryStatus
+      isError={model.isError}
+      isFetching={model.isFetching}
+      retry={model.refetch}
+      loadingMessage={t("loadingCompetitions")}
+      className="mb-3"
+    >
+      {t("couldNotLoadCompetitions")}
+    </QueryStatus>
+  )
   const list = (
     <div ref={listRef}>
       <QueryStatus
@@ -68,6 +79,7 @@ export const CompetitionPageContent = ({
                 <p className="mobile__eyebrow">{t("appTitle")}</p>
                 <h2>{t("judge")}</h2>
               </header>
+              {mobileQueryStatus}
               <section className="mobile__home-section">
                 {judgeCompetitions.length ? (
                   <ul className="mobile__competition-list">
@@ -89,9 +101,9 @@ export const CompetitionPageContent = ({
                       </li>
                     ))}
                   </ul>
-                ) : (
+                ) : !model.isError ? (
                   <p className="mobile__empty">{t("youHaveNoAssignedEntriesInThisCompetition")}</p>
-                )}
+                ) : null}
               </section>
             </div>
           ) : isMobile && roleView === "brygger" ? (
@@ -100,6 +112,7 @@ export const CompetitionPageContent = ({
                 <p className="mobile__eyebrow">{t("appTitle")}</p>
                 <h2>{t("brewer")}</h2>
               </header>
+              {mobileQueryStatus}
               <section className="mobile__home-section">
                 {brewerCompetitions.length ? (
                   <ul className="mobile__competition-list">
@@ -121,9 +134,9 @@ export const CompetitionPageContent = ({
                       </li>
                     ))}
                   </ul>
-                ) : (
+                ) : !model.isError ? (
                   <p className="mobile__empty">{t("thereAreNoCompetitionsYet")}</p>
-                )}
+                ) : null}
               </section>
             </div>
           ) : isMobile ? (
@@ -133,6 +146,7 @@ export const CompetitionPageContent = ({
                 <h2>{t("competitions")}</h2>
                 <p>{isJudge && isBrewer ? t("welcomeIntro") : isJudge ? t("myJudgingAssignments") : t("myEntries")}</p>
               </header>
+              {!showAll && mobileQueryStatus}
               {isJudge && (
                 <section className="mobile__home-section">
                   <div className="mobile__section-heading">
@@ -162,9 +176,9 @@ export const CompetitionPageContent = ({
                         </li>
                       ))}
                     </ul>
-                  ) : (
+                  ) : !model.isError ? (
                     <p className="mobile__empty">{t("youHaveNoAssignedEntriesInThisCompetition")}</p>
-                  )}
+                  ) : null}
                 </section>
               )}
               {isBrewer && (
@@ -196,9 +210,9 @@ export const CompetitionPageContent = ({
                         </li>
                       ))}
                     </ul>
-                  ) : (
+                  ) : !model.isError ? (
                     <p className="mobile__empty">{t("thereAreNoCompetitionsYet")}</p>
-                  )}
+                  ) : null}
                 </section>
               )}
               {(competitionCount > 1 || listIsFiltered) && (
