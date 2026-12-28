@@ -103,3 +103,47 @@ test("competition list filters have distinct keys and mutation invalidation refr
   second.unmount()
   third.unmount()
 })
+
+test("keeps previous page data available while a filtered competition page is delayed", async () => {
+  let finishFilteredPage: ((response: Response) => void) | undefined
+  const fetchMock = vi.fn(async (request: Request) => {
+    const search = new URL(request.url).searchParams.get("search") ?? ""
+    if (search === "lager") {
+      return new Promise<Response>((resolve) => {
+        finishFilteredPage = resolve
+      })
+    }
+    return Response.json({
+      items: [{ id: "old-result", name: "Gammelt resultat", status: "PLANNING", styleVersions: [] }],
+      page: 0,
+      size: 10,
+      totalItems: 1,
+      totalPages: 1,
+    })
+  })
+  vi.stubGlobal("fetch", fetchMock)
+
+  const query = renderHook(
+    ({ search }: { search: string }) =>
+      useCompetitionsPageQuery({
+        organizationId: "org-1",
+        page: 0,
+        size: 10,
+        archived: false,
+        search,
+        sort: "name",
+        direction: "asc",
+      }),
+    { initialProps: { search: "" }, wrapper },
+  )
+  await waitFor(() => expect(query.result.current.data?.items[0]?.id).toBe("old-result"))
+
+  query.rerender({ search: "lager" })
+  await waitFor(() => expect(query.result.current.isFetching).toBe(true))
+  expect(query.result.current.data?.items[0]?.id).toBe("old-result")
+  expect(query.result.current.isPlaceholderData).toBe(true)
+
+  finishFilteredPage?.(Response.json({ items: [], page: 0, size: 10, totalItems: 0, totalPages: 0 }))
+  await waitFor(() => expect(query.result.current.data?.totalItems).toBe(0))
+  query.unmount()
+})

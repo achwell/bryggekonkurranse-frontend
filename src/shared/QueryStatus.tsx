@@ -1,4 +1,4 @@
-import { useState, type FC, type ReactNode } from "react"
+import { useRef, useState, type FC, type ReactNode } from "react"
 
 import { t } from "@/i18n/messages"
 import { LoadError } from "@/shared/LoadError"
@@ -23,13 +23,17 @@ export const QueryStatus: FC<Props> = ({
   disabled = false,
 }) => {
   const [retrying, setRetrying] = useState(false)
+  const retryInFlight = useRef(false)
   const busy = isFetching || retrying
 
   const retryQuery = async () => {
+    if (retryInFlight.current || isFetching || disabled) return
+    retryInFlight.current = true
     setRetrying(true)
     try {
       await retry()
     } finally {
+      retryInFlight.current = false
       setRetrying(false)
     }
   }

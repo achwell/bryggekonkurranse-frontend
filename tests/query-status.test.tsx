@@ -60,3 +60,29 @@ test("keeps retry disabled when the surrounding operation is unavailable", () =>
   expect((screen.getByRole("button", { name: "Prøv igjen" }) as HTMLButtonElement).disabled).toBe(true)
   expect(screen.queryByRole("status")).toBeNull()
 })
+
+test("starts only one retry when the retry control receives rapid repeated clicks", async () => {
+  let finishRetry: (() => void) | undefined
+  let retryCalls = 0
+  const retry = () => {
+    retryCalls += 1
+    return new Promise<void>((resolve) => {
+      finishRetry = resolve
+    })
+  }
+  render(
+    <QueryStatus isError isFetching={false} retry={retry} loadingMessage="Laster liste …">
+      Kunne ikke laste listen.
+    </QueryStatus>,
+  )
+
+  const retryButton = (await screen.findByRole("button", { name: "Prøv igjen" })) as HTMLButtonElement
+  retryButton.click()
+  retryButton.click()
+  expect(retryCalls).toBe(1)
+
+  finishRetry?.()
+  await waitFor(() =>
+    expect((screen.getByRole("button", { name: "Prøv igjen" }) as HTMLButtonElement).disabled).toBe(false),
+  )
+})

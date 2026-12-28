@@ -51,6 +51,7 @@ export const useCompetitionPage = (profile: Profile, refreshSession: () => Promi
     totalItems: requestedId ? Number(Boolean(selected)) : pageQuery.data?.totalItems,
     page: pageQuery.data?.page ?? 0,
     totalPages: pageQuery.data?.totalPages ?? 0,
+    isFetching: !requestedId && pageQuery.isFetching,
     requestedId,
     ownEntryIds: ownEntriesQuery.data?.map(({ id }) => id),
     ownEntriesLoading: Boolean(selected && isBrewer && ownEntriesQuery.isFetching),

@@ -168,6 +168,7 @@ const readyModel = (overrides: Partial<ReadyModel> = {}): ReadyModel => ({
   totalItems: 0,
   page: 0,
   totalPages: 0,
+  isFetching: false,
   view: { kind: "list" },
   ownEntriesLoading: false,
   ownEntriesError: false,
@@ -280,6 +281,64 @@ test("active and archived tabs filter competitions by archived status", async ()
 
   await userEvent.setup().click(view.getByRole("tab", { name: "Aktive" }))
   assert.deepEqual(ids(), new Set(["planning", "completed"]))
+})
+
+test("keeps competition controls visible and hides previous rows while the next page is loading", async () => {
+  let finishRequest: (() => void) | undefined
+  const DelayedList = () => {
+    const [competitions, setCompetitions] = useState([
+      competitionFixture({ id: "old", name: "Gammelt søkeresultat" }),
+    ])
+    const [isFetching, setIsFetching] = useState(false)
+    const loadNextPage = async () => {
+      setIsFetching(true)
+      await new Promise<void>((resolve) => {
+        finishRequest = resolve
+      })
+      setCompetitions([competitionFixture({ id: "new", name: "Nytt søkeresultat" })])
+      setIsFetching(false)
+    }
+
+    return createElement(
+      MemoryRouter,
+      null,
+      createElement("button", { type: "button", onClick: () => void loadNextPage() }, "Hent neste side"),
+      createElement(CompetitionTable, { competitions, isFetching }),
+    )
+  }
+  const view = render(createElement(DelayedList))
+  await userEvent.setup().click(view.getByRole("button", { name: "Hent neste side" }))
+
+  assert.ok(view.getByRole("tab", { name: "Aktive" }))
+  assert.ok(view.getByRole("searchbox", { name: /Søk i konkurranser/ }))
+  assert.equal(view.getByRole("tabpanel").getAttribute("aria-busy"), "true")
+  assert.equal(view.queryByText("Gammelt søkeresultat"), null)
+  assert.equal(view.queryByText("Fant ingen konkurranser."), null)
+
+  finishRequest?.()
+  await waitFor(() => assert.ok(view.getByText("Nytt søkeresultat")))
+})
+
+test("shows distinct empty states for an unfiltered list and a filtered list with no matches", () => {
+  const emptyModel = readyModel({ competitions: [], totalItems: 0 })
+  const unfiltered = render(
+    createElement(
+      MemoryRouter,
+      { initialEntries: ["/konkurranser"] },
+      createElement(CompetitionPageContent, { model: emptyModel, listRef: { current: null } }),
+    ),
+  )
+  assert.ok(unfiltered.getByText("Det finnes ingen konkurranser ennå."))
+  unfiltered.unmount()
+
+  const filtered = render(
+    createElement(
+      MemoryRouter,
+      { initialEntries: ["/konkurranser?sok=ukjent"] },
+      createElement(CompetitionPageContent, { model: emptyModel, listRef: { current: null } }),
+    ),
+  )
+  assert.ok(filtered.getByText("Fant ingen konkurranser."))
 })
 
 test("allows choosing a page size when the competitions fit on one page", async () => {
