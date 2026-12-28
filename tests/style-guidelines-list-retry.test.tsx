@@ -8,6 +8,7 @@ import { afterEach, expect, test, vi } from "vitest"
 
 import { setLanguage } from "../src/i18n/language"
 import { installMessages } from "../src/i18n/messages"
+import { styleGuidelineKeys } from "../src/features/style-guidelines/styleGuidelinesApi"
 
 installMessages("nb", JSON.parse(await readFile("../backend/src/main/resources/i18n/nb.json", "utf8")) as unknown)
 setLanguage("nb")
@@ -53,6 +54,43 @@ test("keeps retry disabled and shows progress while the guideline list reloads",
   expect(requests).toBe(2)
 
   resolveRetry?.(Response.json([]))
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Prøv igjen" })).toBeNull())
+  expect(screen.getByText("Det finnes ingen samlinger ennå.")).toBeTruthy()
+})
+
+test("hides the empty collection state after a 503 until a retry succeeds", async () => {
+  let requests = 0
+  let resolveRetry: ((response: Response) => void) | undefined
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    if (new URL(request.url).pathname === "/api/v1/style-guidelines") {
+      requests++
+      if (requests === 2) return Response.json({ message: "Temporary failure" }, { status: 503 })
+      if (requests === 3) return new Promise<Response>((resolve) => (resolveRetry = resolve))
+      return Response.json([])
+    }
+    throw new Error(`Unexpected request: ${request.method} ${new URL(request.url).pathname}`)
+  })
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  const user = userEvent.setup()
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={queryClient}>
+        <StyleGuidelines isAdmin={false} refreshSession={async () => {}} />
+      </QueryClientProvider>
+    </MemoryRouter>,
+  )
+
+  expect(await screen.findByText("Det finnes ingen samlinger ennå.")).toBeTruthy()
+  await queryClient.invalidateQueries({ queryKey: styleGuidelineKeys.lists() })
+  expect(await screen.findByText("Kunne ikke hente samlingene.")).toBeTruthy()
+  expect(screen.queryByText("Det finnes ingen samlinger ennå.")).toBeNull()
+
+  await user.click(screen.getByRole("button", { name: "Prøv igjen" }))
+  expect((await screen.findByRole("status")).textContent).toContain("Laster samlinger")
+  expect(requests).toBe(3)
+  resolveRetry?.(Response.json([]))
+
   await waitFor(() => expect(screen.queryByRole("button", { name: "Prøv igjen" })).toBeNull())
   expect(screen.getByText("Det finnes ingen samlinger ennå.")).toBeTruthy()
 })

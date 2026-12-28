@@ -157,7 +157,7 @@ export const CompetitionGuidelineFields = ({
       >
         {t("couldNotLoadTheStyleGuidelines")}
       </QueryStatus>
-      {guidelines?.length === 0 && <p>{t("thereAreNoCollectionsYet")}</p>}
+      {guidelines?.length === 0 && !isError && <p>{t("thereAreNoCollectionsYet")}</p>}
       {!!guidelines?.length && <SelectionButtons selectAll={selectAll} clearAll={clearAll} />}
       {guidelines?.map((guideline) => (
         <GuidelineField

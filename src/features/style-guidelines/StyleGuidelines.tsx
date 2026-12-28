@@ -70,7 +70,7 @@ export const StyleGuidelines = ({
       >
         {t("couldNotLoadTheCollections")}
       </QueryStatus>
-      {list.data?.length === 0 && <p>{t("thereAreNoCollectionsYet")}</p>}
+      {list.data?.length === 0 && !list.isError && <p>{t("thereAreNoCollectionsYet")}</p>}
       {list.data && list.data.length > 0 && (
         <GuidelineSelectors
           guidelines={sortedGuidelines ?? []}
