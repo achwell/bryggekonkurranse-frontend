@@ -7,6 +7,7 @@ import { createElement } from "react"
 import { MemoryRouter, Outlet, Route, Routes } from "react-router"
 import { beforeEach, afterEach, beforeAll, expect, test, vi } from "vitest"
 
+import { competitionOrganizerKeys } from "../src/features/competitions/competitionsApi"
 import { setLanguage } from "../src/i18n/language"
 import { installMessages } from "../src/i18n/messages"
 
@@ -111,6 +112,44 @@ test("disables organizer retry and shows progress while the retry request is pen
     }),
   )
   expect(await view.findByText("Ola arrangør")).toBeTruthy()
+})
+
+test("hides the no-organizers state after a 503 until a retry succeeds", async () => {
+  let requests = 0
+  let resolveRetry: ((response: Response) => void) | undefined
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    requests++
+    if (requests === 2) return Response.json({ message: "Temporary failure" }, { status: 503 })
+    if (requests === 3) return new Promise<Response>((resolve) => (resolveRetry = resolve))
+    return Response.json({ candidates: [], selectedIds: [] })
+  })
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  const view = render(
+    createElement(
+      QueryClientProvider,
+      { client: queryClient },
+      createElement(CompetitionOrganizersEditor, {
+        competitionId: "empty-organizers",
+        onClose: () => {},
+        onSave: async () => {},
+      }),
+    ),
+  )
+  const user = userEvent.setup()
+
+  expect(await view.findByText("Ingen andre arrangører er tilgjengelige.")).toBeTruthy()
+  await queryClient.invalidateQueries({ queryKey: competitionOrganizerKeys.detail("empty-organizers") })
+  expect(await view.findByText("Kunne ikke hente arrangørene.")).toBeTruthy()
+  expect(view.queryByText("Ingen andre arrangører er tilgjengelige.")).toBeNull()
+
+  await user.click(view.getByRole("button", { name: "Prøv igjen" }))
+  expect((await view.findByRole("status")).textContent).toContain("Laster arrangører")
+  expect(requests).toBe(3)
+  resolveRetry?.(Response.json({ candidates: [], selectedIds: [] }))
+
+  await waitFor(() => expect(view.queryByRole("button", { name: "Prøv igjen" })).toBeNull())
+  expect(view.getByText("Ingen andre arrangører er tilgjengelige.")).toBeTruthy()
 })
 
 test("competition judging is available only to authorised organisers", async () => {

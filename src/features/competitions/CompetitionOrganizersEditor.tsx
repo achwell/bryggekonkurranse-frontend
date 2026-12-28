@@ -33,7 +33,7 @@ export const CompetitionOrganizersEditor = ({
       >
         {t("couldNotLoadOrganizers")}
       </QueryStatus>
-      {data?.candidates.length === 0 && <p>{t("noOrganizersAvailable")}</p>}
+      {data?.candidates.length === 0 && !query.isError && <p>{t("noOrganizersAvailable")}</p>}
       {!!data?.candidates.length && <CheckboxSelectionButtons name="organizerId" />}
       {data?.candidates.map((candidate) => (
         <label key={candidate.id} className="flex items-center gap-2">
