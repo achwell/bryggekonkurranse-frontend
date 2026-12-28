@@ -18,6 +18,7 @@ export type CompetitionPageModel =
       page: number
       totalPages: number
       isFetching: boolean
+      isError: boolean
       view: CompetitionPageView
       ownEntryIds?: string[]
       ownEntriesLoading: boolean
@@ -34,6 +35,7 @@ export const createCompetitionPageModel = ({
   page = 0,
   totalPages = 1,
   isFetching = false,
+  listIsError = false,
   ownEntryIds,
   ownEntriesLoading,
   ownEntriesError,
@@ -50,6 +52,7 @@ export const createCompetitionPageModel = ({
   page?: number
   totalPages?: number
   isFetching?: boolean
+  listIsError?: boolean
   ownEntryIds?: string[]
   ownEntriesLoading: boolean
   ownEntriesError: boolean
@@ -70,6 +73,7 @@ export const createCompetitionPageModel = ({
     page,
     totalPages,
     isFetching,
+    isError: listIsError,
     view: resolveCompetitionPageView(competitions, requestedId),
     ownEntryIds,
     ownEntriesLoading,

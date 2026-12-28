@@ -34,12 +34,21 @@ export const CompetitionPageContent = ({
   const judgeCompetitions = activeCompetitions.filter((competition) => competition.status === "JUDGING")
   const list = (
     <div ref={listRef}>
+      <QueryStatus
+        isError={model.isError}
+        isFetching={model.isFetching}
+        retry={model.refetch}
+        loadingMessage={t("loadingCompetitions")}
+      >
+        {t("couldNotLoadCompetitions")}
+      </QueryStatus>
       {showCompetitionTable ? (
         <CompetitionTable
           competitions={model.competitions}
           page={model.page}
           totalPages={model.totalPages}
           isFetching={model.isFetching}
+          isError={model.isError}
         />
       ) : (
         <p>{t(listIsFiltered ? "noCompetitionsFound" : "thereAreNoCompetitionsYet")}</p>

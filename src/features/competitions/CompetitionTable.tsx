@@ -100,11 +100,13 @@ export const CompetitionTable = ({
   page = 0,
   totalPages = 1,
   isFetching = false,
+  isError = false,
 }: {
   competitions: CompetitionDetails[]
   page?: number
   totalPages?: number
   isFetching?: boolean
+  isError?: boolean
 }) => {
   const isMobile = useIsMobile()
   const { params, sorting, update, onSortingChange, onPaginationChange } = useListLocation("name", [
@@ -132,7 +134,7 @@ export const CompetitionTable = ({
     onPaginationChange,
   })
   useListLocationPageLimit(page, totalPages, update)
-  const rows = isFetching ? [] : table.getRowModel().rows
+  const rows = isFetching || isError ? [] : table.getRowModel().rows
 
   return (
     <div className="grid grid-cols-1 gap-4">
@@ -196,7 +198,7 @@ export const CompetitionTable = ({
                 </li>
               )
             })}
-            {rows.length === 0 && !isFetching && <li>{t("noCompetitionsFound")}</li>}
+            {rows.length === 0 && !isFetching && !isError && <li>{t("noCompetitionsFound")}</li>}
           </ul>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-line-subtle">
@@ -227,7 +229,7 @@ export const CompetitionTable = ({
                     ))}
                   </tr>
                 ))}
-                {rows.length === 0 && !isFetching && (
+                {rows.length === 0 && !isFetching && !isError && (
                   <tr>
                     <td colSpan={columns.length} className="p-3">
                       {t("noCompetitionsFound")}
