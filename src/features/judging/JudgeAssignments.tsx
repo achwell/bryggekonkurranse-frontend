@@ -35,6 +35,7 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
   const debouncedSearch = useDebouncedValue(search)
   const [direction, setDirection] = useState<"asc" | "desc">("asc")
   const query = useJudgeAssignmentsPageQuery({ competitionId, page, size, search: debouncedSearch, direction })
+  const currentPage = query.isFetching ? undefined : query.data
   const [editing, setEditing] = useState<JudgeAssignment>()
   const [disqualifying, setDisqualifying] = useState<JudgeAssignment>()
   const [notice, setNotice] = useState("")
@@ -102,47 +103,47 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
       >
         {t("couldNotLoadJudgingAssignments")}
       </QueryStatus>
-      {query.data && (
-        <div className="grid gap-3">
-          <div className="flex flex-wrap items-end gap-3">
-            <label>
-              {t("searchEntries")}{" "}
-              <input
-                type="search"
-                value={search}
-                onChange={(event) => {
-                  setSearch(event.target.value)
+      <div className="assignment-results grid gap-3" aria-busy={query.isFetching}>
+        <div className="flex flex-wrap items-end gap-3">
+          <label>
+            {t("searchEntries")}{" "}
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value)
+                setPage(0)
+              }}
+            />
+          </label>
+          <label>
+            {t("name")}{" "}
+            <select
+              value={direction}
+              onChange={(event) => {
+                const nextDirection = parseSortDirection(event.target.value)
+                if (nextDirection) {
+                  setDirection(nextDirection)
                   setPage(0)
-                }}
-              />
-            </label>
-            <label>
-              {t("name")}{" "}
-              <select
-                value={direction}
-                onChange={(event) => {
-                  const nextDirection = parseSortDirection(event.target.value)
-                  if (nextDirection) {
-                    setDirection(nextDirection)
-                    setPage(0)
-                  }
-                }}
-              >
-                <option value="asc">↑</option>
-                <option value="desc">↓</option>
-              </select>
-            </label>
-            <span className="text-sm">{query.data.totalItems}</span>
-          </div>
-          {query.data.totalItems === 0 ? (
-            <p>
-              {debouncedSearch.trim()
-                ? t("noAssignedEntriesMatchSearch")
-                : t("youHaveNoAssignedEntriesInThisCompetition")}
-            </p>
-          ) : (
+                }
+              }}
+            >
+              <option value="asc">↑</option>
+              <option value="desc">↓</option>
+            </select>
+          </label>
+          {currentPage && <span className="text-sm">{currentPage.totalItems}</span>}
+        </div>
+        {currentPage?.totalItems === 0 ? (
+          <p>
+            {debouncedSearch.trim()
+              ? t("noAssignedEntriesMatchSearch")
+              : t("youHaveNoAssignedEntriesInThisCompetition")}
+          </p>
+        ) : (
+          currentPage && (
             <ul className="grid gap-3">
-              {query.data.items.map((assignment) => (
+              {currentPage.items.map((assignment) => (
                 <li key={assignment.id} className="grid gap-2 rounded-xl border border-line-subtle bg-white p-3">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
@@ -173,10 +174,12 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
                 </li>
               ))}
             </ul>
-          )}
+          )
+        )}
+        {currentPage && (
           <ServerPagination
             page={page}
-            totalPages={query.data.totalPages}
+            totalPages={currentPage.totalPages}
             size={size}
             onSizeChange={(nextSize) => {
               setSize(nextSize)
@@ -184,8 +187,8 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
             }}
             onPageChange={setPage}
           />
-        </div>
-      )}
+        )}
+      </div>
       {editing && (
         <JudgeReviewDialog
           assignment={editing}

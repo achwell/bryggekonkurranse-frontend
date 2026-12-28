@@ -40,6 +40,7 @@ export const BeerEntries = ({
   const debouncedSearch = useDebouncedValue(search)
   const [direction, setDirection] = useState<"asc" | "desc">("asc")
   const query = useBeerEntriesPageQuery({ competitionId, page, size, search: debouncedSearch, direction })
+  const currentPage = query.isFetching ? undefined : query.data
   const [editor, setEditor] = useState<Editor>()
   const [notice, setNotice] = useState("")
   const closeEditor = () => setEditor(undefined)
@@ -84,45 +85,45 @@ export const BeerEntries = ({
         {t("couldNotLoadTheEntries")}
       </QueryStatus>
       {competition.styleVersions.length === 0 && <p>{t("noStyleGuidelinesHaveBeenSelectedForThisCompetition")}</p>}
-      {query.data && (
-        <div className="grid gap-3">
-          <div className="flex flex-wrap items-end gap-3">
-            <label>
-              {t("searchEntries")}{" "}
-              <input
-                type="search"
-                value={search}
-                onChange={(event) => {
-                  setSearch(event.target.value)
+      <div className="entry-results grid gap-3" aria-busy={query.isFetching}>
+        <div className="flex flex-wrap items-end gap-3">
+          <label>
+            {t("searchEntries")}{" "}
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value)
+                setPage(0)
+              }}
+            />
+          </label>
+          <label>
+            {t("name")}{" "}
+            <select
+              value={direction}
+              onChange={(event) => {
+                const nextDirection = parseSortDirection(event.target.value)
+                if (nextDirection) {
+                  setDirection(nextDirection)
                   setPage(0)
-                }}
-              />
-            </label>
-            <label>
-              {t("name")}{" "}
-              <select
-                value={direction}
-                onChange={(event) => {
-                  const nextDirection = parseSortDirection(event.target.value)
-                  if (nextDirection) {
-                    setDirection(nextDirection)
-                    setPage(0)
-                  }
-                }}
-              >
-                <option value="asc">↑</option>
-                <option value="desc">↓</option>
-              </select>
-            </label>
-            <span className="text-sm">{query.data.totalItems}</span>
-          </div>
-          {query.data.totalItems === 0 ? (
-            <p>
-              {debouncedSearch.trim() ? t("noCompetitionEntriesMatchSearch") : t("youHaveNoEntriesInThisCompetition")}
-            </p>
-          ) : (
+                }
+              }}
+            >
+              <option value="asc">↑</option>
+              <option value="desc">↓</option>
+            </select>
+          </label>
+          {currentPage && <span className="text-sm">{currentPage.totalItems}</span>}
+        </div>
+        {currentPage?.totalItems === 0 ? (
+          <p>
+            {debouncedSearch.trim() ? t("noCompetitionEntriesMatchSearch") : t("youHaveNoEntriesInThisCompetition")}
+          </p>
+        ) : (
+          currentPage && (
             <ul className="divide-y divide-line-subtle rounded-xl border border-line-subtle bg-white">
-              {query.data.items.map((entry) => (
+              {currentPage.items.map((entry) => (
                 <li className="flex flex-wrap items-start justify-between gap-3 p-3" key={entry.id}>
                   <div className="max-w-full break-words">
                     <h4 className="font-semibold">{entry.name}</h4>
@@ -158,10 +159,12 @@ export const BeerEntries = ({
                 </li>
               ))}
             </ul>
-          )}
+          )
+        )}
+        {currentPage && (
           <ServerPagination
             page={page}
-            totalPages={query.data.totalPages}
+            totalPages={currentPage.totalPages}
             size={size}
             onSizeChange={(nextSize) => {
               setSize(nextSize)
@@ -169,8 +172,8 @@ export const BeerEntries = ({
             }}
             onPageChange={setPage}
           />
-        </div>
-      )}
+        )}
+      </div>
       {editor?.kind === "create" && (
         <BeerEntryEditor
           competitionId={competitionId}
