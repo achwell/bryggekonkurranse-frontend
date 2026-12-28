@@ -289,8 +289,14 @@ test("shows a loading message while the published results page is pending", asyn
   await userEvent.setup().click(await screen.findByText("Publisert resultatliste", { selector: "summary" }))
   await screen.findByText("Laster resultatlisten …")
   expect(pageRequests).toBe(1)
+  const resultPage = screen
+    .getByText("Publisert resultatliste", { selector: "summary" })
+    .closest("details")
+    ?.querySelector(".published-results-page")
+  expect(resultPage?.getAttribute("aria-busy")).toBe("true")
   finishPageRequest?.(Response.json({ items: [], page: 0, size: 25, totalItems: 0, totalPages: 0 }))
   await waitFor(() => expect(screen.queryByText("Laster resultatlisten …")).toBeNull())
+  expect(resultPage?.getAttribute("aria-busy")).toBe("false")
 })
 
 test("retries the published results page after a 503 response", async () => {

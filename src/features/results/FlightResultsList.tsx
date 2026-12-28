@@ -144,40 +144,42 @@ const PagedFlightTable = ({
           </label>
         </div>
       )}
-      <QueryStatus
-        isError={query.isError}
-        isFetching={paginated && query.isFetching}
-        retry={query.refetch}
-        loadingMessage={t("loadingResults")}
-      >
-        {t("couldNotLoadResults")}
-      </QueryStatus>
-      {results.length > 0 ? (
-        <ResultTable
-          results={results}
-          caption={caption}
-          ownEntries={ownEntries}
-          reviewsByEntry={pageReviews}
-          expandedEntries={expandedEntries}
-          onExpandedEntriesChange={onExpandedEntriesChange}
-        />
-      ) : paginated && query.data?.totalItems === 0 && querySearch.trim() ? (
-        <p>{t("noFlightResultsMatchSearch")}</p>
-      ) : (
-        (!paginated || query.data) && <p>{t("noResultsAreReadyToBeRankedYet")}</p>
-      )}
-      {paginated && query.data && (
-        <ServerPagination
-          page={query.data.page}
-          totalPages={query.data.totalPages}
-          size={size}
-          onSizeChange={(nextSize) => {
-            setSize(nextSize)
-            setPage(0)
-          }}
-          onPageChange={setPage}
-        />
-      )}
+      <div className="flight-result-page" aria-busy={paginated && query.isFetching}>
+        <QueryStatus
+          isError={query.isError}
+          isFetching={paginated && query.isFetching}
+          retry={query.refetch}
+          loadingMessage={t("loadingResults")}
+        >
+          {t("couldNotLoadResults")}
+        </QueryStatus>
+        {results.length > 0 ? (
+          <ResultTable
+            results={results}
+            caption={caption}
+            ownEntries={ownEntries}
+            reviewsByEntry={pageReviews}
+            expandedEntries={expandedEntries}
+            onExpandedEntriesChange={onExpandedEntriesChange}
+          />
+        ) : paginated && query.data?.totalItems === 0 && querySearch.trim() ? (
+          <p>{t("noFlightResultsMatchSearch")}</p>
+        ) : (
+          (!paginated || query.data) && <p>{t("noResultsAreReadyToBeRankedYet")}</p>
+        )}
+        {paginated && query.data && (
+          <ServerPagination
+            page={query.data.page}
+            totalPages={query.data.totalPages}
+            size={size}
+            onSizeChange={(nextSize) => {
+              setSize(nextSize)
+              setPage(0)
+            }}
+            onPageChange={setPage}
+          />
+        )}
+      </div>
     </div>
   )
 }

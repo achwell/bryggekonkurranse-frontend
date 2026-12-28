@@ -979,6 +979,8 @@ test("retries loading a published round after a result page request fails", asyn
   const status = await view.findByRole("status")
   assert.match(status.textContent ?? "", /Laster resultatlisten/)
   assert.ok(status.querySelector(".animate-spin"))
+  const resultPage = view.container.querySelector(".flight-result-page")
+  assert.equal(resultPage?.getAttribute("aria-busy"), "true")
   assert.equal(pageRequests, 2)
 
   await user.click(retryButton)
@@ -994,6 +996,7 @@ test("retries loading a published round after a result page request fails", asyn
     }),
   )
   assert.ok(await view.findByText("Vinnerøl"))
+  assert.equal(resultPage?.getAttribute("aria-busy"), "false")
 })
 
 test("sends one published round search request after rapid typing", async () => {
