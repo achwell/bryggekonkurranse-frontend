@@ -157,10 +157,8 @@ const CompetitionResultsContent = ({
                     })
                   }}
                 >
-                  <summary className="cursor-pointer font-semibold">
-                    {t("publishedResults")}
-                  </summary>
-                  <div className="mt-3">
+                  <summary className="cursor-pointer font-semibold">{t("publishedResults")}</summary>
+                  <div className="published-results-page mt-3" aria-busy={resultPageQuery.isFetching}>
                     <label className="mb-3 block max-w-sm">
                       {t("searchEntries")}{" "}
                       <input
