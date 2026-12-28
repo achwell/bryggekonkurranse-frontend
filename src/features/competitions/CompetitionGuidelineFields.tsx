@@ -31,8 +31,11 @@ const CategoryFields = ({
       >
         {t("couldNotLoadCompetitionCategories")}
       </QueryStatus>
-      {!query.isError && categories && !query.isFetching && (
-        <fieldset className="grid gap-2 rounded-lg border border-line-subtle p-3">
+      {categories && (
+        <fieldset
+          disabled={query.isError || query.isFetching}
+          className="grid gap-2 rounded-lg border border-line-subtle p-3"
+        >
           <legend className="px-1 font-semibold">{t("competitionMainCategories")}</legend>
           <input type="hidden" name={`count-${name}`} value={categories.length} />
           {categories.length > 0 && <CheckboxSelectionButtons name={name} />}
