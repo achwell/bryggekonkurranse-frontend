@@ -51,7 +51,7 @@ export const EntryStyleSelector = ({
       <QueryStatus isError={isError} isFetching={isFetching} retry={retry} loadingMessage={t("loadingStyles")}>
         {t("couldNotLoadTheStyles")}
       </QueryStatus>
-      {styles?.length === 0 && <p>{t("noStylesAreAvailableForEntryInThisCompetition")}</p>}
+      {styles?.length === 0 && !isError && <p>{t("noStylesAreAvailableForEntryInThisCompetition")}</p>}
       {!!styles?.length && (
         <label>
           {t("searchStyles")}{" "}
