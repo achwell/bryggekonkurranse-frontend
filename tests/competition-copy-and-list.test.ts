@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { Window } from "happy-dom"
 import { createElement, useState } from "react"
 import type { ReactNode } from "react"
-import { Link, MemoryRouter, useLocation } from "react-router"
+import { Link, MemoryRouter, useLocation, useSearchParams } from "react-router"
 import { afterAll, afterEach, beforeAll, test, vi } from "vitest"
 
 import { readCatalog } from "../scripts/message-catalogs.mjs"
@@ -43,6 +43,7 @@ let CompetitionEditor: typeof import("../src/features/competitions/CompetitionEd
 let CompetitionTable: typeof import("../src/features/competitions/CompetitionTable").CompetitionTable
 let CompetitionDetailView: typeof import("../src/features/competitions/CompetitionDetailView").CompetitionDetailView
 let CompetitionPageContent: typeof import("../src/features/competitions/CompetitionPageContent").CompetitionPageContent
+let useCompetitionListReturn: typeof import("../src/features/competitions/useCompetitionListReturn").useCompetitionListReturn
 let filterJudgeAssignmentCompetitions: typeof import("../src/features/competitions/competitionPageModel").filterJudgeAssignmentCompetitions
 let render: typeof import("@testing-library/react").render
 let cleanup: typeof import("@testing-library/react").cleanup
@@ -61,6 +62,7 @@ beforeAll(async () => {
   ;({ CompetitionTable } = await import("../src/features/competitions/CompetitionTable.tsx"))
   ;({ CompetitionDetailView } = await import("../src/features/competitions/CompetitionDetailView.tsx"))
   ;({ CompetitionPageContent } = await import("../src/features/competitions/CompetitionPageContent.tsx"))
+  ;({ useCompetitionListReturn } = await import("../src/features/competitions/useCompetitionListReturn.ts"))
   ;({ filterJudgeAssignmentCompetitions } = await import("../src/features/competitions/competitionPageModel.ts"))
 })
 
@@ -168,6 +170,7 @@ const readyModel = (overrides: Partial<ReadyModel> = {}): ReadyModel => ({
   totalItems: 0,
   page: 0,
   totalPages: 0,
+  isFetching: false,
   view: { kind: "list" },
   ownEntriesLoading: false,
   ownEntriesError: false,
@@ -280,6 +283,108 @@ test("active and archived tabs filter competitions by archived status", async ()
 
   await userEvent.setup().click(view.getByRole("tab", { name: "Aktive" }))
   assert.deepEqual(ids(), new Set(["planning", "completed"]))
+})
+
+test("keeps competition controls visible and hides previous rows while the next page is loading", async () => {
+  let finishRequest: (() => void) | undefined
+  const DelayedList = () => {
+    const [competitions, setCompetitions] = useState([
+      competitionFixture({ id: "old", name: "Gammelt søkeresultat" }),
+    ])
+    const [isFetching, setIsFetching] = useState(false)
+    const loadNextPage = async () => {
+      setIsFetching(true)
+      await new Promise<void>((resolve) => {
+        finishRequest = resolve
+      })
+      setCompetitions([competitionFixture({ id: "new", name: "Nytt søkeresultat" })])
+      setIsFetching(false)
+    }
+
+    return createElement(
+      MemoryRouter,
+      null,
+      createElement("button", { type: "button", onClick: () => void loadNextPage() }, "Hent neste side"),
+      createElement(CompetitionTable, { competitions, isFetching }),
+    )
+  }
+  const view = render(createElement(DelayedList))
+  await userEvent.setup().click(view.getByRole("button", { name: "Hent neste side" }))
+
+  assert.ok(view.getByRole("tab", { name: "Aktive" }))
+  assert.ok(view.getByRole("searchbox", { name: /Søk i konkurranser/ }))
+  assert.equal(view.getByRole("tabpanel").getAttribute("aria-busy"), "true")
+  assert.equal(view.queryByText("Gammelt søkeresultat"), null)
+  assert.equal(view.queryByText("Fant ingen konkurranser."), null)
+
+  finishRequest?.()
+  await waitFor(() => assert.ok(view.getByText("Nytt søkeresultat")))
+})
+
+test("shows distinct empty states for an unfiltered list and a filtered list with no matches", () => {
+  const emptyModel = readyModel({ competitions: [], totalItems: 0 })
+  const unfiltered = render(
+    createElement(
+      MemoryRouter,
+      { initialEntries: ["/konkurranser"] },
+      createElement(CompetitionPageContent, { model: emptyModel, listRef: { current: null } }),
+    ),
+  )
+  assert.ok(unfiltered.getByText("Det finnes ingen konkurranser ennå."))
+  unfiltered.unmount()
+
+  const filtered = render(
+    createElement(
+      MemoryRouter,
+      { initialEntries: ["/konkurranser?sok=ukjent"] },
+      createElement(CompetitionPageContent, { model: emptyModel, listRef: { current: null } }),
+    ),
+  )
+  assert.ok(filtered.getByText("Fant ingen konkurranser."))
+})
+
+test("restores focus to the competition after the returned list finishes loading", async () => {
+  const ReturningPage = () => {
+    const [search] = useSearchParams()
+    const [isFetching, setIsFetching] = useState(false)
+    const selectedId = search.get("konkurranse")
+    const { listRef, returnToList } = useCompetitionListReturn(selectedId, isFetching)
+    return createElement(
+      "div",
+      null,
+      createElement(
+        "button",
+        {
+          type: "button",
+          onClick: () => {
+            setIsFetching(true)
+            returnToList("competition-1")
+          },
+        },
+        "Tilbake til konkurranser",
+      ),
+      createElement(
+        "div",
+        { ref: listRef },
+        isFetching
+          ? createElement("p", { role: "status" }, "Laster konkurranser …")
+          : createElement("a", { href: "/konkurranser", "data-competition-id": "competition-1" }, "Målkonkurranse"),
+      ),
+      createElement("button", { type: "button", onClick: () => setIsFetching(false) }, "Ferdig lasting"),
+    )
+  }
+  const view = render(
+    createElement(
+      MemoryRouter,
+      { initialEntries: ["/konkurranser?konkurranse=competition-1"] },
+      createElement(ReturningPage),
+    ),
+  )
+
+  await userEvent.setup().click(view.getByRole("button", { name: "Tilbake til konkurranser" }))
+  assert.ok(view.getByRole("status"))
+  await userEvent.setup().click(view.getByRole("button", { name: "Ferdig lasting" }))
+  await waitFor(() => assert.equal(document.activeElement?.textContent, "Målkonkurranse"))
 })
 
 test("allows choosing a page size when the competitions fit on one page", async () => {

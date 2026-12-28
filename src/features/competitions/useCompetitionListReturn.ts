@@ -3,14 +3,14 @@ import { useNavigate, useSearchParams } from "react-router"
 
 import { competitionLink } from "./CompetitionTable"
 
-export const useCompetitionListReturn = (selectedId: string | null) => {
+export const useCompetitionListReturn = (selectedId: string | null, isFetching = false) => {
   const [search] = useSearchParams()
   const navigate = useNavigate()
   const listRef = useRef<HTMLDivElement>(null)
   const returnFocusId = useRef<string | null>(null)
 
   useEffect(() => {
-    if (selectedId || !returnFocusId.current) return
+    if (selectedId || isFetching || !returnFocusId.current) return
 
     const links = listRef.current?.querySelectorAll<HTMLAnchorElement>("a[data-competition-id]")
     const target =
@@ -18,7 +18,7 @@ export const useCompetitionListReturn = (selectedId: string | null) => {
       listRef.current?.querySelector<HTMLInputElement>('input[type="search"]')
     target?.focus()
     returnFocusId.current = null
-  }, [selectedId])
+  }, [selectedId, isFetching])
 
   const returnToList = (competitionId: string) => {
     returnFocusId.current = competitionId

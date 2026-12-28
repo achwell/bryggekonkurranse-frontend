@@ -35,7 +35,12 @@ export const CompetitionPageContent = ({
   const list = (
     <div ref={listRef}>
       {showCompetitionTable ? (
-        <CompetitionTable competitions={model.competitions} page={model.page} totalPages={model.totalPages} />
+        <CompetitionTable
+          competitions={model.competitions}
+          page={model.page}
+          totalPages={model.totalPages}
+          isFetching={model.isFetching}
+        />
       ) : (
         <p>{t(listIsFiltered ? "noCompetitionsFound" : "thereAreNoCompetitionsYet")}</p>
       )}

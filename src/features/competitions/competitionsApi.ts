@@ -7,7 +7,7 @@ import {
   listCompetitionsPage,
   listMyJudgeAssignments,
 } from "@/api/client"
-import type { CompetitionDetails } from "@/types"
+import type { CompetitionDetails, PagedList } from "@/types"
 
 export const competitionListKeys = {
   all: ["competitions"] as const,
@@ -72,9 +72,10 @@ export const invalidateCompetitionPages = (queryClient: QueryClient) =>
   queryClient.invalidateQueries({ queryKey: competitionPageKeys.all })
 
 export const useCompetitionsPageQuery = (params: CompetitionPageParams, enabled = true) =>
-  useQuery({
+  useQuery<PagedList<CompetitionDetails>>({
     queryKey: competitionPageKeys.page(params),
     enabled,
+    placeholderData: (previousPage) => previousPage,
     queryFn: async ({ signal }) =>
       (
         await listCompetitionsPage({

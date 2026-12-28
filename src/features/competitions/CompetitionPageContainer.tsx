@@ -14,7 +14,9 @@ export const CompetitionPageContainer = ({
   onNotice: (notice: string) => void
 }) => {
   const view: CompetitionPageView = model.status === "ready" ? model.view : { kind: "list" }
-  const { listRef, onBack } = useCompetitionPageNavigation(view)
+  const isReturningToLoadingList =
+    model.status === "loading" || (model.status === "ready" && model.view.kind === "list" && model.isFetching)
+  const { listRef, onBack } = useCompetitionPageNavigation(view, isReturningToLoadingList)
 
   switch (model.status) {
     case "loading":
