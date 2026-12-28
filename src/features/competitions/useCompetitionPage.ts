@@ -1,3 +1,4 @@
+import { useRef } from "react"
 import { useSearchParams } from "react-router"
 
 import { ApiRequestError } from "@/api/client"
@@ -34,6 +35,9 @@ export const useCompetitionPage = (profile: Profile, refreshSession: () => Promi
     },
     !requestedId,
   )
+  const lastCompetitionPage = useRef(pageQuery.data)
+  if (pageQuery.data && !pageQuery.isError) lastCompetitionPage.current = pageQuery.data
+  const pageData = pageQuery.data ?? (pageQuery.isError ? lastCompetitionPage.current : undefined)
   const selectedQuery = useCompetitionByIdQuery(requestedId ?? "", Boolean(requestedId))
   const selected = selectedQuery.data
   const selectedNotFound = selectedQuery.error instanceof ApiRequestError && selectedQuery.error.status === 404
@@ -43,17 +47,18 @@ export const useCompetitionPage = (profile: Profile, refreshSession: () => Promi
       : selectedQuery.isLoading || (selectedQuery.isError && !selectedNotFound)
         ? undefined
         : []
-    : pageQuery.data?.items
+    : pageData?.items
   const query = requestedId ? selectedQuery : pageQuery
   const isBrewer = profile.roles.includes("BREWER")
   const ownEntriesQuery = useBeerEntriesQuery(selected?.id ?? "", Boolean(selected && isBrewer))
   return createCompetitionPageModel({
     isLoading: query.isLoading,
-    isError: requestedId ? Boolean(query.isError && !selectedNotFound) : query.isError,
+    isError: requestedId ? Boolean(query.isError && !selectedNotFound) : Boolean(pageQuery.isError && !pageData),
+    listIsError: !requestedId && pageQuery.isError,
     competitions,
-    totalItems: requestedId ? Number(Boolean(selected)) : pageQuery.data?.totalItems,
-    page: pageQuery.data?.page ?? 0,
-    totalPages: pageQuery.data?.totalPages ?? 0,
+    totalItems: requestedId ? Number(Boolean(selected)) : pageData?.totalItems,
+    page: pageData?.page ?? 0,
+    totalPages: pageData?.totalPages ?? 0,
     isFetching: !requestedId && pageQuery.isFetching,
     requestedId,
     ownEntryIds: ownEntriesQuery.data?.map(({ id }) => id),

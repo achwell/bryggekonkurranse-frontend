@@ -173,6 +173,7 @@ const readyModel = (overrides: Partial<ReadyModel> = {}): ReadyModel => ({
   page: 0,
   totalPages: 0,
   isFetching: false,
+  isError: false,
   view: { kind: "list" },
   ownEntriesLoading: false,
   ownEntriesError: false,
@@ -345,20 +346,29 @@ test("shows distinct empty states for an unfiltered list and a filtered list wit
   assert.ok(filtered.getByText("Fant ingen konkurranser."))
 })
 
-test("debounces rapid competition search input to one delayed API request", async () => {
+test("keeps controls on a 503 after debounced search and retries successfully", async () => {
   const searches: string[] = []
+  let searchAttempts = 0
   let finishSearch: ((response: Response) => void) | undefined
   globalThis.fetch = async (request) => {
     const url = new URL(request instanceof Request ? request.url : request.toString())
     const search = url.searchParams.get("search") ?? ""
     searches.push(search)
     if (search === "lager") {
-      return new Promise<Response>((resolve) => {
-        finishSearch = resolve
-      })
+      searchAttempts += 1
+      if (searchAttempts === 1) {
+        return new Promise<Response>((resolve) => {
+          finishSearch = resolve
+        })
+      }
     }
     return Response.json({
-      items: [competitionFixture({ id: "competition-1", name: "Konkurranse" })],
+      items: [
+        competitionFixture({
+          id: "competition-1",
+          name: search ? "Ny konkurranse" : "Eksisterende konkurranse",
+        }),
+      ],
       page: 0,
       size: 10,
       totalItems: 1,
@@ -367,26 +377,28 @@ test("debounces rapid competition search input to one delayed API request", asyn
   }
   const SearchPage = () => {
     const model = useCompetitionPage(profileFixture, async () => {})
-    return model.status === "ready"
-      ? createElement(CompetitionPageContent, { model, listRef: { current: null } })
-      : createElement("p", { role: "status" }, "Laster konkurranser …")
+    if (model.status === "ready") {
+      return createElement(CompetitionPageContent, { model, listRef: { current: null } })
+    }
+    return createElement("p", { role: model.status === "error" ? "alert" : "status" }, model.status)
   }
   const view = render(withQueryClient(createElement(MemoryRouter, null, createElement(SearchPage))))
   await waitFor(() => assert.deepEqual(searches, [""]))
+  await waitFor(() => assert.ok(view.getByRole("searchbox", { name: /Søk i konkurranser/ })))
   searches.length = 0
 
   await userEvent.setup({ delay: 10 }).type(view.getByRole("searchbox", { name: /Søk i konkurranser/ }), "lager")
   await waitFor(() => assert.deepEqual(searches, ["lager"]), { timeout: 1500 })
   assert.deepEqual(searches, ["lager"])
-  finishSearch?.(
-    Response.json({
-      items: [competitionFixture({ id: "competition-1", name: "Konkurranse" })],
-      page: 0,
-      size: 10,
-      totalItems: 1,
-      totalPages: 1,
-    }),
-  )
+  finishSearch?.(new Response('{"message":"temporary failure"}', { status: 503 }))
+  await waitFor(() => assert.ok(view.getByRole("alert")))
+  assert.ok(view.getByRole("tab", { name: "Aktive" }))
+  assert.ok(view.getByRole("searchbox", { name: /Søk i konkurranser/ }))
+  assert.equal(view.queryByText("Eksisterende konkurranse"), null)
+
+  await userEvent.setup().click(view.getByRole("button", { name: "Prøv igjen" }))
+  await waitFor(() => assert.ok(view.getByText("Ny konkurranse")))
+  assert.deepEqual(searches, ["lager", "lager"])
 })
 
 test("restores focus to the competition after the returned list finishes loading", async () => {
