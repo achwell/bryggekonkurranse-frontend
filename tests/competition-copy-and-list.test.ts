@@ -44,6 +44,7 @@ let CompetitionTable: typeof import("../src/features/competitions/CompetitionTab
 let CompetitionDetailView: typeof import("../src/features/competitions/CompetitionDetailView").CompetitionDetailView
 let CompetitionPageContent: typeof import("../src/features/competitions/CompetitionPageContent").CompetitionPageContent
 let useCompetitionListReturn: typeof import("../src/features/competitions/useCompetitionListReturn").useCompetitionListReturn
+let useCompetitionPage: typeof import("../src/features/competitions/useCompetitionPage").useCompetitionPage
 let filterJudgeAssignmentCompetitions: typeof import("../src/features/competitions/competitionPageModel").filterJudgeAssignmentCompetitions
 let render: typeof import("@testing-library/react").render
 let cleanup: typeof import("@testing-library/react").cleanup
@@ -63,6 +64,7 @@ beforeAll(async () => {
   ;({ CompetitionDetailView } = await import("../src/features/competitions/CompetitionDetailView.tsx"))
   ;({ CompetitionPageContent } = await import("../src/features/competitions/CompetitionPageContent.tsx"))
   ;({ useCompetitionListReturn } = await import("../src/features/competitions/useCompetitionListReturn.ts"))
+  ;({ useCompetitionPage } = await import("../src/features/competitions/useCompetitionPage.ts"))
   ;({ filterJudgeAssignmentCompetitions } = await import("../src/features/competitions/competitionPageModel.ts"))
 })
 
@@ -341,6 +343,50 @@ test("shows distinct empty states for an unfiltered list and a filtered list wit
     ),
   )
   assert.ok(filtered.getByText("Fant ingen konkurranser."))
+})
+
+test("debounces rapid competition search input to one delayed API request", async () => {
+  const searches: string[] = []
+  let finishSearch: ((response: Response) => void) | undefined
+  globalThis.fetch = async (request) => {
+    const url = new URL(request instanceof Request ? request.url : request.toString())
+    const search = url.searchParams.get("search") ?? ""
+    searches.push(search)
+    if (search === "lager") {
+      return new Promise<Response>((resolve) => {
+        finishSearch = resolve
+      })
+    }
+    return Response.json({
+      items: [competitionFixture({ id: "competition-1", name: "Konkurranse" })],
+      page: 0,
+      size: 10,
+      totalItems: 1,
+      totalPages: 1,
+    })
+  }
+  const SearchPage = () => {
+    const model = useCompetitionPage(profileFixture, async () => {})
+    return model.status === "ready"
+      ? createElement(CompetitionPageContent, { model, listRef: { current: null } })
+      : createElement("p", { role: "status" }, "Laster konkurranser …")
+  }
+  const view = render(withQueryClient(createElement(MemoryRouter, null, createElement(SearchPage))))
+  await waitFor(() => assert.deepEqual(searches, [""]))
+  searches.length = 0
+
+  await userEvent.setup({ delay: 10 }).type(view.getByRole("searchbox", { name: /Søk i konkurranser/ }), "lager")
+  await waitFor(() => assert.deepEqual(searches, ["lager"]), { timeout: 1500 })
+  assert.deepEqual(searches, ["lager"])
+  finishSearch?.(
+    Response.json({
+      items: [competitionFixture({ id: "competition-1", name: "Konkurranse" })],
+      page: 0,
+      size: 10,
+      totalItems: 1,
+      totalPages: 1,
+    }),
+  )
 })
 
 test("restores focus to the competition after the returned list finishes loading", async () => {
