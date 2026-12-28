@@ -2,6 +2,7 @@ import { useSearchParams } from "react-router"
 
 import { ApiRequestError } from "@/api/client"
 import { resolveSelectedOrganization, useSelectedOrganizationId } from "@/app/selectedOrganization"
+import { useDebouncedValue } from "@/shared/useDebouncedValue"
 import type { Profile } from "@/types"
 
 import { useBeerEntriesQuery } from "./beerEntriesApi"
@@ -13,6 +14,8 @@ export type { CompetitionPageView } from "./competitionPageView"
 
 export const useCompetitionPage = (profile: Profile, refreshSession: () => Promise<void>): CompetitionPageModel => {
   const [search] = useSearchParams()
+  const competitionSearch = search.get("sok") ?? ""
+  const debouncedCompetitionSearch = useDebouncedValue(competitionSearch)
   const requestedId = search.get("konkurranse")
   const requestedPage = Math.max(0, Number(search.get("side") ?? "1") - 1)
   const [sortColumn, sortDirection] = (search.get("sortering") ?? "name.asc").split(".")
@@ -25,7 +28,7 @@ export const useCompetitionPage = (profile: Profile, refreshSession: () => Promi
       page: Number.isSafeInteger(requestedPage) ? requestedPage : 0,
       size: [10, 25, 50, 100].includes(Number(search.get("size"))) ? Number(search.get("size")) : 10,
       archived: search.get("arkiv") === "true",
-      search: search.get("sok") ?? "",
+      search: debouncedCompetitionSearch,
       sort: sortColumn === "date" ? "date" : "name",
       direction: sortDirection === "desc" ? "desc" : "asc",
     },

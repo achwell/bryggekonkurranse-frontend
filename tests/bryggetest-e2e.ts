@@ -571,6 +571,9 @@ try {
   await focus(backLink)
   await pressKey("Enter")
   await waitFor("the competition list with the create action", () => evaluate(`!!(${createButton})`))
+  await waitFor("the competition list results to finish loading", () =>
+    evaluate('document.querySelectorAll("main tbody a").length === 1'),
+  )
   assert.equal(await evaluate(`document.querySelector(${JSON.stringify(search)}).getClientRects().length`), 1)
   assert.equal(await evaluate(`document.querySelector(${JSON.stringify(search)}).value`), competitionName)
   assert.equal(await evaluate(`document.querySelector(${JSON.stringify(sortHeader)}).ariaSort`), "descending")
