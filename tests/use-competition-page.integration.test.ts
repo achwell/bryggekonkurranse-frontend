@@ -177,14 +177,15 @@ test("hook returns the loading status while the competition query is loading", (
   unmount()
 })
 
-test("hook returns the error status when the competition query fails", () => {
+test("hook keeps the list shell when the initial competition query fails", () => {
   globalThis.__competitionQuery = { competitions: undefined, isLoading: false, isError: true, refetch: () => undefined }
   globalThis.__ownEntriesQuery = { data: undefined, isLoading: false }
   const { result, unmount } = renderPageHook("/competitions")
 
-  assert.equal(result.current.status, "error")
-  assert.equal("competitions" in result.current, false)
-  assert.equal("view" in result.current, false)
+  assert.equal(result.current.status, "ready")
+  assert.deepEqual(result.current.view, { kind: "list" })
+  assert.deepEqual(result.current.competitions, [])
+  assert.equal(result.current.isError, true)
   unmount()
 })
 

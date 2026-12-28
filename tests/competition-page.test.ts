@@ -102,7 +102,7 @@ test("competition page model has a loading variant without ready data", async ()
   assert.equal("competitions" in model, false)
 })
 
-test("competition page model has an error variant without ready data", async () => {
+test("competition page model keeps the list shell after a first-page error", async () => {
   const { createCompetitionPageModel } = (await server.ssrLoadModule(
     "/src/features/competitions/competitionPageModel.ts",
   )) as typeof import("../src/features/competitions/competitionPageModel.ts")
@@ -119,8 +119,10 @@ test("competition page model has an error variant without ready data", async () 
     refetch,
     refreshSession,
   })
-  assert.equal(model.status, "error")
-  assert.equal("view" in model, false)
+  assert.equal(model.status, "ready")
+  assert.deepEqual(model.view, { kind: "list" })
+  assert.deepEqual(model.competitions, [])
+  assert.equal(model.isError, true)
 })
 
 test("competition page model has a ready variant with competition data", async () => {

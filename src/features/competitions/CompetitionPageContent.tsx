@@ -26,7 +26,7 @@ export const CompetitionPageContent = ({
   const competitionCount = model.totalItems ?? model.competitions.length
   const listParams = new URLSearchParams(location.search)
   const listIsFiltered = Boolean(listParams.get("sok")?.trim()) || listParams.get("arkiv") === "true"
-  const showCompetitionTable = competitionCount > 0 || listIsFiltered
+  const showCompetitionTable = competitionCount > 0 || listIsFiltered || model.isError
   const isJudge = profile.roles.includes("MASTER") || profile.organizations.some((org) => org.roles.includes("JUDGE"))
   const isBrewer = profile.roles.includes("BREWER")
   const activeCompetitions = model.competitions.filter((competition) => competition.status !== "ARCHIVED")
