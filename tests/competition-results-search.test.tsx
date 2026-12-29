@@ -7,6 +7,7 @@ import { afterEach, expect, test, vi } from "vitest"
 
 import { setLanguage } from "../src/i18n/language"
 import { installMessages } from "../src/i18n/messages"
+import { competitionResultsPreviewKeys } from "../src/features/results/resultsApi"
 
 const catalog = JSON.parse(await readFile("../backend/src/main/resources/i18n/nb.json", "utf8")) as unknown
 installMessages("nb", catalog)
@@ -430,4 +431,44 @@ test("waits for a refreshed preview before showing the publish conflict after HT
   resolvePreviewRefresh?.(Response.json({ results: [], unscoredEntries: 0, pendingReviews: 1, rounds: [] }))
   expect(await within(dialog).findByRole("alert")).toBeTruthy()
   expect(dialog.querySelector("form")?.getAttribute("aria-busy")).toBe("false")
+})
+
+test("hides the no-rounds state after a 503 until the preview retry succeeds", async () => {
+  let previewRequests = 0
+  let resolveRetry: ((response: Response) => void) | undefined
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    const url = new URL(request.url)
+    if (url.pathname === "/api/v1/competitions/competition-1/results") {
+      return Response.json({ publishedAt: null, results: [], unscoredEntries: 0 })
+    }
+    if (url.pathname === "/api/v1/competitions/competition-1/results/preview") {
+      previewRequests++
+      if (previewRequests === 2) return Response.json({ message: "Temporary failure" }, { status: 503 })
+      if (previewRequests === 3) return new Promise<Response>((resolve) => (resolveRetry = resolve))
+      return Response.json({ results: [], unscoredEntries: 0, pendingReviews: 0, rounds: [] })
+    }
+    throw new Error(`Unexpected request: ${request.method} ${url.pathname}`)
+  })
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  const user = userEvent.setup()
+  render(
+    <QueryClientProvider client={queryClient}>
+      <CompetitionResults competitionId="competition-1" canPublish refreshSession={async () => {}} />
+    </QueryClientProvider>,
+  )
+
+  const emptyMessage = "Ingen Flights er opprettet ennå."
+  expect(await screen.findByText(emptyMessage)).toBeTruthy()
+  await queryClient.invalidateQueries({ queryKey: competitionResultsPreviewKeys.detail("competition-1") })
+  expect(await screen.findByText("Kunne ikke hente resultatlisten.")).toBeTruthy()
+  expect(screen.queryByText(emptyMessage)).toBeNull()
+
+  await user.click(screen.getByRole("button", { name: "Prøv igjen" }))
+  expect((await screen.findByRole("status")).textContent).toContain("Laster resultatlisten")
+  expect(previewRequests).toBe(3)
+  resolveRetry?.(Response.json({ results: [], unscoredEntries: 0, pendingReviews: 0, rounds: [] }))
+
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Prøv igjen" })).toBeNull())
+  expect(screen.getByText(emptyMessage)).toBeTruthy()
 })
