@@ -112,6 +112,7 @@ export const StyleGuidelines = ({
           key={snapshot.version.id}
           guidelineId={guidelineId}
           snapshot={snapshot}
+          isError={versionQuery.isError}
           isAdmin={isAdmin}
           selected={search.get("stil") ?? search.get("style") ?? ""}
           onSelection={(style) => select(guidelineId, versionId, style)}

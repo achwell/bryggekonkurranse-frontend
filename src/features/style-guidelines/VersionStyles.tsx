@@ -14,6 +14,7 @@ import { type StyleChange, VersionStyleEditor } from "./VersionStyleEditor"
 type VersionStylesProps = {
   guidelineId: string
   snapshot: VersionSnapshot
+  isError: boolean
   isAdmin: boolean
   selected: string
   onSelection: (key: string) => void
@@ -24,6 +25,7 @@ type VersionStylesProps = {
 export const VersionStyles = ({
   guidelineId,
   snapshot,
+  isError,
   isAdmin,
   selected,
   onSelection,
@@ -100,6 +102,7 @@ export const VersionStyles = ({
         categories={version.categories}
         category={category ? categoryFilter : ""}
         selected={selected}
+        isError={isError}
         onCategory={setCategoryFilter}
         onSelect={(row) => onSelection(selected === row.key ? "" : row.key)}
       />
