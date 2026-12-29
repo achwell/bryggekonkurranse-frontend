@@ -618,18 +618,8 @@ try {
     `Array.from(document.querySelectorAll('[role="tab"]')).find(tab => tab.textContent.trim() === "Aktive").click()`,
   )
   await assertWithinViewport('main input[type="search"], main > div > button[type="button"]')
-  execFileSync("mariadb", [
-    "--no-defaults",
-    `--socket=${join(temp, "db.sock")}`,
-    "--user=root",
-    database,
-    "-e",
-    `INSERT IGNORE INTO organization_memberships (id, organization_id, user_id, role)
-     SELECT UUID(), '00000000-0000-0000-0000-000000000002', id, 'ADMIN'
-     FROM app_users WHERE email = 'arrangor01@bryggetest.example'`,
-  ])
   await send("Page.reload")
-  await waitFor("the masthead after adding a second organization", () =>
+  await waitFor("the masthead after reloading user administration", () =>
     evaluate(`!!document.querySelector('header button[aria-label="Engelsk"]')`),
   )
   const menuTrigger = "header summary"
@@ -718,75 +708,22 @@ try {
   assert.deepEqual(await visibleUserNames(), ["Dommer 01"])
 
   await send("Page.navigate", { url: `${base}/brukeradministrasjon` })
-  await waitFor("admin organization selector", () =>
-    evaluate(`Array.from(document.querySelectorAll("main select option"))
+  await waitFor("demo user administration to load", () => evaluate(`!!document.querySelector("main table")`))
+  assert.equal(
+    await evaluate(`Array.from(document.querySelectorAll("main select option"))
       .some(option => option.textContent === "Bryggetest organisasjon 2")`),
+    false,
   )
-  await evaluate(`(() => {
-    const select = document.querySelector("main select")
-    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(select, "00000000-0000-0000-0000-000000000002")
-    select.dispatchEvent(new Event("change", { bubbles: true }))
-  })()`)
-  await waitFor("the second organization to become active in user administration", () =>
-    evaluate(`document.querySelector("main select")?.value === "00000000-0000-0000-0000-000000000002"`),
-  )
-  await focus('main input[type="search"]')
-  await send("Input.insertText", { text: "Dommer 01" })
-  await waitFor("Dommer 01 in the second organization", () =>
-    evaluate(`Array.from(document.querySelectorAll("main tbody tr"))
-      .some(row => row.textContent.includes("dommer01@bryggetest.example"))`),
-  )
-  await evaluate(`Array.from(document.querySelectorAll('main tbody button[aria-label^="Rediger"]'))
-    .find(button => button.getAttribute("aria-label").includes("dommer01@bryggetest.example")).click()`)
-  await waitFor("the organization membership editor", () =>
-    evaluate(`!!document.querySelector('main input[name="organizationMember"]')`),
-  )
-  await evaluate("document.querySelector('main input[name=\"organizationMember\"]').click()")
-  await evaluate('document.querySelector(\'main input[name="roles"][value="JUDGE"]\').click()')
-  assert.equal(await evaluate('document.querySelector(\'main input[name="roles"][value="JUDGE"]\').checked'), true)
-  const qualification = 'main input[name="judgeQualifications"][value="NORBRYGG"]'
-  await focus(qualification)
-  if (await evaluate(`document.querySelector(${JSON.stringify(qualification)})?.checked`)) await pressKey("Space")
-  await waitFor("NORBRYGG qualification to clear before reselecting", () =>
-    evaluate(`!document.querySelector(${JSON.stringify(qualification)})?.checked`),
-  )
-  await pressKey("Space")
-  await waitFor("NORBRYGG qualification to be selected", () =>
-    evaluate(`document.querySelector(${JSON.stringify(qualification)})?.checked`),
-  )
-  for (const [field, value] of Object.entries({
-    address: "Testgata 1",
-    zip: "0123",
-    city: "Oslo",
-    phone: "91234567",
-  })) {
-    const input = `main input[name="profile.${field}"]`
-    await focus(input)
-    await evaluate(`document.querySelector(${JSON.stringify(input)}).select()`)
-    await send("Input.insertText", { text: value })
-  }
-  await evaluate(`Array.from(document.querySelectorAll("main button"))
-    .find(button => button.textContent.trim() === "Lagre endringer").click()`)
-  await waitFor("JUDGE membership saved in the second organization", () =>
-    evaluate(`fetch("/api/v1/admin/users", { cache: "no-store" }).then(response => response.json()).then(users => {
-      const judge = users.find(user => user.profile.email === "dommer01@bryggetest.example")
-      return judge?.organizations?.some(org => org.id === "00000000-0000-0000-0000-000000000001" && org.roles.includes("JUDGE")) &&
-        judge?.organizations?.some(org => org.id === "00000000-0000-0000-0000-000000000002" && org.roles.includes("JUDGE"))
-    })`),
-  ).catch(async (error) => {
-    const state = await evaluate(`Promise.all([
-      fetch("/api/v1/admin/users", { cache: "no-store" }).then(async response => ({ status: response.status, user: (await response.json()).find(user => user.profile.email === "dommer01@bryggetest.example") })),
-      fetch("/api/v1/admin/users/organizations/00000000-0000-0000-0000-000000000002/memberships", { cache: "no-store" }).then(async response => ({ status: response.status, body: await response.text() })),
-      Promise.resolve({
-        error: document.querySelector('main [role="alert"]')?.innerText,
-        busy: document.querySelector("main form")?.getAttribute("aria-busy"),
-        selectedQualifications: Array.from(document.querySelectorAll('input[name="judgeQualifications"]:checked'), input => input.value),
-        selectedRoles: Array.from(document.querySelectorAll('input[name="roles"]:checked'), input => input.value),
-      })
-    ])`)
-    throw new Error(JSON.stringify(state), { cause: error })
-  })
-  console.log("Adminflyt: JUDGE i begge organisasjoner bekreftet")
+  const crossTenantMembershipStatus = await evaluate<number>(`fetch(
+    "/api/v1/admin/users/organizations/00000000-0000-0000-0000-000000000002/memberships",
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: "e1000000-0000-4000-8000-000000000011", roles: ["JUDGE"], member: true }),
+    },
+  ).then(response => response.status)`)
+  assert.equal(crossTenantMembershipStatus, 403)
+  console.log("Adminflyt: demo-brukere holdes innenfor demo-organisasjonen")
 
   assert.equal(await logout(), 204)
   assert.ok(
