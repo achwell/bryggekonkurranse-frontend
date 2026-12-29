@@ -111,7 +111,7 @@ export const OrganizerJudging = ({
                 {workspace.judges
                   .filter((judge) => selectedSite.judgeIds.includes(judge.id))
                   .map(judgeDisplayName)
-                  .join(", ") || t("noJudgesAssignedToThisJudgingSite")}
+                  .join(", ") || (!query.isError && t("noJudgesAssignedToThisJudgingSite"))}
               </p>
               <button
                 className={clsx(secondaryButton, "justify-self-start")}
@@ -121,14 +121,14 @@ export const OrganizerJudging = ({
                 {t("editJudgingSite")}
               </button>
             </div>
-          ) : (
+          ) : !query.isError ? (
             <p>{t("judgingSitesAppearWhenACategoryHasEntries")}</p>
-          )}
+          ) : null}
           <details className="rounded-xl border border-line-subtle bg-white p-3">
             <summary className="cursor-pointer font-semibold">{t("allCompetitionEntries")}</summary>
-            {workspace.entries.length === 0 ? (
+            {workspace.entries.length === 0 && !query.isError ? (
               <p className="mt-3">{t("noCompetitionEntries")}</p>
-            ) : (
+            ) : workspace.entries.length > 0 ? (
               <ul className="mt-3 grid gap-2">
                 {workspace.entries.map((entry) => {
                   let disqualificationLabel = t("disqualifyEntry")
@@ -168,7 +168,7 @@ export const OrganizerJudging = ({
                   )
                 })}
               </ul>
-            )}
+            ) : null}
           </details>
           <section className="grid gap-2 rounded-xl border border-line-subtle bg-white p-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -217,11 +217,11 @@ export const OrganizerJudging = ({
                   )
                 })}
               </ul>
-            ) : (
+            ) : !query.isError ? (
               <p>{t("noJudgingPanels")}</p>
-            )}
+            ) : null}
           </section>
-          <JudgingRounds workspace={workspace} setEditor={setEditor} />
+          <JudgingRounds workspace={workspace} setEditor={setEditor} isError={query.isError} />
         </>
       )}
       {editor && workspace && (

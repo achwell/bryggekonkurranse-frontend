@@ -12,9 +12,11 @@ import type { OrganizerEditorState } from "./OrganizerJudgingEditorTypes"
 export const JudgingRounds = ({
   workspace,
   setEditor,
+  isError = false,
 }: {
   workspace: JudgingWorkspace
   setEditor: (editor: OrganizerEditorState) => void
+  isError?: boolean
 }) => {
   const panelsById = new Map(workspace.panels.map((panel) => [panel.id, panel]))
   const judgesById = new Map(workspace.judges.map((judge) => [judge.id, judge]))
@@ -48,7 +50,7 @@ export const JudgingRounds = ({
   }
 
   const assignments = (entry: JudgingEntry, list: OrganizerAssignment[], editable: boolean) => {
-    if (!list.length) return <p className="text-sm">{t("noJudgesAssigned")}</p>
+    if (!list.length) return isError ? null : <p className="text-sm">{t("noJudgesAssigned")}</p>
     return (
       <ul className="divide-y divide-surface-highlight border-t border-surface-highlight">
         {list.map((assignment) => {
@@ -90,7 +92,7 @@ export const JudgingRounds = ({
             </button>
           )}
       </div>
-      {workspace.rounds.length === 0 && <p>{t("noRoundsHaveBeenCreatedYet")}</p>}
+      {workspace.rounds.length === 0 && !isError && <p>{t("noRoundsHaveBeenCreatedYet")}</p>}
       {workspace.rounds.map((round) => {
         const site = sitesById.get(round.siteId)
         const roundEntryIds = new Set(round.entryIds)

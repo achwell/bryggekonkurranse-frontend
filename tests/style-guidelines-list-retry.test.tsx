@@ -140,6 +140,61 @@ test("keeps guideline detail retry disabled and shows progress while the collect
   expect(screen.getByRole("option", { name: "Samling" })).toBeTruthy()
 })
 
+test("hides the no-versions state after a 503 refresh and restores it after retry", async () => {
+  let detailRequests = 0
+  let resolveRetry: ((response: Response) => void) | undefined
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    const path = new URL(request.url).pathname
+    if (path === "/api/v1/style-guidelines") {
+      return Response.json([{ id: "guideline-1", name: "Samling", beverageType: "BEER", isDefault: false }])
+    }
+    if (path === "/api/v1/style-guidelines/guideline-1") {
+      detailRequests++
+      if (detailRequests === 2) return Response.json({ message: "Temporary failure" }, { status: 503 })
+      if (detailRequests === 3) return new Promise<Response>((resolve) => (resolveRetry = resolve))
+      return Response.json({
+        id: "guideline-1",
+        name: "Samling",
+        beverageType: "BEER",
+        isDefault: false,
+        versions: [],
+      })
+    }
+    throw new Error(`Unexpected request: ${request.method} ${path}`)
+  })
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  const user = userEvent.setup()
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={queryClient}>
+        <StyleGuidelines isAdmin={false} refreshSession={async () => {}} />
+      </QueryClientProvider>
+    </MemoryRouter>,
+  )
+
+  const emptyVersionOption = "Ingen versjoner"
+  expect(await screen.findByRole("option", { name: emptyVersionOption })).toBeTruthy()
+  await queryClient.invalidateQueries({ queryKey: styleGuidelineKeys.detail("guideline-1") })
+  expect(await screen.findByText("Kunne ikke hente samlingen.")).toBeTruthy()
+  expect(screen.queryByRole("option", { name: emptyVersionOption })).toBeNull()
+  expect(screen.getByRole("option", { name: "Velg versjon" })).toBeTruthy()
+
+  await user.click(screen.getByRole("button", { name: "Prøv igjen" }))
+  expect(detailRequests).toBe(3)
+  resolveRetry?.(
+    Response.json({
+      id: "guideline-1",
+      name: "Samling",
+      beverageType: "BEER",
+      isDefault: false,
+      versions: [],
+    }),
+  )
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Prøv igjen" })).toBeNull())
+  expect(screen.getByRole("option", { name: emptyVersionOption })).toBeTruthy()
+})
+
 test("keeps version retry disabled and shows progress while the style version reloads", async () => {
   let versionRequests = 0
   let resolveRetry: ((response: Response) => void) | undefined

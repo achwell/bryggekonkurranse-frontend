@@ -9,6 +9,7 @@ import type { StyleGuidelineAdminAction } from "./StyleGuidelineAdminDialog"
 export const GuidelineSelectors = ({
   guidelines,
   guideline,
+  guidelineIsError,
   guidelineId,
   selectedVersion,
   snapshot,
@@ -19,6 +20,7 @@ export const GuidelineSelectors = ({
 }: {
   guidelines: StyleGuidelineSummary[]
   guideline?: StyleGuidelineSummary & { versions: StyleVersionSummary[] }
+  guidelineIsError?: boolean
   guidelineId: string
   selectedVersion?: StyleVersionSummary
   snapshot?: VersionSnapshot
@@ -83,7 +85,7 @@ export const GuidelineSelectors = ({
           }}
         >
           <option value="" disabled>
-            {guideline && guideline.versions.length === 0 ? t("noVersions") : t("selectAVersion")}
+            {guideline && guideline.versions.length === 0 && !guidelineIsError ? t("noVersions") : t("selectAVersion")}
           </option>
           {guideline?.versions.map((item) => (
             <option key={item.id} value={item.id}>

@@ -75,6 +75,7 @@ export const StyleGuidelines = ({
         <GuidelineSelectors
           guidelines={sortedGuidelines ?? []}
           guideline={guideline}
+          guidelineIsError={guidelineQuery.isError}
           guidelineId={guidelineId}
           selectedVersion={selectedVersion}
           snapshot={snapshot}

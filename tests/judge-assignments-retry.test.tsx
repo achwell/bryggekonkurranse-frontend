@@ -7,6 +7,7 @@ import { afterEach, expect, test, vi } from "vitest"
 
 import { setLanguage } from "../src/i18n/language"
 import { installMessages } from "../src/i18n/messages"
+import { judgeAssignmentKeys } from "../src/features/judging/judgingApi"
 
 installMessages("nb", JSON.parse(await readFile("../backend/src/main/resources/i18n/nb.json", "utf8")) as unknown)
 setLanguage("nb")
@@ -50,4 +51,38 @@ test("keeps retry disabled and shows a spinner while judge assignments reload", 
 
   resolveRetry?.(Response.json({ items: [], page: 0, size: 10, totalItems: 0, totalPages: 0 }))
   await waitFor(() => expect(screen.queryByRole("button", { name: "Prøv igjen" })).toBeNull())
+})
+
+test("hides the empty assignment state after a 503 refresh and restores it after retry", async () => {
+  let pageRequests = 0
+  let resolveRetry: ((response: Response) => void) | undefined
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    if (new URL(request.url).pathname.endsWith("/judge-assignments/page")) {
+      pageRequests++
+      if (pageRequests === 2) return Response.json({ message: "Temporary failure" }, { status: 503 })
+      if (pageRequests === 3) return new Promise<Response>((resolve) => (resolveRetry = resolve))
+      return Response.json({ items: [], page: 0, size: 10, totalItems: 0, totalPages: 0 })
+    }
+    return Response.json({ headerName: "X-CSRF-TOKEN", token: "test-token" })
+  })
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  const user = userEvent.setup()
+  render(
+    <QueryClientProvider client={queryClient}>
+      <JudgeAssignments competitionId="competition-1" competitionName="Konkurranse" refreshSession={async () => {}} />
+    </QueryClientProvider>,
+  )
+
+  const emptyMessage = "Du har ingen tildelte bidrag i denne konkurransen."
+  expect(await screen.findByText(emptyMessage)).toBeTruthy()
+  await queryClient.invalidateQueries({ queryKey: judgeAssignmentKeys.competition("competition-1") })
+  expect(await screen.findByText("Kunne ikke hente dommeroppdragene.")).toBeTruthy()
+  expect(screen.queryByText(emptyMessage)).toBeNull()
+
+  await user.click(screen.getByRole("button", { name: "Prøv igjen" }))
+  expect(pageRequests).toBe(3)
+  resolveRetry?.(Response.json({ items: [], page: 0, size: 10, totalItems: 0, totalPages: 0 }))
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Prøv igjen" })).toBeNull())
+  expect(screen.getByText(emptyMessage)).toBeTruthy()
 })

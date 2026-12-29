@@ -91,7 +91,7 @@ export const EntryStyleSelector = ({
           </select>
         </label>
       )}
-      {term && groups.size === 0 && <p>{t("noStylesMatchYourSearch")}</p>}
+      {term && groups.size === 0 && !isError && <p>{t("noStylesMatchYourSearch")}</p>}
     </fieldset>
   )
 }

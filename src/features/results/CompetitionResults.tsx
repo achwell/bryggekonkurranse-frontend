@@ -190,7 +190,7 @@ const CompetitionResultsContent = ({
                     >
                       {t(resultDirection === "asc" ? "ascending" : "descending")}
                     </button>
-                    {resultPageQuery.data?.totalItems === 0 ? (
+                    {resultPageQuery.data?.totalItems === 0 && !resultPageQuery.isError ? (
                       <p>{t("noPublishedResultsMatchSearch")}</p>
                     ) : (
                       resultPageQuery.data && (
