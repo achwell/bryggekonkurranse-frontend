@@ -18,7 +18,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test("shows a retry for a failed mobile judge assignment lookup and loads assignments on retry", async () => {
+test("hides the empty mobile judge state after a lookup error and restores it after retry", async () => {
   let assignmentRequests = 0
   let resolveRetry: ((response: Response) => void) | undefined
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -81,6 +81,13 @@ test("shows a retry for a failed mobile judge assignment lookup and loads assign
     customPictureAvailable: false,
     judgeQualifications: [],
   }
+  const matchMedia = vi.fn(() => ({
+    matches: true,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }))
+  vi.stubGlobal("matchMedia", matchMedia)
+  Object.defineProperty(window, "matchMedia", { value: matchMedia, configurable: true })
   const user = userEvent.setup()
   render(
     <MemoryRouter initialEntries={["/konkurranser?mobil=dommer"]}>
@@ -92,6 +99,8 @@ test("shows a retry for a failed mobile judge assignment lookup and loads assign
 
   const retryButton = (await screen.findByRole("button", { name: "Prøv igjen" })) as HTMLButtonElement
   expect(await screen.findByText("Kunne ikke hente dommeroppdragene.")).toBeTruthy()
+  const emptyMessage = "Du har ingen tildelte bidrag i denne konkurransen."
+  expect(screen.queryByText(emptyMessage)).toBeNull()
   await user.click(retryButton)
 
   expect(retryButton.disabled).toBe(true)
@@ -100,8 +109,8 @@ test("shows a retry for a failed mobile judge assignment lookup and loads assign
   expect(status.querySelector(".animate-spin")).toBeTruthy()
   expect(assignmentRequests).toBe(2)
 
-  resolveRetry?.(Response.json(["competition-1"]))
+  resolveRetry?.(Response.json([]))
   await waitFor(() => expect(screen.queryByRole("button", { name: "Prøv igjen" })).toBeNull())
   expect(screen.queryByText("Kunne ikke hente dommeroppdragene.")).toBeNull()
-  expect(screen.getByText("Tildelt konkurranse")).toBeTruthy()
+  expect(screen.getByText(emptyMessage)).toBeTruthy()
 })

@@ -116,7 +116,7 @@ export const BeerEntries = ({
           </label>
           {currentPage && <span className="text-sm">{currentPage.totalItems}</span>}
         </div>
-        {currentPage?.totalItems === 0 ? (
+        {currentPage?.totalItems === 0 && !query.isError ? (
           <p>
             {debouncedSearch.trim() ? t("noCompetitionEntriesMatchSearch") : t("youHaveNoEntriesInThisCompetition")}
           </p>

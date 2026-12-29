@@ -51,7 +51,7 @@ const CategoryFields = ({
               {category.number} · {category.name}
             </label>
           ))}
-          {categories.length === 0 && <p>{t("noCompetitionCategories")}</p>}
+          {categories.length === 0 && !query.isError && <p>{t("noCompetitionCategories")}</p>}
         </fieldset>
       )}
     </>
@@ -63,11 +63,13 @@ const GuidelineField = ({
   versionId,
   setVersionId,
   competition,
+  guidelinesError,
 }: {
   guideline: StyleGuidelineDetails
   versionId: string
   setVersionId: (versionId: string) => void
   competition?: CompetitionDetails
+  guidelinesError: boolean
 }) => {
   const preferred = preferredVersionId(guideline)
   return (
@@ -85,7 +87,7 @@ const GuidelineField = ({
           {guideline.isDefault ? t("defaultCollection") : ""}
         </span>
       </label>
-      {!preferred && <p className="hint">{t("noVersionsAvailable")}</p>}
+      {!preferred && !guidelinesError && <p className="hint">{t("noVersionsAvailable")}</p>}
       {versionId && (
         <label>
           {t("versionForCollection", { collection: guideline.name })}
@@ -164,6 +166,7 @@ export const CompetitionGuidelineFields = ({
           key={guideline.id}
           guideline={guideline}
           competition={competition}
+          guidelinesError={isError}
           versionId={selectedVersionId(guideline)}
           setVersionId={(versionId) => setVersionId(guideline.id, versionId)}
         />

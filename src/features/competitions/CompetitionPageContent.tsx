@@ -13,9 +13,11 @@ import type { CompetitionPageModel } from "./useCompetitionPage"
 export const CompetitionPageContent = ({
   model,
   listRef,
+  judgeAssignmentsError = false,
 }: {
   model: Extract<CompetitionPageModel, { status: "ready" }>
   listRef: RefObject<HTMLDivElement | null>
+  judgeAssignmentsError?: boolean
 }) => {
   const isMobile = useIsMobile()
   const location = useLocation()
@@ -101,7 +103,7 @@ export const CompetitionPageContent = ({
                       </li>
                     ))}
                   </ul>
-                ) : !model.isError ? (
+                ) : !model.isError && !judgeAssignmentsError ? (
                   <p className="mobile__empty">{t("youHaveNoAssignedEntriesInThisCompetition")}</p>
                 ) : null}
               </section>
@@ -176,7 +178,7 @@ export const CompetitionPageContent = ({
                         </li>
                       ))}
                     </ul>
-                  ) : !model.isError ? (
+                  ) : !model.isError && !judgeAssignmentsError ? (
                     <p className="mobile__empty">{t("youHaveNoAssignedEntriesInThisCompetition")}</p>
                   ) : null}
                 </section>

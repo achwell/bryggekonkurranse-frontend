@@ -75,6 +75,60 @@ test("keeps category retry disabled and shows progress while categories reload",
   expect(screen.getByText("1 · Lys øl")).toBeTruthy()
 })
 
+test("hides the empty-version category state after a 503 and restores it after retry", async () => {
+  let requests = 0
+  let resolveRetry: ((response: Response) => void) | undefined
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    if (new URL(request.url).pathname.endsWith("/versions/version-1")) {
+      requests++
+      if (requests === 2) return Response.json({ message: "Temporary failure" }, { status: 503 })
+      if (requests === 3) return new Promise<Response>((resolve) => (resolveRetry = resolve))
+      return Response.json({ id: "version-1", label: "Tom versjon", categories: [] })
+    }
+    throw new Error(`Unexpected request: ${request.method} ${new URL(request.url).pathname}`)
+  })
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  const user = userEvent.setup()
+  render(
+    <QueryClientProvider client={queryClient}>
+      <CompetitionGuidelineFields
+        guidelines={[
+          {
+            id: "guideline-1",
+            name: "Samling",
+            beverageType: "BEER",
+            isDefault: false,
+            versions: [{ id: "version-1", label: "Tom versjon", isDefault: true, hasOriginalSource: false }],
+          },
+        ]}
+        disabled={false}
+        isFetching={false}
+        isError={false}
+        retry={async () => {}}
+        selectedVersionId={() => "version-1"}
+        setVersionId={() => {}}
+        selectAll={() => {}}
+        clearAll={() => {}}
+      />
+    </QueryClientProvider>,
+  )
+
+  const emptyMessage = "Versjonen har ingen hovedkategorier."
+  expect(await screen.findByText(emptyMessage)).toBeTruthy()
+  await queryClient.invalidateQueries({
+    queryKey: styleGuidelineKeys.version({ guidelineId: "guideline-1", versionId: "version-1" }),
+  })
+  expect(await screen.findByText("Kunne ikke laste hovedkategoriene.")).toBeTruthy()
+  expect(screen.queryByText(emptyMessage)).toBeNull()
+
+  await user.click(screen.getByRole("button", { name: "Prøv igjen" }))
+  expect(requests).toBe(3)
+  resolveRetry?.(Response.json({ id: "version-1", label: "Tom versjon", categories: [] }))
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Prøv igjen" })).toBeNull())
+  expect(screen.getByText(emptyMessage)).toBeTruthy()
+})
+
 test("keeps loaded categories visible and disabled after a failed refresh, then updates them on retry", async () => {
   let requests = 0
   let resolveRetry: ((response: Response) => void) | undefined

@@ -48,7 +48,11 @@ export const Competitions = ({
           {t("couldNotLoadJudgingAssignments")}
         </QueryStatus>
       )}
-      <CompetitionPageContainer model={visibleModel} onNotice={setNotice} />
+      <CompetitionPageContainer
+        model={visibleModel}
+        onNotice={setNotice}
+        judgeAssignmentsError={isMobileJudgeTab && judgeAssignmentIds.isError}
+      />
     </>
   )
 }

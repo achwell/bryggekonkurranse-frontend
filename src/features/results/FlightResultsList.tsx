@@ -162,10 +162,10 @@ const PagedFlightTable = ({
             expandedEntries={expandedEntries}
             onExpandedEntriesChange={onExpandedEntriesChange}
           />
-        ) : paginated && query.data?.totalItems === 0 && querySearch.trim() ? (
+        ) : !query.isError && paginated && query.data?.totalItems === 0 && querySearch.trim() ? (
           <p>{t("noFlightResultsMatchSearch")}</p>
         ) : (
-          (!paginated || query.data) && <p>{t("noResultsAreReadyToBeRankedYet")}</p>
+          !query.isError && (!paginated || query.data) && <p>{t("noResultsAreReadyToBeRankedYet")}</p>
         )}
         {paginated && query.data && (
           <ServerPagination

@@ -9,9 +9,11 @@ import { useCompetitionPageNavigation } from "./useCompetitionPageNavigation"
 export const CompetitionPageContainer = ({
   model,
   onNotice,
+  judgeAssignmentsError = false,
 }: {
   model: CompetitionPageModel
   onNotice: (notice: string) => void
+  judgeAssignmentsError?: boolean
 }) => {
   const view: CompetitionPageView = model.status === "ready" ? model.view : { kind: "list" }
   const isReturningToLoadingList =
@@ -42,7 +44,11 @@ export const CompetitionPageContainer = ({
 
       return (
         <>
-          <CompetitionPageContent model={model} listRef={listRef} />
+          <CompetitionPageContent
+            model={model}
+            listRef={listRef}
+            judgeAssignmentsError={judgeAssignmentsError}
+          />
           <CompetitionWorkspace context={workspaceContext} onNotice={onNotice} />
         </>
       )

@@ -7,7 +7,7 @@ import { afterEach, expect, test, vi } from "vitest"
 
 import { setLanguage } from "../src/i18n/language"
 import { installMessages } from "../src/i18n/messages"
-import { competitionResultsPreviewKeys } from "../src/features/results/resultsApi"
+import { competitionResultPageKeys, competitionResultsPreviewKeys } from "../src/features/results/resultsApi"
 
 const catalog = JSON.parse(await readFile("../backend/src/main/resources/i18n/nb.json", "utf8")) as unknown
 installMessages("nb", catalog)
@@ -250,6 +250,52 @@ test("shows an empty state when the published-results search has no matches", as
   await waitFor(() => expect(searches).toEqual(["", "ukjent"]))
   expect(await screen.findByText("Ingen publiserte resultater samsvarer med søket.")).toBeTruthy()
   expect(screen.queryByRole("table", { name: "Publisert resultatliste" })).toBeNull()
+})
+
+test("hides the empty published-results state after a 503 refresh and restores it after retry", async () => {
+  let pageRequests = 0
+  let resolveRetry: ((response: Response) => void) | undefined
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    const url = new URL(request.url)
+    if (url.pathname.endsWith("/results/page")) {
+      pageRequests++
+      if (pageRequests === 2) return Response.json({ message: "Temporary failure" }, { status: 503 })
+      if (pageRequests === 3) return new Promise<Response>((resolve) => (resolveRetry = resolve))
+      return Response.json({ items: [], page: 0, size: 25, totalItems: 0, totalPages: 0 })
+    }
+    if (url.pathname.endsWith("/results")) {
+      return Response.json({
+        publishedAt: "2026-12-25T12:00:00Z",
+        results: [],
+        unscoredEntries: 0,
+        publishedRounds: [
+          { id: "round-1", name: "Finale", results: [], myResults: [], categoryReviews: [], resultCount: 1 },
+        ],
+      })
+    }
+    throw new Error(`Unexpected request: ${request.method} ${url.pathname}`)
+  })
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  const user = userEvent.setup()
+  render(
+    <QueryClientProvider client={queryClient}>
+      <CompetitionResults competitionId="competition-1" canPublish={false} refreshSession={async () => {}} />
+    </QueryClientProvider>,
+  )
+
+  await user.click(await screen.findByText("Publisert resultatliste", { selector: "summary" }))
+  const emptyMessage = "Ingen publiserte resultater samsvarer med søket."
+  expect(await screen.findByText(emptyMessage)).toBeTruthy()
+  await queryClient.invalidateQueries({ queryKey: competitionResultPageKeys.competition("competition-1") })
+  expect(await screen.findByText("Kunne ikke hente resultatlisten.")).toBeTruthy()
+  expect(screen.queryByText(emptyMessage)).toBeNull()
+
+  await user.click(screen.getByRole("button", { name: "Prøv igjen" }))
+  expect(pageRequests).toBe(3)
+  resolveRetry?.(Response.json({ items: [], page: 0, size: 25, totalItems: 0, totalPages: 0 }))
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Prøv igjen" })).toBeNull())
+  expect(screen.getByText(emptyMessage)).toBeTruthy()
 })
 
 test("shows a loading message while the published results page is pending", async () => {
