@@ -1,6 +1,6 @@
 {
   "name": "bryggerkonkurranse-frontend",
-  "version": "1.0.69-SNAPSHOT",
+  "version": "1.0.70-SNAPSHOT",
   "private": true,
   "type": "module",
   "scripts": {
