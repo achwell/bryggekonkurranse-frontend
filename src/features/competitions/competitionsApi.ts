@@ -3,7 +3,6 @@ import { useQuery, type QueryClient } from "@tanstack/react-query"
 import {
   getCompetition,
   getCompetitionOrganizers,
-  listCompetitions,
   listCompetitionsPage,
   listMyJudgeAssignments,
 } from "@/api/client"
@@ -20,13 +19,13 @@ export const useCompetitionsQuery = (organizationId?: string, enabled = true) =>
     enabled,
     queryFn: async ({ signal }) =>
       (
-        await listCompetitions({
-          query: organizationId ? { organizationId } : {},
+        await listCompetitionsPage({
+          query: { ...(organizationId ? { organizationId } : {}), page: 0, size: 100 },
           cache: "no-store",
           signal,
           throwOnError: true,
         })
-      ).data,
+      ).data.items,
   })
 
 export const competitionOrganizerKeys = {

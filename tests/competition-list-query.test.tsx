@@ -29,7 +29,7 @@ test("competition lists are scoped to the selected organization", async () => {
     const organizationId = url.searchParams.get("organizationId") ?? "all"
     requestedOrganizations.push(organizationId)
     return new Response(
-      JSON.stringify([{ id: organizationId, name: organizationId, status: "PLANNING", styleVersions: [] }]),
+      JSON.stringify({ items: [{ id: organizationId, name: organizationId, status: "PLANNING", styleVersions: [] }], page: 0, size: 100, totalItems: 1, totalPages: 1 }),
       {
         headers: { "content-type": "application/json" },
       },
