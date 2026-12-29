@@ -191,3 +191,55 @@ test("keeps version retry disabled and shows progress while the style version re
   await waitFor(() => expect(screen.queryByRole("button", { name: "Prøv igjen" })).toBeNull())
   expect(screen.getByRole("heading", { name: "Stiler" })).toBeTruthy()
 })
+
+test("hides the empty styles state after a version 503 until retry succeeds", async () => {
+  let versionRequests = 0
+  let resolveRetry: ((response: Response) => void) | undefined
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    const path = new URL(request.url).pathname
+    if (path === "/api/v1/style-guidelines") {
+      return Response.json([{ id: "guideline-1", name: "Samling", beverageType: "BEER", isDefault: false }])
+    }
+    if (path === "/api/v1/style-guidelines/guideline-1") {
+      return Response.json({
+        id: "guideline-1",
+        name: "Samling",
+        beverageType: "BEER",
+        isDefault: false,
+        versions: [{ id: "version-1", label: "2026", isDefault: true, hasOriginalSource: false }],
+      })
+    }
+    if (path === "/api/v1/style-guidelines/guideline-1/versions/version-1") {
+      versionRequests++
+      if (versionRequests === 2) return Response.json({ message: "Temporary failure" }, { status: 503 })
+      if (versionRequests === 3) return new Promise<Response>((resolve) => (resolveRetry = resolve))
+      return Response.json({ id: "version-1", label: "2026", categories: [] })
+    }
+    throw new Error(`Unexpected request: ${request.method} ${path}`)
+  })
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  const user = userEvent.setup()
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={queryClient}>
+        <StyleGuidelines isAdmin={false} refreshSession={async () => {}} />
+      </QueryClientProvider>
+    </MemoryRouter>,
+  )
+
+  expect(await screen.findByText("Fant ingen stiler.")).toBeTruthy()
+  await queryClient.invalidateQueries({
+    queryKey: styleGuidelineKeys.version({ guidelineId: "guideline-1", versionId: "version-1" }),
+  })
+  expect(await screen.findByText("Kunne ikke hente versjonen.")).toBeTruthy()
+  expect(screen.queryByText("Fant ingen stiler.")).toBeNull()
+
+  await user.click(screen.getByRole("button", { name: "Prøv igjen" }))
+  expect(screen.getByText(/Laster versjonen/)).toBeTruthy()
+  expect(versionRequests).toBe(3)
+  resolveRetry?.(Response.json({ id: "version-1", label: "2026", categories: [] }))
+
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Prøv igjen" })).toBeNull())
+  expect(screen.getByText("Fant ingen stiler.")).toBeTruthy()
+})

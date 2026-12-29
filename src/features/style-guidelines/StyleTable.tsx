@@ -70,11 +70,12 @@ type StyleTableProps = {
   categories: StyleCategoryData[]
   category: string
   selected: string
+  isError?: boolean
   onCategory: (category: string) => void
   onSelect: (row: StyleRow) => void
 }
 
-export const StyleTable = ({ categories, category, selected, onCategory, onSelect }: StyleTableProps) => {
+export const StyleTable = ({ categories, category, selected, isError = false, onCategory, onSelect }: StyleTableProps) => {
   const rows = useMemo(
     () =>
       categories
@@ -176,7 +177,7 @@ export const StyleTable = ({ categories, category, selected, onCategory, onSelec
                 })}
               </tr>
             ))}
-            {pageRows.length === 0 && (
+            {pageRows.length === 0 && !isError && (
               <tr>
                 <td colSpan={columns.length} className="px-3 py-4">
                   {t(table.state.globalFilter?.trim() ? "noStylesMatchYourSearch" : "noStylesFound")}
