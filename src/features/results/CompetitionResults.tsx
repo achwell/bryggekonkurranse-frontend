@@ -246,7 +246,7 @@ const CompetitionResultsContent = ({
           </QueryStatus>
           {draft && (
             <>
-              {flights.length === 0 && <p>{t("noRoundsHaveBeenCreatedYet")}</p>}
+              {flights.length === 0 && !preview.isError && <p>{t("noRoundsHaveBeenCreatedYet")}</p>}
               <Unscored count={draft.unscoredEntries} />
               {draft.pendingReviews > 0 && (
                 <p className="text-sm">
