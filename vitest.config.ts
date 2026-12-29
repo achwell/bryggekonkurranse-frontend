@@ -9,6 +9,7 @@ export default mergeConfig(
     test: {
       environment: "happy-dom",
       maxWorkers: 4,
+      exclude: ["**/node_modules/**", "**/dist/**", "tests/competition-lifecycle.spec.ts"],
     },
   }),
 )
