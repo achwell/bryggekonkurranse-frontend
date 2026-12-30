@@ -120,6 +120,7 @@ export const UserEditor = ({ user, onSaved, onCancel, onAccessLost, organization
         })
       } else {
         await createUser({
+          query: organizationId ? { organizationId } : undefined,
           body: { password, profile },
           throwOnError: true,
         })
